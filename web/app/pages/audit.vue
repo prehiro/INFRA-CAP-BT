@@ -73,13 +73,23 @@ function openDetail(row: AuditDto) {
   showDetail.value = true
 }
 
-/** camelCase API key -> a label a person reads ("sourceEntityId" -> "Source entity id"). */
+/**
+ * camelCase / snake_case API key -> a label a person reads ("sourceEntityId" -> "Source entity id",
+ * "staff_name" -> "Staff name"). Acronyms the registers use are upper-cased so "gid" does not come
+ * back as "Gid" and "os_arch" not as "Os arch".
+ */
+const ACRONYMS = new Set(['gid', 'os', 'sn', 'ip', 'id', 'url', 'ap', 'ups', 'cctv', 'noa', 'pc', 'uuid', 'api', 'json', 'sn', 'mac', 'vlan'])
+
 function humanizeKey(key: string): string {
   const spaced = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim()
-  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : key
+  if (!spaced) return key
+  const words = spaced.toLowerCase().split(/\s+/)
+  return words
+    .map((w, i) => (ACRONYMS.has(w) ? w.toUpperCase() : i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(' ')
 }
 
-type DetailRow = { key: string, depth: number, kind: 'text' | 'chips' | 'bool' | 'group', values: string[] }
+type DetailRow = { key: string, depth: number, kind: 'text' | 'chips' | 'bool' | 'group', values: string[], parent?: string }
 
 function flattenDetails(raw: string | null): DetailRow[] {
   if (!raw) return []
@@ -93,16 +103,23 @@ function flattenDetails(raw: string | null): DetailRow[] {
   if (Array.isArray(parsed)) parsed = { items: parsed }
 
   const out: DetailRow[] = []
-  const walk = (obj: Record<string, any>, depth: number) => {
+  const walk = (obj: Record<string, any>, depth: number, parentKey?: string) => {
     for (const [k, v] of Object.entries(obj)) {
       const key = humanizeKey(k)
-      if (v === null || v === undefined) out.push({ key, depth, kind: 'text', values: ['—'] })
-      else if (Array.isArray(v)) out.push({ key, depth, kind: v.length ? 'chips' : 'text', values: v.map(x => (x !== null && typeof x === 'object' ? JSON.stringify(x) : String(x))) })
+      // The parent's label, so a child can read "Changed" instead of a bare "Yes".
+      const parent = parentKey
+      if (v === null || v === undefined) out.push({ key, depth, kind: 'text', values: ['—'], parent })
+      // A list of field names reads as the raw keys it is - "staff_name gid os_arch" - so each entry
+      // goes through the same humaniser as the keys do.
+      else if (Array.isArray(v)) out.push({ key, depth, kind: v.length ? 'chips' : 'text', values: v.map(x => (x !== null && typeof x === 'object' ? JSON.stringify(x) : humanizeKey(String(x)))), parent })
       else if (typeof v === 'object') {
-        out.push({ key, depth, kind: 'group', values: [] })
-        walk(v as Record<string, any>, depth + 1)
-      } else if (typeof v === 'boolean') out.push({ key, depth, kind: 'bool', values: [v ? 'Yes' : 'No'] })
-      else out.push({ key, depth, kind: 'text', values: [String(v)] })
+        // A group's own line says how many keys are inside it, so the shape of the payload is
+        // readable before the reader gets to the children.
+        const childCount = Object.keys(v as Record<string, any>).length
+        out.push({ key, depth, kind: 'group', values: [`${childCount} ${childCount === 1 ? 'key' : 'keys'}`], parent })
+        walk(v as Record<string, any>, depth + 1, key)
+      } else if (typeof v === 'boolean') out.push({ key, depth, kind: 'bool', values: [v ? 'Yes' : 'No'], parent })
+      else out.push({ key, depth, kind: 'text', values: [String(v)], parent })
     }
   }
   walk(parsed, 0)
@@ -740,18 +757,23 @@ onMounted(() => {
                     class="w-32 shrink-0 text-[11px] uppercase leading-5 tracking-wide text-dimmed"
                     :class="r.kind === 'group' ? 'font-semibold text-muted' : ''"
                     :style="{ paddingLeft: `${r.depth * 12}px` }"
-                  >{{ r.key }}</dt>
+                  >
+                    {{ r.key }}<span v-if="r.values.length > 1" class="ml-1 rounded bg-elevated px-1 text-[10px] font-semibold tabular-nums text-muted">{{ r.values.length }}</span>
+                  </dt>
                   <dd class="min-w-0 flex-1 text-xs leading-5">
                     <template v-if="r.kind === 'chips'">
                       <span class="flex flex-wrap gap-1">
                         <span v-for="(v, j) in r.values" :key="j" class="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary ring-1 ring-inset ring-primary/20">{{ v }}</span>
                       </span>
                     </template>
-                    <span v-else-if="r.kind === 'bool'" class="inline-flex rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset"
+                    <!-- Under the "Changed" group a boolean answers a different question than a bare
+                         Yes/No does, so it says so: "Changed" / "Unchanged". -->
+                    <span v-else-if="r.kind === 'bool'" class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset"
                       :class="r.values[0] === 'Yes' ? 'bg-success/10 text-success ring-success/25' : 'bg-elevated text-muted ring-default'">
-                      {{ r.values[0] }}
+                      <span class="size-1.5 rounded-full bg-current opacity-70" />
+                      {{ r.parent === 'Changed' ? (r.values[0] === 'Yes' ? 'Changed' : 'Unchanged') : r.values[0] }}
                     </span>
-                    <span v-else-if="r.kind === 'group'" class="text-[11px] uppercase tracking-wide text-dimmed">group</span>
+                    <span v-else-if="r.kind === 'group'" class="text-[11px] uppercase tracking-wide text-dimmed">{{ r.values[0] }}</span>
                     <span v-else class="break-all font-mono text-default">{{ r.values[0] }}</span>
                   </dd>
                 </div>

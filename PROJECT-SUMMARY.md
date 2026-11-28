@@ -9127,3 +9127,34 @@ detail tentang perubahan yang dilakukan user. design ui/ux yang kreatif"
 - API dev saya restart dari build baru (PID 1900 -> apibuild6). Instance lama jalan dari bin/Debug
   (itu sebabnya `dotnet build` biasa gagal MSB3027 - file lock).
 - Build web rc=0 0 ERROR, build API 0 error.
+
+### Log Audit: "What changed" dibuat lebih informatif (2026-11-22)
+
+HIRO: "what changed nya bisa buat lebih informatif?"
+
+Masalahnya: `DetailsJson` isinya nama field mentah ("staff_name gid os_arch") dan boolean
+Yes/No yang tidak menjelaskan apa-apa. Empat perbaikan di `audit.vue` (tanpa ubah API):
+
+1. **Nama field dibaca manusia**: nilai array (daftar field) lewat `humanizeKey()` yang sama dengan
+   key-nya - "staff_name" -> "Staff name", "os_arch" -> "OS arch", "gid" -> "GID" (daftar akronim:
+   gid, os, sn, ip, id, url, ap, ups, cctv, noa, pc, uuid, api, json, mac, vlan).
+2. **Jumlah di sebelah key**: baris dengan banyak nilai dapat badge angka ("Fields 17").
+3. **Boolean yang punya arti**: di bawah grup "Changed", nilainya jadi **Changed / Unchanged**
+   (bukan Yes/No) + titik berwarna (green = changed, abu = unchanged).
+4. **Baris grup menyebut isinya**: "Changed -> 5 keys", bukan cuma "—".
+
+## VERIFIKASI (browser)
+
+- record_update: `FIELDS 17 -> Nomor, Staff name, Email, GID, Japan hostname, Computer model,
+  Computer SN, Tanggal, Chassis, Manufacturer, OS name, OS arch, Lokasi, ...` ✓
+- user_update: `CHANGED -> 5 KEYS`, lalu `EMAIL -> Changed`, `FULL NAME -> Changed`,
+  `IS ACTIVE -> Changed`, `PASSWORD -> Unchanged`, `ROLES -> Changed` ✓
+- Dialog 512px, tinggi ikut isi (user_update 582px, masih muat) ✓
+- Build web rc=0 0 ERROR.
+
+## Batas yang perlu diketahui
+
+Audit sengaja TIDAK menyimpan nilai field (cuma nama field + flag) - itu keputusan desain lama supaya
+trail tidak jadi salinan data sensitif. Jadi "lebih informatif" berhenti di STRUKTUR: field mana,
+flag apa, id mana. Kalau lu mau nilai lama/baru ikut tampil, itu berarti mulai menyimpan nilai di
+tabel audit - bilang saja, saya jelaskan konsekuensinya dulu sebelum dikerjakan.
