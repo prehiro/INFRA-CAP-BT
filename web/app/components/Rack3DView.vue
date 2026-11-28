@@ -1845,6 +1845,11 @@ onMounted(async () => {
       if (selected) {
         editorCard.classList.remove('hidden')
         editorTitle.textContent = `Switch Asset (U${String(selected.u).padStart(2, '0')})`
+        // The ring describes the switch ON THE CARD, not the last one that was on it. Add raises it
+        // (nothing reaches the register without a model) and it used to stay raised after that switch
+        // was deleted, so the next switch wore a red Brand/Model box it had nothing to do with.
+        // Deriving it from the selected row covers add, delete and plain selection in one place.
+        modelInvalid.value = !String(selected.model ?? '').trim()
         if (document.activeElement !== modelInputEl()) switchModel.value = selected.model || ''
         if (hintSwitchId !== selectedSwitchId) { hintSwitchId = selectedSwitchId; modelHint.value = '' }
         if (document.activeElement !== inputHostname) inputHostname.value = selected.hostname

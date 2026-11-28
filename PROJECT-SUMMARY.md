@@ -9045,3 +9045,39 @@ Brand dan Model sekarang pakai `SuggestInput` - komponen yang sama dengan form A
 
 Catatan: waktu pembersihan, ada 1 row milik lu sendiri di register (id 31: APC / SRT / SN "1" /
 "BUILDING 1 - Rack S") - itu hasil tes lu, tidak saya hapus.
+
+### 3D Rack: kotak Brand/Model stuck merah setelah add lalu delete switch (2026-11-22)
+
+HIRO: "pada 3d view rack, ketika saya add switch baru dan langsung delete kembali, kotak brand/model
+stuck bewarna merah, tolong perbaiki UI nya"
+
+## Penyebab
+
+`modelInvalid` (ref yang menggerakkan `ring-2 ring-error` di SuggestInput) hanya pernah di-set di tiga
+tempat: `true` saat switch baru dibuat (memang perlu - register wajib Brand/Model), `false` saat user
+mengetik model, dan `true` saat save gagal karena model kosong. TIDAK ADA yang mereset saat switch
+yang bersangkutan hilang.
+
+Jadi: add switch (id < 0, model kosong) -> `modelInvalid = true` -> delete switch itu -> selection
+pindah ke switch lain yang modelnya sudah ada -> kartu menampilkan switch baru itu, tapi cincin merah
+dari switch yang sudah dihapus masih nempel. Persis "stuck".
+
+## Perbaikan
+
+Satu baris di blok "Sync Selected Switch Editor" (`syncHudUI()` dalam `rebuildRackEquipment()`):
+
+    modelInvalid.value = !String(selected.model ?? '').trim()
+
+Cincinnya sekarang TURunan dari switch yang sedang di kartu, bukan sisa switch sebelumnya. Ini menutup
+add, delete, dan sekadar pindah pilihan dalam satu tempat - tidak perlu reset manual di tiap handler.
+Add tetap merah (memang belum ada model ✓) karena baris `modelInvalid = true` setelah add masih ada
+dan dieksekusi SETELAH rebuild.
+
+## VERIFIKASI (browser, modal 3D rack D-B1)
+
+- Sebelum add: "SWITCH ASSET (U41)" = "Catalyst 9200L", ring 1px (normal).
+- Klik "Add Cisco 1U Switch": kartu pindah ke U25, value kosong, ring jadi **2px inset** (error) ✓ -
+  memang harus merah karena model belum diisi.
+- Klik "Remove" (delete switch yang baru itu): kartu balik ke U41 "Catalyst 9200L", ring **1px normal**
+  ✓ - tidak stuck merah lagi. Jumlah row kembali 8 (switch baru hilang ✓).
+- Build `npx nuxt build` rc=0, 0 ERROR.
