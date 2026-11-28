@@ -156,6 +156,8 @@ export interface AuditDto {
   summary: string
   success: boolean
   ipAddress: string | null
+  /** Structured context as stored (field names, flags, ids) - never field values. */
+  detailsJson: string | null
 }
 
 /** Aggregates over the FILTERED set, so the cards describe what is on screen. */

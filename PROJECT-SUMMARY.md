@@ -9081,3 +9081,49 @@ dan dieksekusi SETELAH rebuild.
 - Klik "Remove" (delete switch yang baru itu): kartu balik ke U41 "Catalyst 9200L", ring **1px normal**
   ✓ - tidak stuck merah lagi. Jumlah row kembali 8 (switch baru hilang ✓).
 - Build `npx nuxt build` rc=0, 0 ERROR.
+
+### Log Audit: tombol View di kolom Detail (2026-11-22)
+
+HIRO: "ok sekarang ke log audit, saya mau kolom detail ada tombol view yang berguna untuk melihat lebih
+detail tentang perubahan yang dilakukan user. design ui/ux yang kreatif"
+
+## Yang dikerjakan
+
+1. API: `AuditDto` dapat `DetailsJson` (isi `AuditEntry.DetailsJson` apa adanya) - sebelumnya kolom itu
+   ada di DB tapi tidak pernah dikirim ke UI, jadi tidak ada yang bisa ditampilkan.
+2. `audit.vue`: kolom Detail sekarang = summary (1 baris, truncated) + tombol **View** (eye + label,
+   ring 1px, hover baru menyala).
+3. Modal "event detail":
+   - Header: ikon + warna mengikuti action (user-cog info, file-minus-2 error, dst) + label action +
+     target · #id + pill "Rejected" kalau `success=false` + tombol X.
+   - Strip meta: User (avatar inisial + nama), When (timestamp lengkap + detik, tabel cuma relative),
+     Source (IP), Event (#id).
+   - **What changed**: `DetailsJson` di-flatten jadi spec sheet - key di kiri (huruf kecil, uppercase),
+     value di kanan; array jadi chip, boolean jadi pill Yes/No, object bersarang jadi baris grup +
+     anaknya menjorok 12px, null jadi "—". Kalau tidak ada details: "No extra detail was recorded for
+     this event."
+   - Catatan kecil: "The trail records which fields and flags were touched, never their values."
+   - Footer: Copy JSON (ghost) + Close.
+4. `humanizeKey()`: camelCase API -> label yang dibaca orang ("sourceEntityId" -> "Source entity id").
+5. Copy JSON: clipboard API, fallback textarea untuk http (server kantor bukan secure context).
+   Toast HANYA bilang berhasil kalau memang berhasil - kalau gagal: "Could not copy - select the
+   details by hand" (error). Awalnya toast selalu bilang sukses; itu saya perbaiki.
+
+## VERIFIKASI (browser, 1600x1000)
+
+- 25 baris, semua punya tombol View (55px), ikon eye ter-render (mask data URL), kolom Detail 404px,
+  tidak ada overflow tabel (1292 == 1292).
+- Modal 512x365. `record_create`/`record_update` -> baris FIELDS dengan 17 chip ✓.
+- `user_update` -> "CHANGED = GROUP" + anak Email/Full Name/Is Active/Password/Roles pada
+  paddingLeft 12px ✓ (object bersarang ✓).
+- `login_failed` -> "REASON = no_such_user" + pill REJECTED di header ✓ (success=false ✓).
+- `record_delete` -> baris kosong -> empty state ✓.
+- Copy JSON di harness headless: clipboard diblokir -> toast error "Could not copy..." ✓ (benar,
+  tidak mengaku sukses). Di browser asli (localhost = secure context) jalur clipboard yang dipakai;
+  di server kantor (http) jalur textarea fallback.
+
+## Catatan
+
+- API dev saya restart dari build baru (PID 1900 -> apibuild6). Instance lama jalan dari bin/Debug
+  (itu sebabnya `dotnet build` biasa gagal MSB3027 - file lock).
+- Build web rc=0 0 ERROR, build API 0 error.

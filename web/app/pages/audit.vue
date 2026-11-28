@@ -57,6 +57,94 @@ function actionMeta(value: string) {
 }
 
 /**
+ * The Detail column's View button.
+ *
+ * The trail deliberately stores STRUCTURE, not values - which fields were touched, which roles were
+ * granted, which records a transfer moved - so the dialog is a spec sheet of that structure rather
+ * than a second copy of the record. DetailsJson is whatever the call site put there, so it is
+ * flattened instead of assumed: nested objects become an indented group, arrays become chips,
+ * booleans become Yes/No.
+ */
+const showDetail = ref(false)
+const detailTarget = ref<AuditDto | null>(null)
+
+function openDetail(row: AuditDto) {
+  detailTarget.value = row
+  showDetail.value = true
+}
+
+/** camelCase API key -> a label a person reads ("sourceEntityId" -> "Source entity id"). */
+function humanizeKey(key: string): string {
+  const spaced = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim()
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : key
+}
+
+type DetailRow = { key: string, depth: number, kind: 'text' | 'chips' | 'bool' | 'group', values: string[] }
+
+function flattenDetails(raw: string | null): DetailRow[] {
+  if (!raw) return []
+  let parsed: any
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return [{ key: 'Raw', depth: 0, kind: 'text', values: [raw] }]
+  }
+  if (parsed === null || typeof parsed !== 'object') return [{ key: 'Value', depth: 0, kind: 'text', values: [String(parsed)] }]
+  if (Array.isArray(parsed)) parsed = { items: parsed }
+
+  const out: DetailRow[] = []
+  const walk = (obj: Record<string, any>, depth: number) => {
+    for (const [k, v] of Object.entries(obj)) {
+      const key = humanizeKey(k)
+      if (v === null || v === undefined) out.push({ key, depth, kind: 'text', values: ['—'] })
+      else if (Array.isArray(v)) out.push({ key, depth, kind: v.length ? 'chips' : 'text', values: v.map(x => (x !== null && typeof x === 'object' ? JSON.stringify(x) : String(x))) })
+      else if (typeof v === 'object') {
+        out.push({ key, depth, kind: 'group', values: [] })
+        walk(v as Record<string, any>, depth + 1)
+      } else if (typeof v === 'boolean') out.push({ key, depth, kind: 'bool', values: [v ? 'Yes' : 'No'] })
+      else out.push({ key, depth, kind: 'text', values: [String(v)] })
+    }
+  }
+  walk(parsed, 0)
+  return out
+}
+
+const detailRows = computed(() => flattenDetails(detailTarget.value?.detailsJson ?? null))
+
+/** Full local timestamp with seconds - the table only ever shows a relative time. */
+function fullStamp(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return String(iso)
+  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
+async function copyDetailJson() {
+  const raw = detailTarget.value?.detailsJson
+  if (!raw) return
+  let copied = false
+  try {
+    await navigator.clipboard.writeText(raw)
+    copied = true
+  } catch {
+    // The office server is plain http, where the async clipboard is unavailable - the textarea
+    // trick still works there, and its return value says whether it really copied.
+    const area = document.createElement('textarea')
+    area.value = raw
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    copied = document.execCommand('copy')
+    area.remove()
+  }
+  // Only claim it worked when it did - a "copied" toast over an empty clipboard is worse than
+  // saying so and letting the admin select the text by hand.
+  toast.add(copied
+    ? { title: 'Event details copied as JSON', color: 'primary' }
+    : { title: 'Could not copy - select the details by hand', color: 'error' })
+}
+
+/**
  * Relative time for the recency column, absolute date on hover.
  *
  * Audit reading is overwhelmingly "what happened just now / just before lunch", so the
@@ -501,7 +589,21 @@ onMounted(() => {
                     </td>
 
                     <td class="px-3 py-2.5">
-                      <span class="block truncate text-sm text-muted" :title="row.summary">{{ row.summary }}</span>
+                      <!-- The summary stays the at-a-glance line; View opens the structure behind it
+                           (which fields, which roles, which records), because a truncated sentence
+                           is not enough to answer "what exactly did this change". -->
+                      <div class="flex items-center gap-2">
+                        <span class="min-w-0 flex-1 truncate text-sm text-muted" :title="row.summary">{{ row.summary }}</span>
+                        <button
+                          type="button"
+                          class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-dimmed ring-1 ring-inset ring-default transition-colors hover:bg-primary/10 hover:text-primary hover:ring-primary/30 focus-visible:outline-2 focus-visible:outline-primary"
+                          :aria-label="`View details of event ${row.id}`"
+                          @click="openDetail(row)"
+                        >
+                          <UIcon name="i-lucide-eye" class="size-3.5" />
+                          View
+                        </button>
+                      </div>
                     </td>
                   </tr>
 
@@ -575,6 +677,97 @@ onMounted(() => {
           </div>
         </template>
       </div>
+
+      <!-- ---------------- event detail ---------------- -->
+      <UModal v-model:open="showDetail" :ui="{ content: 'w-full max-w-lg network-modal-glow' }">
+        <template #content>
+          <div v-if="detailTarget" class="flex flex-col">
+            <div class="flex items-start gap-3 border-b border-default px-5 py-4">
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-elevated ring-1 ring-inset ring-default">
+                <UIcon :name="actionMeta(detailTarget.action).icon" :class="['size-5', actionMeta(detailTarget.action).tone]" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <h2 class="text-sm font-semibold leading-tight">{{ actionMeta(detailTarget.action).label }}</h2>
+                <p class="truncate text-xs text-muted">
+                  {{ detailTarget.target }}<template v-if="detailTarget.targetId"> · #{{ detailTarget.targetId }}</template>
+                </p>
+              </div>
+              <span v-if="!detailTarget.success" class="shrink-0 rounded bg-error/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-error">
+                Rejected
+              </span>
+              <button
+                type="button"
+                class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error"
+                aria-label="Close event details"
+                @click="showDetail = false"
+              >
+                <UIcon name="i-lucide-x" class="size-4" />
+              </button>
+            </div>
+
+            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-b border-default px-5 py-4 text-xs">
+              <dt class="text-muted">User</dt>
+              <dd class="flex min-w-0 items-center gap-2">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-elevated text-[10px] font-semibold text-muted ring-1 ring-inset ring-default">
+                  {{ initialsOf(detailTarget.username) }}
+                </span>
+                <span class="truncate text-default">{{ detailTarget.username }}</span>
+              </dd>
+              <dt class="text-muted">When</dt>
+              <dd class="tabular-nums text-default">{{ fullStamp(detailTarget.createdAt) }}</dd>
+              <dt class="text-muted">Source</dt>
+              <dd class="truncate font-mono text-default">{{ detailTarget.ipAddress || '—' }}</dd>
+              <dt class="text-muted">Event</dt>
+              <dd class="tabular-nums text-default">#{{ detailTarget.id }}</dd>
+            </dl>
+
+            <div class="px-5 py-4">
+              <p class="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <UIcon name="i-lucide-list-tree" class="size-3.5" />
+                What changed
+              </p>
+              <p v-if="!detailRows.length" class="rounded-lg bg-elevated/60 p-3 text-xs text-muted ring-1 ring-inset ring-default">
+                No extra detail was recorded for this event.
+              </p>
+              <dl v-else class="divide-y divide-default/60 overflow-hidden rounded-lg ring-1 ring-inset ring-default">
+                <div
+                  v-for="(r, i) in detailRows"
+                  :key="`${r.key}-${i}`"
+                  class="flex items-start gap-3 px-3 py-2"
+                  :class="r.kind === 'group' ? 'bg-elevated/40' : ''"
+                >
+                  <dt
+                    class="w-32 shrink-0 text-[11px] uppercase leading-5 tracking-wide text-dimmed"
+                    :class="r.kind === 'group' ? 'font-semibold text-muted' : ''"
+                    :style="{ paddingLeft: `${r.depth * 12}px` }"
+                  >{{ r.key }}</dt>
+                  <dd class="min-w-0 flex-1 text-xs leading-5">
+                    <template v-if="r.kind === 'chips'">
+                      <span class="flex flex-wrap gap-1">
+                        <span v-for="(v, j) in r.values" :key="j" class="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary ring-1 ring-inset ring-primary/20">{{ v }}</span>
+                      </span>
+                    </template>
+                    <span v-else-if="r.kind === 'bool'" class="inline-flex rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset"
+                      :class="r.values[0] === 'Yes' ? 'bg-success/10 text-success ring-success/25' : 'bg-elevated text-muted ring-default'">
+                      {{ r.values[0] }}
+                    </span>
+                    <span v-else-if="r.kind === 'group'" class="text-[11px] uppercase tracking-wide text-dimmed">group</span>
+                    <span v-else class="break-all font-mono text-default">{{ r.values[0] }}</span>
+                  </dd>
+                </div>
+              </dl>
+              <p class="mt-2 text-[11px] leading-relaxed text-dimmed">
+                The trail records which fields and flags were touched, never their values.
+              </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 border-t border-default px-5 py-3">
+              <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-copy" label="Copy JSON" :disabled="!detailTarget.detailsJson" @click="copyDetailJson" />
+              <UButton color="neutral" variant="ghost" label="Close" @click="showDetail = false" />
+            </div>
+          </div>
+        </template>
+      </UModal>
     </template>
   </UDashboardPanel>
 </template>

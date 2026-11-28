@@ -106,7 +106,7 @@ public class AuditController : ControllerBase
             total,
             rows.Select(a => new AuditDto(
                 a.Id, a.CreatedAt, a.Username, a.UserId, a.Action, a.Target, a.TargetId,
-                a.Summary, a.Success, a.IpAddress)).ToList(),
+                a.Summary, a.Success, a.IpAddress, a.DetailsJson)).ToList(),
             new AuditStats(total, loginCount, failedCount, deleteCount, actors)));
     }
 }

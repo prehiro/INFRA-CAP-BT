@@ -37,7 +37,10 @@ public record SaveRecordRequest(Dictionary<string, object?> Values);
 public record AuditDto(
     long Id, DateTime CreatedAt, string Username, int? UserId,
     string Action, string Target, string? TargetId, string Summary,
-    bool Success, string? IpAddress);
+    bool Success, string? IpAddress,
+    /// <summary>The structured context exactly as it was stored. The client renders it; the trail
+    /// deliberately keeps field NAMES and flags, never the values themselves.</summary>
+    string? DetailsJson = null);
 
 public record AuditActor(string Username, int Count);
 
