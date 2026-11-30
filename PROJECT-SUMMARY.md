@@ -9345,3 +9345,17 @@ Dialog CCTV turun dari ribuan karakter jadi 633.
 - Create (PC #2292) tetap tanpa titik / tanpa Also changed ✓
 - Delete tetap 5 field tanpa titik ✓
 - Build web rc=0 0 ERROR.
+
+### Log Audit: indikator "Changed" dibuat eksplisit (2026-11-30)
+
+HIRO: "← changed gak ada indikator ini?"
+
+Titik primary + tint `bg-primary/5` terlalu halus untuk dibaca sebagai penanda (pola yang sama
+pernah kejadian: "tidak ada" biasanya berarti ada tapi kurang kontras). Diganti:
+- Badge **CHANGED** (uppercase 10px, `bg-primary/10 text-primary ring-primary/25`) di kanan baris,
+  sejajar value - di tempat mata sudah berada.
+- Titik dihapus (redundan), tint baris `bg-primary/5` tetap.
+- Catatan kaki: "Marked rows are the fields this update touched."
+
+Verifikasi (browser 1600x1000): update #278 -> kelima baris punya chip CHANGED
+(STAFF NAME / COMPUTER MODEL / COMPUTER S/N / LOCATION / REMARK1), dialog 512x605, build rc=0.

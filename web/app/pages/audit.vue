@@ -892,11 +892,15 @@ onMounted(() => {
                       :class="isChanged(f.name) ? 'bg-primary/5' : ''"
                       :style="{ '--i': i }"
                     >
-                      <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">
-                        <span v-if="isChanged(f.name)" class="mr-1 inline-block size-1.5 rounded-full bg-primary align-middle" />
-                        {{ f.label }}
-                      </dt>
-                      <dd class="break-all font-mono text-xs leading-5" :class="f.value ? 'text-default' : 'text-dimmed'">{{ fieldValue(f) }}</dd>
+                      <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">{{ f.label }}</dt>
+                      <!-- The dot alone was too quiet to read as a marker, so a changed field says so
+                           in words, on the right, where the eye already is. -->
+                      <dd class="flex min-w-0 items-start gap-2">
+                        <span class="min-w-0 flex-1 break-all font-mono text-xs leading-5" :class="f.value ? 'text-default' : 'text-dimmed'">{{ fieldValue(f) }}</span>
+                        <span v-if="isChanged(f.name)" class="mt-0.5 shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-primary ring-1 ring-inset ring-primary/25">
+                          Changed
+                        </span>
+                      </dd>
                     </div>
                   </dl>
                 </div>
@@ -909,7 +913,7 @@ onMounted(() => {
                   <span v-if="alsoChanged.length > 3" class="text-[10px] font-semibold text-dimmed">+{{ alsoChanged.length - 3 }}</span>
                 </p>
                 <p class="mt-2 text-[11px] leading-relaxed text-dimmed">
-                  <template v-if="isChanged(recordFields[0]?.name ?? '')">A dot marks the fields this update touched.</template>
+                  <template v-if="changedFieldNames.length">Marked rows are the fields this update touched.</template>
                   Read from the record itself - the trail stores which fields existed, never their values.
                 </p>
               </template>
