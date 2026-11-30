@@ -758,7 +758,7 @@ onMounted(() => {
           <div v-if="detailTarget" class="flex flex-col">
             <div class="flex items-start gap-3 border-b border-default px-5 py-4">
               <span class="audit-modal-tile grid size-10 shrink-0 place-items-center rounded-xl bg-elevated ring-1 ring-inset ring-default">
-                <UIcon :name="actionMeta(detailTarget.action).icon" :class="['size-5', actionMeta(detailTarget.action).tone]" />
+                <UIcon :name="actionMeta(detailTarget.action).icon" :class="['audit-modal-glyph size-5', actionMeta(detailTarget.action).tone]" />
               </span>
               <div class="min-w-0 flex-1">
                 <h2 class="text-sm font-semibold leading-tight">{{ actionMeta(detailTarget.action).label }}</h2>
@@ -814,7 +814,7 @@ onMounted(() => {
                 <div v-else-if="deleted" class="overflow-hidden rounded-lg ring-1 ring-inset ring-default">
                   <div class="flex items-start gap-3 border-b border-default bg-elevated/50 px-3 py-2.5">
                     <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-error/10 text-error ring-1 ring-inset ring-error/20">
-                      <UIcon name="i-lucide-trash-2" class="size-3.5" />
+                      <UIcon name="i-lucide-trash-2" class="audit-card-icon size-3.5" />
                     </span>
                     <div class="min-w-0 flex-1">
                       <p class="truncate text-xs font-semibold text-default">{{ deleted.entity }} · #{{ deleted.id }}</p>
@@ -1044,13 +1044,26 @@ onMounted(() => {
   animation: audit-sweep-in 320ms cubic-bezier(0.4, 0, 0.2, 1) 60ms both;
 }
 
-.audit-modal-tile {
-  animation: audit-tile-in 340ms cubic-bezier(0.34, 1.42, 0.64, 1) 40ms both;
-}
-
 .audit-modal-row {
   animation: audit-row-in 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
   animation-delay: calc(120ms + var(--i, 0) * 18ms);
+}
+
+/* The glyph inside the tile gets its own entrance, 120ms behind the tile: the tile lands and the
+   icon "ignites" inside it rather than arriving already finished. A ring pulse follows once, so the
+   header reads as powered rather than merely placed. */
+.audit-modal-glyph {
+  animation: audit-glyph-in 420ms cubic-bezier(0.34, 1.42, 0.64, 1) 120ms both;
+}
+
+.audit-modal-tile {
+  animation:
+    audit-tile-in 340ms cubic-bezier(0.34, 1.42, 0.64, 1) 40ms both,
+    audit-tile-pulse 760ms ease-out 300ms both;
+}
+
+.audit-card-icon {
+  animation: audit-card-icon-in 360ms cubic-bezier(0.34, 1.42, 0.64, 1) 180ms both;
 }
 
 @keyframes audit-modal-in {
@@ -1068,6 +1081,22 @@ onMounted(() => {
   to   { opacity: 1; transform: none; }
 }
 
+@keyframes audit-glyph-in {
+  from { opacity: 0; transform: rotate(-18deg) scale(0.6); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes audit-tile-pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--ui-primary) 45%, transparent); }
+  70%  { box-shadow: 0 0 0 9px color-mix(in oklab, var(--ui-primary) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--ui-primary) 0%, transparent); }
+}
+
+@keyframes audit-card-icon-in {
+  from { opacity: 0; transform: translateY(-5px) scale(0.7); }
+  to   { opacity: 1; transform: none; }
+}
+
 @keyframes audit-row-in {
   from { opacity: 0; transform: translateX(-7px); }
   to   { opacity: 1; transform: none; }
@@ -1077,6 +1106,8 @@ onMounted(() => {
   .audit-modal-panel,
   .audit-modal-sweep,
   .audit-modal-tile,
+  .audit-modal-glyph,
+  .audit-card-icon,
   .audit-modal-row {
     animation: none;
   }

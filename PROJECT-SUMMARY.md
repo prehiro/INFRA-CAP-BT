@@ -9244,3 +9244,28 @@ Verifikasi (browser 1600x1000, Page.bringToFront dulu):
 - dialog 512x560, 5 baris, tidak ada overflow.
 
 Build web rc=0 0 ERROR.
+
+### Log Audit: ikon modal ikut dianimasikan (2026-11-30)
+
+HIRO: "icon nya juga animasikan"
+
+Sebelumnya tile header animasi masuk tapi glyph di dalamnya diam (Nuxt Icon render mode CSS mask,
+jadi yang dianimasikan adalah span ber-mask itu, bukan svg).
+
+- `.audit-modal-glyph` (ikon action di tile) -> `audit-glyph-in` 420ms
+  cubic-bezier(0.34,1.42,0.64,1) delay 120ms: opacity 0->1 + rotate(-18deg) scale(0.6) -> none.
+  Jadi tile mendarat dulu, ikonnya "menyala" di dalamnya.
+- `.audit-modal-tile` sekarang punya DUA animasi: `audit-tile-in` 340ms + `audit-tile-pulse`
+  760ms delay 300ms - ring box-shadow dari `color-mix(--ui-primary 45%)` menyebar 9px lalu
+  transparan (sekali saja, bukan loop).
+- `.audit-card-icon` (ikon trash di kartu deleted record) -> `audit-card-icon-in` 360ms
+  delay 180ms: translateY(-5px) scale(0.7) -> none.
+- Semua masuk daftar `prefers-reduced-motion: reduce` -> animation: none.
+
+Verifikasi (browser 1600x1000):
+- mid-animation (200ms): glyph transform matrix(0.69, -0.16, ...) opacity 0.27; tile
+  matrix(0.978, -0.02, ...) + box-shadow oklab primary / 0.4 (pulse jalan) ✓
+- akhir: glyph & card transform identity, opacity 1 ✓
+- animationName: `audit-glyph-in`, `audit-tile-in, audit-tile-pulse`, `audit-card-icon-in` ✓
+- reduced motion: panel/glyph/tile/card semua `none`, opacity 1 ✓
+- Build web rc=0 0 ERROR.
