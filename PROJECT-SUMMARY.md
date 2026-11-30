@@ -9311,3 +9311,37 @@ HIRO: "implement details yang sama ke log created dan updated"
 
 Skill `hidden-data-recovery` (reference schema-and-readonly-sql.md) sudah diperbarui: endpoint baru,
 Aturan timestamp audit, dan varian kartu tiga action.
+
+### Log Audit: tanda "changed" + "Also changed" untuk record updated (2026-11-30)
+
+HIRO: "pada record updated bagusnya tamplkan apa untuk details nya?" -> "gas"
+
+## Yang ditampilkan sekarang (record_update)
+
+- 5 field kunci tetap tampil; field yang ikut berubah dapat **titik primary** di sebelah label +
+  baris `bg-primary/5`. Sumbernya `DetailsJson.fields` (nama field yang disentuh) - data yang sudah
+  ada di trail, bukan nilai.
+- Baris **"Also changed"** untuk field yang tersentuh tapi tidak tampil di 5 kartu:
+  `Also changed  [Nomor] [Email] [GID]  +9` (3 chip + sisa). Tanpa ini kartu menyembunyikan
+  sebagian perubahan (update #278 menyentuh 17 field, 5 yang tampil).
+- Catatan kaki menyesuaikan: "A dot marks the fields this update touched." hanya muncul kalau ada
+  yang ditandai.
+- Create/delete tidak berubah (tanpa titik, tanpa Also changed).
+
+## Bug yang ketangkap saat verifikasi
+
+Field signature (REQUESTOR SIGN / ISD SIGN) menyimpan data URL base64. Di kartu CCTV Log Book itu
+membanjiri dialog (ribuan karakter) dan mendorong field asli keluar layar. Sekarang:
+- value yang berupa `data:...;base64,` ditampilkan "Embedded image"
+- value > 200 karakter dipotong + "…"
+Dialog CCTV turun dari ribuan karakter jadi 633.
+
+## VERIFIKASI (browser 1600x1000)
+
+- Update #278 (28 Nov 16:00:08): 5 baris semua bertitik `*`, "Also changed Nomor Email GID +9",
+  catatan kaki "A dot marks the fields this update touched." ✓
+- Update #175 CCTV Log Book: "REQUESTOR SIGN Embedded image", "ISD SIGN Embedded image",
+  total teks dialog 633 karakter ✓
+- Create (PC #2292) tetap tanpa titik / tanpa Also changed ✓
+- Delete tetap 5 field tanpa titik ✓
+- Build web rc=0 0 ERROR.

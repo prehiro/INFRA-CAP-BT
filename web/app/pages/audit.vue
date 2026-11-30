@@ -149,12 +149,40 @@ const recordFields = computed<AuditFieldDto[]>(() => {
   return picked.length ? picked : all
 })
 
+/**
+ * Which fields an update touched, taken from the entry's own DetailsJson (`{ fields: [...] }`).
+ * The trail stores the NAMES, so this is a fact about the change rather than a guess - and it is
+ * what separates an update card from a create card, which otherwise looks identical.
+ */
+const changedFieldNames = computed<string[]>(() => {
+  if (detailTarget.value?.action !== 'record_update') return []
+  const raw = detailTarget.value.detailsJson
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed?.fields) ? parsed.fields.map((f: unknown) => String(f)) : []
+  } catch {
+    return []
+  }
+})
+
+const isChanged = (name: string) => changedFieldNames.value.includes(name)
+
+/** Touched fields the card does not show - without this line the card would hide part of the change. */
+const alsoChanged = computed(() => {
+  const shown = new Set(recordFields.value.map(f => f.name))
+  return changedFieldNames.value.filter(n => !shown.has(n))
+})
+
 /** FieldType 4 = Date, 5 = Boolean - the two that are not already display strings. */
 function fieldValue(f: { type: number, value: string | null }): string {
   if (f.value === null || f.value === '') return '—'
   if (f.type === 4) return dateTime(f.value)
   if (f.type === 5) return f.value === 'true' ? 'Yes' : 'No'
-  return f.value
+  // Signature fields are stored as data URLs. Dumping one into the card fills the dialog with
+  // base64 and pushes the real fields out of sight, so it is named instead of printed.
+  if (/^data:[^;]+;base64,/i.test(f.value)) return 'Embedded image'
+  return f.value.length > 200 ? `${f.value.slice(0, 197)}…` : f.value
 }
 
 /**
@@ -861,9 +889,13 @@ onMounted(() => {
                       v-for="(f, i) in recordFields"
                       :key="f.name"
                       class="audit-modal-row grid grid-cols-[minmax(0,8rem)_1fr] items-start gap-3 px-3 py-1.5 transition-colors hover:bg-elevated/30"
+                      :class="isChanged(f.name) ? 'bg-primary/5' : ''"
                       :style="{ '--i': i }"
                     >
-                      <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">{{ f.label }}</dt>
+                      <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">
+                        <span v-if="isChanged(f.name)" class="mr-1 inline-block size-1.5 rounded-full bg-primary align-middle" />
+                        {{ f.label }}
+                      </dt>
                       <dd class="break-all font-mono text-xs leading-5" :class="f.value ? 'text-default' : 'text-dimmed'">{{ fieldValue(f) }}</dd>
                     </div>
                   </dl>
@@ -871,7 +903,13 @@ onMounted(() => {
                 <p v-else class="rounded-lg bg-elevated/60 p-3 text-xs text-muted ring-1 ring-inset ring-default">
                   This record is no longer in the database, so there is nothing left to show.
                 </p>
+                <p v-if="alsoChanged.length" class="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-muted">
+                  Also changed
+                  <span v-for="n in alsoChanged.slice(0, 3)" :key="n" class="rounded bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-default ring-1 ring-inset ring-default">{{ humanizeKey(n) }}</span>
+                  <span v-if="alsoChanged.length > 3" class="text-[10px] font-semibold text-dimmed">+{{ alsoChanged.length - 3 }}</span>
+                </p>
                 <p class="mt-2 text-[11px] leading-relaxed text-dimmed">
+                  <template v-if="isChanged(recordFields[0]?.name ?? '')">A dot marks the fields this update touched.</template>
                   Read from the record itself - the trail stores which fields existed, never their values.
                 </p>
               </template>
