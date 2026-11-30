@@ -141,8 +141,17 @@ function dateTime(iso: string | null): string {
  */
 const KEY_FIELDS = ['staff_name', 'computer_model', 'computer_sn', 'lokasi', 'remark2']
 
+/**
+ * An update lists ONLY the fields that changed - that is the whole question an update entry asks,
+ * and padding it with untouched fields buries the answer. Create and delete keep the shortlist,
+ * because there is no change to narrow down to.
+ */
 const recordFields = computed<AuditFieldDto[]>(() => {
   const all = record.value?.fields ?? []
+  if (detailTarget.value?.action === 'record_update' && changedFieldNames.value.length) {
+    const touched = all.filter(f => changedFieldNames.value.includes(f.name))
+    if (touched.length) return touched
+  }
   const picked = KEY_FIELDS
     .map(name => all.find(f => f.name === name))
     .filter((f): f is DeletedFieldDto => Boolean(f))
@@ -164,14 +173,6 @@ const changedFieldNames = computed<string[]>(() => {
   } catch {
     return []
   }
-})
-
-const isChanged = (name: string) => changedFieldNames.value.includes(name)
-
-/** Touched fields the card does not show - without this line the card would hide part of the change. */
-const alsoChanged = computed(() => {
-  const shown = new Set(recordFields.value.map(f => f.name))
-  return changedFieldNames.value.filter(n => !shown.has(n))
 })
 
 /** FieldType 4 = Date, 5 = Boolean - the two that are not already display strings. */
@@ -889,31 +890,18 @@ onMounted(() => {
                       v-for="(f, i) in recordFields"
                       :key="f.name"
                       class="audit-modal-row grid grid-cols-[minmax(0,8rem)_1fr] items-start gap-3 px-3 py-1.5 transition-colors hover:bg-elevated/30"
-                      :class="isChanged(f.name) ? 'bg-primary/5' : ''"
                       :style="{ '--i': i }"
                     >
                       <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">{{ f.label }}</dt>
-                      <!-- The dot alone was too quiet to read as a marker, so a changed field says so
-                           in words, on the right, where the eye already is. -->
-                      <dd class="flex min-w-0 items-start gap-2">
-                        <span class="min-w-0 flex-1 break-all font-mono text-xs leading-5" :class="f.value ? 'text-default' : 'text-dimmed'">{{ fieldValue(f) }}</span>
-                        <span v-if="isChanged(f.name)" class="mt-0.5 shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-primary ring-1 ring-inset ring-primary/25">
-                          Changed
-                        </span>
-                      </dd>
+                      <dd class="break-all font-mono text-xs leading-5" :class="f.value ? 'text-default' : 'text-dimmed'">{{ fieldValue(f) }}</dd>
                     </div>
                   </dl>
                 </div>
                 <p v-else class="rounded-lg bg-elevated/60 p-3 text-xs text-muted ring-1 ring-inset ring-default">
                   This record is no longer in the database, so there is nothing left to show.
                 </p>
-                <p v-if="alsoChanged.length" class="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-muted">
-                  Also changed
-                  <span v-for="n in alsoChanged.slice(0, 3)" :key="n" class="rounded bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-default ring-1 ring-inset ring-default">{{ humanizeKey(n) }}</span>
-                  <span v-if="alsoChanged.length > 3" class="text-[10px] font-semibold text-dimmed">+{{ alsoChanged.length - 3 }}</span>
-                </p>
                 <p class="mt-2 text-[11px] leading-relaxed text-dimmed">
-                  <template v-if="changedFieldNames.length">Marked rows are the fields this update touched.</template>
+                  <template v-if="detailTarget.action === 'record_update'">Only the fields this update touched are listed.</template>
                   Read from the record itself - the trail stores which fields existed, never their values.
                 </p>
               </template>

@@ -9359,3 +9359,25 @@ pernah kejadian: "tidak ada" biasanya berarti ada tapi kurang kontras). Diganti:
 
 Verifikasi (browser 1600x1000): update #278 -> kelima baris punya chip CHANGED
 (STAFF NAME / COMPUTER MODEL / COMPUTER S/N / LOCATION / REMARK1), dialog 512x605, build rc=0.
+
+### Log Audit: record updated hanya menampilkan field yang berubah (2026-11-30)
+
+HIRO: "ok gini aja saya mau yang tampil di details update hanya item yang berubah saja, bisa?"
+
+`recordFields` untuk `record_update` sekarang = field yang namanya ada di `DetailsJson.fields`
+(ditarik dari recordFields asli, urut SortOrder). Kalau daftar itu kosong / tidak ada yang cocok,
+jatuh ke shortlist 5 seperti sebelumnya (jadi kartu tidak pernah kosong).
+
+Konsekuensinya markup dirapikan - bukan ditumpuk:
+- Badge CHANGED + tint `bg-primary/5` DIHAPUS (semua baris sudah pasti berubah, penandanya jadi
+  kebisingan).
+- Baris "Also changed" DIHAPUS (tidak ada lagi yang disembunyikan).
+- Helper `isChanged()` DIHAPUS (dead code, grep 0).
+- Catatan kaki: "Only the fields this update touched are listed."
+- Create & delete tetap shortlist 5 field.
+
+Verifikasi (browser 1600x1000):
+- Update #278 -> 17 baris (NO, Staff Name, Email, GID, JAPAN Hostname, Computer Model, S/N, Date,
+  Chassis, Manufacturer, O/S Name, O/S Arch, Location, Remark1, Remark2, Department, Status) ✓
+- Delete #278 -> 5 baris ✓
+- Build web rc=0 0 ERROR.
