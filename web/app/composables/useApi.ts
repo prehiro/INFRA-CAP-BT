@@ -2,7 +2,7 @@ import type {
   AuditPage, EntityMeta, FieldMeta, LoginResponse, MetricsSnapshot, RecordPage, RecordRow, User,
   FloorMapSummary, FloorMapDetail, AccessPoint, AccessPointInput,
   NetworkRackSummary, NetworkRackDetail, NetworkRackInput, NetworkSwitch, NetworkSwitchInput,
-  UpsUnit, UpsInput
+  UpsUnit, UpsInput, DeletedRecordDto
 } from '~/types'
 
 /**
@@ -176,6 +176,13 @@ export const apiListAudit = (params: Record<string, any> = {}) => {
   ).toString()
   return request<AuditPage>(`/audit${qs ? `?${qs}` : ''}`)
 }
+
+/// <summary>
+/// The record behind a "record deleted" entry. Read on demand: the trail keeps field names, not
+/// values, so this is a view over the soft-deleted row rather than a copy of it.
+/// </summary>
+export const apiGetDeletedRecord = (auditId: number) =>
+  request<DeletedRecordDto | null>(`/audit/${auditId}/deleted-record`)
 
 // ---- UPS register ----
 export const apiListUps = () => request<UpsUnit[]>('/ups')

@@ -176,6 +176,44 @@ public class DynamicRecordService
     }
 
     /// <summary>
+    /// Reads one record whether or not it is soft-deleted, for the audit trail's "deleted record"
+    /// view. Every other read path filters <c>!IsDeleted</c>, which is exactly why a deleted row
+    /// cannot be reached from the register - this is the one door, and it opens on a record the
+    /// caller already knows the id of (the trail stored it), not on a search.
+    /// </summary>
+    public async Task<DeletedRecordDto?> GetDeletedAsync(int entityId, long recordId)
+    {
+        var entity = await GetEntityAsync(entityId);
+        var rec = await _db.Records.AsNoTracking().Include(r => r.Values)
+            .FirstOrDefaultAsync(r => r.Id == recordId && r.EntityId == entityId);
+        if (rec is null) return null;
+
+        var dto = (await ToDtoListAsync(entity, new List<Record> { rec }))[0];
+
+        var fields = entity.Fields
+            .OrderBy(f => f.SortOrder)
+            .Select(f => new DeletedFieldDto(f.Name, f.Label, (int)f.Type, DisplayValue(f, dto.Values)))
+            .ToList();
+
+        return new DeletedRecordDto(rec.Id, entity.Name, entity.Slug, rec.IsDeleted,
+            rec.IsDeleted ? rec.UpdatedAt : null, rec.IsDeleted ? rec.UpdatedBy : null,
+            dto.Display, fields);
+    }
+
+    /// <summary>Value of one field as a display string; dates stay ISO so the client localises them.</summary>
+    private static string? DisplayValue(DynamicField f, Dictionary<string, object?> values)
+    {
+        if (!values.TryGetValue(f.Name, out var v) || v is null) return null;
+        return f.Type switch
+        {
+            FieldType.Date => ((DateTime)v).ToString("O"),
+            FieldType.Boolean => (bool)v ? "true" : "false",
+            FieldType.Number or FieldType.Decimal => ((decimal)v).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            _ => v.ToString()
+        };
+    }
+
+    /// <summary>
     /// Injects the sequential NO into the raw input dictionary when the UI omitted it.
     ///
     /// This MUST run BEFORE <see cref="MaterializeAsync"/>, because MaterializeAsync throws

@@ -33,6 +33,20 @@ public record RecordDto(
 public record RecordPage(int Page, int PageSize, int Total, List<RecordDto> Items);
 public record SaveRecordRequest(Dictionary<string, object?> Values);
 
+// ---- Audit: the record behind a delete ----
+/// <summary>
+/// One field of a soft-deleted record, already formatted for display. The trail itself keeps only
+/// field NAMES, so this is read from the record row on demand - it is a view over data that still
+/// exists, not a second copy of it.
+/// </summary>
+public record DeletedFieldDto(string Name, string Label, int Type, string? Value);
+
+/// <summary>A deleted record as it stood when it was deleted, plus who and when.</summary>
+public record DeletedRecordDto(
+    long Id, string Entity, string EntitySlug, bool IsDeleted,
+    DateTime? DeletedAt, string? DeletedBy, string? Display,
+    List<DeletedFieldDto> Fields);
+
 // ---- Audit ----
 public record AuditDto(
     long Id, DateTime CreatedAt, string Username, int? UserId,

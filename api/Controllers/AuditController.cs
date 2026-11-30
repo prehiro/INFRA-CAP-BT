@@ -22,7 +22,8 @@ namespace Api.Controllers;
 public class AuditController : ControllerBase
 {
     private readonly AppDbContext _db;
-    public AuditController(AppDbContext db) => _db = db;
+    private readonly DynamicRecordService _svc;
+    public AuditController(AppDbContext db, DynamicRecordService svc) { _db = db; _svc = svc; }
 
     /// <summary>
     /// Paginated, newest first.
@@ -31,6 +32,32 @@ public class AuditController : ControllerBase
     /// local time and converted server-side to UTC here, so a day boundary in the UI lands on
     /// the same instant regardless of which zone the browser is in.
     /// </summary>
+    /// <summary>
+    /// The record behind a "record deleted" entry, read straight from the (soft-deleted) row.
+    ///
+    /// The trail stores the entity NAME and the record id, never the values - that is deliberate,
+    /// so the trail stays a record of who did what rather than a second copy of the register. This
+    /// endpoint does not change that: it reads the values from the record that still exists, at the
+    /// moment the admin opens the entry, and returns null when there is nothing to show (not a
+    /// delete, no id, entity gone, or the row was purged).
+    /// </summary>
+    [HttpGet("{id:long}/deleted-record")]
+    public async Task<ActionResult<DeletedRecordDto?>> DeletedRecord(long id)
+    {
+        var entry = await _db.AuditEntries.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id);
+        if (entry is null) return NotFound();
+        if (entry.Action != AuditActions.RecordDelete) return Ok((DeletedRecordDto?)null);
+        if (!long.TryParse(entry.TargetId, out var recordId)) return Ok((DeletedRecordDto?)null);
+
+        // The trail carries the display name ("PC Ledger"), which is what a person reads back;
+        // resolve it to the entity the record actually belongs to.
+        var entity = await _db.Entities.AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Name == entry.Target || e.Slug == entry.Target);
+        if (entity is null) return Ok((DeletedRecordDto?)null);
+
+        return await _svc.GetDeletedAsync(entity.Id, recordId);
+    }
+
     [HttpGet]
     public async Task<ActionResult<AuditPage>> List(
         [FromQuery] int page = 1,

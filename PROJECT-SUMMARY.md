@@ -9158,3 +9158,49 @@ Audit sengaja TIDAK menyimpan nilai field (cuma nama field + flag) - itu keputus
 trail tidak jadi salinan data sensitif. Jadi "lebih informatif" berhenti di STRUKTUR: field mana,
 flag apa, id mana. Kalau lu mau nilai lama/baru ikut tampil, itu berarti mulai menyimpan nilai di
 tabel audit - bilang saja, saya jelaskan konsekuensinya dulu sebelum dikerjakan.
+
+### Log Audit: detail record yang dihapus di section "What changed" (2026-11-30)
+
+HIRO: "saya mau detail ini ditampilkan ketika tombol view detail log audit record deleted di klik.
+letakkan di section what changed. design ui/ux yang bagus"
+
+Konteks: audit sengaja cuma nyimpen NAMA field (DetailsJson null untuk record_delete), tapi
+sistem ini soft delete - `DynamicRecordService.DeleteAsync` cuma set `IsDeleted = true`, baris
+RecordValue tidak disentuh. Jadi datanya masih ada, cuma tidak ada pintunya.
+
+## API
+
+- `GET /api/audit/{id}/deleted-record` -> `DeletedRecordDto?` (null kalau: bukan record_delete,
+  TargetId kosong, entity tidak ketemu, atau baris record sudah benar-benar hilang).
+- `DynamicRecordService.GetDeletedAsync(entityId, recordId)` - satu-satunya read path yang TIDAK
+  memfilter `!IsDeleted`, dan hanya bisa dipanggil dengan id yang sudah diketahui (dari trail),
+  bukan lewat pencarian.
+- Entity di-resolve dari `Target` (nama, mis. "PC Ledger") atau slug.
+- `DeletedFieldDto { name, label, type, value }` - value sudah diformat server (date ISO supaya
+  client yang lokalisasi, boolean true/false, number invariant).
+
+## Web
+
+- `apiGetDeletedRecord()` di `composables/useApi.ts` (pakai `request()` yang menempelkan token).
+  Percobaan pertama pakai `$fetch` mentah -> 401 -> kartu kosong senyap; ketangkap di browser.
+- Dialog: kalau `action === 'record_delete'`, section What changed menampilkan kartu:
+  header (ikon trash merah, "PC Ledger · #278", "Deleted 30 Nov 2026 11:29:52 · admin", badge
+  DELETED) + daftar field 2 kolom (label uppercase abu / value mono) dalam area scroll
+  `max-h-56`, value kosong jadi "—", hover row, catatan kaki "Read from the record itself...".
+  Ada skeleton loading, dan fallback "This record is no longer in the database" kalau barisnya
+  sudah tidak ada.
+- Copy JSON: di baris delete yang dikopi adalah record-nya (bukan DetailsJson kosong).
+  `:disabled` tadinya masih `!detailTarget.detailsJson` -> tombol mati; diperbaiki jadi
+  `!detailTarget.detailsJson && !deleted`.
+
+## VERIFIKASI (browser, 1600x1000)
+
+- Audit #14265 (PC Ledger #278): 17 field, `COMPUTER MODEL = OptiPlex 7060`,
+  `COMPUTER S/N = BPQBBS22`, `DATE = 23 Jun 2020`, `LOCATION = Rack PC Ghatering - Server Room`,
+  dst. Dialog 512x365, area field 600px di dalam 224px (scroll) ✓
+- Audit #14266 (PC Ledger #1855, baris sudah tidak ada): fallback "no longer in the database" ✓
+- Baris non-delete (Record updated) tidak berubah: tetap chip FIELDS 17 ✓
+- Copy JSON menghasilkan JSON record (record/id/deletedAt/deletedBy/fields) ✓
+- Build web rc=0 0 ERROR, build API 0 error.
+
+Catatan: API dev di-restart dari build baru (apibuild7) dengan izin HIRO.

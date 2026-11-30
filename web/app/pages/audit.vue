@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AuditDto } from '~/types'
+import type { AuditDto, DeletedRecordDto } from '~/types'
 
 /**
  * Log Audit - every action a user performed, read-only.
@@ -71,6 +71,44 @@ const detailTarget = ref<AuditDto | null>(null)
 function openDetail(row: AuditDto) {
   detailTarget.value = row
   showDetail.value = true
+  loadDeletedRecord(row)
+}
+
+/**
+ * A delete entry has no DetailsJson - the trail records field names, not values - so the record
+ * itself is read when the admin opens the entry. Reset on every open: a stale card from the
+ * previous row would be worse than an empty one.
+ */
+const deleted = ref<DeletedRecordDto | null>(null)
+const deletedLoading = ref(false)
+
+async function loadDeletedRecord(row: AuditDto) {
+  deleted.value = null
+  deletedLoading.value = false
+  if (row.action !== 'record_delete') return
+  deletedLoading.value = true
+  try {
+    deleted.value = await apiGetDeletedRecord(row.id)
+  } catch {
+    deleted.value = null
+  } finally {
+    deletedLoading.value = false
+  }
+}
+
+/** Dates come back ISO from the API; the table shows relative time, the dialog shows real time. */
+function dateTime(iso: string | null): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
+/** FieldType 4 = Date, 5 = Boolean - the two that are not already display strings. */
+function fieldValue(f: { type: number, value: string | null }): string {
+  if (f.value === null || f.value === '') return '—'
+  if (f.type === 4) return dateTime(f.value)
+  if (f.type === 5) return f.value === 'true' ? 'Yes' : 'No'
+  return f.value
 }
 
 /**
@@ -136,7 +174,11 @@ function fullStamp(iso: string): string {
 }
 
 async function copyDetailJson() {
-  const raw = detailTarget.value?.detailsJson
+  // On a delete entry the useful payload is the record that was on screen, not the empty
+  // DetailsJson - copying nothing there would make the button a lie.
+  const raw = deleted.value
+    ? JSON.stringify({ record: deleted.value.entity, id: deleted.value.id, deletedAt: deleted.value.deletedAt, deletedBy: deleted.value.deletedBy, fields: Object.fromEntries(deleted.value.fields.map(f => [f.name, f.value])) }, null, 2)
+    : detailTarget.value?.detailsJson
   if (!raw) return
   let copied = false
   try {
@@ -743,6 +785,48 @@ onMounted(() => {
                 <UIcon name="i-lucide-list-tree" class="size-3.5" />
                 What changed
               </p>
+              <!-- A delete has no DetailsJson by design, so the record itself is read on open and
+                   shown here. This is the only place the app shows a soft-deleted row. -->
+              <template v-if="detailTarget.action === 'record_delete'">
+                <div v-if="deletedLoading" class="space-y-2 rounded-lg p-3 ring-1 ring-inset ring-default">
+                  <div class="h-3 w-24 animate-pulse rounded bg-elevated" />
+                  <div class="h-3 w-full animate-pulse rounded bg-elevated" />
+                  <div class="h-3 w-2/3 animate-pulse rounded bg-elevated" />
+                </div>
+                <div v-else-if="deleted" class="overflow-hidden rounded-lg ring-1 ring-inset ring-default">
+                  <div class="flex items-start gap-3 border-b border-default bg-elevated/50 px-3 py-2.5">
+                    <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-error/10 text-error ring-1 ring-inset ring-error/20">
+                      <UIcon name="i-lucide-trash-2" class="size-3.5" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-xs font-semibold text-default">{{ deleted.entity }} · #{{ deleted.id }}</p>
+                      <p class="truncate text-[11px] text-muted">
+                        Deleted {{ dateTime(deleted.deletedAt) }}<template v-if="deleted.deletedBy"> · {{ deleted.deletedBy }}</template>
+                      </p>
+                    </div>
+                    <span class="shrink-0 rounded bg-error/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-error ring-1 ring-inset ring-error/20">
+                      Deleted
+                    </span>
+                  </div>
+                  <dl class="max-h-56 divide-y divide-default/60 overflow-y-auto">
+                    <div
+                      v-for="f in deleted.fields"
+                      :key="f.name"
+                      class="grid grid-cols-[minmax(0,8rem)_1fr] items-start gap-3 px-3 py-1.5 transition-colors hover:bg-elevated/30"
+                    >
+                      <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">{{ f.label }}</dt>
+                      <dd class="break-all font-mono text-xs leading-5" :class="f.value ? 'text-default' : 'text-dimmed'">{{ fieldValue(f) }}</dd>
+                    </div>
+                  </dl>
+                </div>
+                <p v-else class="rounded-lg bg-elevated/60 p-3 text-xs text-muted ring-1 ring-inset ring-default">
+                  This record is no longer in the database, so there is nothing left to show.
+                </p>
+                <p class="mt-2 text-[11px] leading-relaxed text-dimmed">
+                  Read from the record itself - the trail stores which fields existed, never their values.
+                </p>
+              </template>
+              <template v-else>
               <p v-if="!detailRows.length" class="rounded-lg bg-elevated/60 p-3 text-xs text-muted ring-1 ring-inset ring-default">
                 No extra detail was recorded for this event.
               </p>
@@ -781,10 +865,11 @@ onMounted(() => {
               <p class="mt-2 text-[11px] leading-relaxed text-dimmed">
                 The trail records which fields and flags were touched, never their values.
               </p>
+              </template>
             </div>
 
             <div class="flex items-center justify-end gap-2 border-t border-default px-5 py-3">
-              <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-copy" label="Copy JSON" :disabled="!detailTarget.detailsJson" @click="copyDetailJson" />
+              <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-copy" label="Copy JSON" :disabled="!detailTarget.detailsJson && !deleted" @click="copyDetailJson" />
               <UButton color="neutral" variant="ghost" label="Close" @click="showDetail = false" />
             </div>
           </div>
