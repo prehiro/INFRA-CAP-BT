@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AuditDto, DeletedRecordDto } from '~/types'
+import type { AuditDto, DeletedRecordDto, DeletedFieldDto } from '~/types'
 
 /**
  * Log Audit - every action a user performed, read-only.
@@ -102,6 +102,21 @@ function dateTime(iso: string | null): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
+
+/**
+ * The card answers one question - "which PC was this?" - so it shows five fields, not the whole
+ * record. Entities that own none of these (a UPS, a rack) fall back to the full field list rather
+ * than opening onto an empty card.
+ */
+const KEY_FIELDS = ['staff_name', 'computer_model', 'computer_sn', 'lokasi', 'remark2']
+
+const deletedFields = computed<DeletedFieldDto[]>(() => {
+  const all = deleted.value?.fields ?? []
+  const picked = KEY_FIELDS
+    .map(name => all.find(f => f.name === name))
+    .filter((f): f is DeletedFieldDto => Boolean(f))
+  return picked.length ? picked : all
+})
 
 /** FieldType 4 = Date, 5 = Boolean - the two that are not already display strings. */
 function fieldValue(f: { type: number, value: string | null }): string {
@@ -738,11 +753,11 @@ onMounted(() => {
       </div>
 
       <!-- ---------------- event detail ---------------- -->
-      <UModal v-model:open="showDetail" :ui="{ content: 'w-full max-w-lg network-modal-glow' }">
+      <UModal v-model:open="showDetail" :ui="{ content: 'w-full max-w-lg network-modal-glow audit-modal-panel' }">
         <template #content>
           <div v-if="detailTarget" class="flex flex-col">
             <div class="flex items-start gap-3 border-b border-default px-5 py-4">
-              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-elevated ring-1 ring-inset ring-default">
+              <span class="audit-modal-tile grid size-10 shrink-0 place-items-center rounded-xl bg-elevated ring-1 ring-inset ring-default">
                 <UIcon :name="actionMeta(detailTarget.action).icon" :class="['size-5', actionMeta(detailTarget.action).tone]" />
               </span>
               <div class="min-w-0 flex-1">
@@ -763,6 +778,9 @@ onMounted(() => {
                 <UIcon name="i-lucide-x" class="size-4" />
               </button>
             </div>
+            <!-- A hairline that draws itself left-to-right: the dialog reads as "opening" rather
+                 than merely appearing. -->
+            <div class="audit-modal-sweep h-px shrink-0 bg-primary/50" />
 
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-b border-default px-5 py-4 text-xs">
               <dt class="text-muted">User</dt>
@@ -810,9 +828,10 @@ onMounted(() => {
                   </div>
                   <dl class="max-h-56 divide-y divide-default/60 overflow-y-auto">
                     <div
-                      v-for="f in deleted.fields"
+                      v-for="(f, i) in deletedFields"
                       :key="f.name"
-                      class="grid grid-cols-[minmax(0,8rem)_1fr] items-start gap-3 px-3 py-1.5 transition-colors hover:bg-elevated/30"
+                      class="audit-modal-row grid grid-cols-[minmax(0,8rem)_1fr] items-start gap-3 px-3 py-1.5 transition-colors hover:bg-elevated/30"
+                      :style="{ '--i': i }"
                     >
                       <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">{{ f.label }}</dt>
                       <dd class="break-all font-mono text-xs leading-5" :class="f.value ? 'text-default' : 'text-dimmed'">{{ fieldValue(f) }}</dd>
@@ -1006,5 +1025,60 @@ onMounted(() => {
 
 .audit-panel-body::-webkit-scrollbar-thumb {
   background: transparent;
+}
+
+/* ------------------------------------------------------------------ audit detail dialog
+   The trail's detail view is the one place the app opens a record up, so it gets an entrance
+   that reads as unfolding: the panel settles with a small overshoot, a hairline draws itself
+   under the header, the action tile lands with a tilt, and the field rows follow 18ms apart.
+
+   Centring here is Tailwind v4's standalone `translate` property, not `transform`, so these
+   transform keyframes COMPOSE with it instead of overwriting it - the dialog stays centred on
+   every frame. Animating `transform` on a transform-centred element would fling it to a corner. */
+.audit-modal-panel {
+  animation: audit-modal-in 240ms cubic-bezier(0.34, 1.42, 0.64, 1) both;
+}
+
+.audit-modal-sweep {
+  transform-origin: left center;
+  animation: audit-sweep-in 320ms cubic-bezier(0.4, 0, 0.2, 1) 60ms both;
+}
+
+.audit-modal-tile {
+  animation: audit-tile-in 340ms cubic-bezier(0.34, 1.42, 0.64, 1) 40ms both;
+}
+
+.audit-modal-row {
+  animation: audit-row-in 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-delay: calc(120ms + var(--i, 0) * 18ms);
+}
+
+@keyframes audit-modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes audit-sweep-in {
+  from { transform: scaleX(0); opacity: 0; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes audit-tile-in {
+  from { opacity: 0; transform: rotate(-10deg) scale(0.82); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes audit-row-in {
+  from { opacity: 0; transform: translateX(-7px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audit-modal-panel,
+  .audit-modal-sweep,
+  .audit-modal-tile,
+  .audit-modal-row {
+    animation: none;
+  }
 }
 </style>

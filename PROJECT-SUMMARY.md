@@ -9204,3 +9204,43 @@ RecordValue tidak disentuh. Jadi datanya masih ada, cuma tidak ada pintunya.
 - Build web rc=0 0 ERROR, build API 0 error.
 
 Catatan: API dev di-restart dari build baru (apibuild7) dengan izin HIRO.
+
+### Log Audit: kartu delete dibatasi 5 field + animasi modal (2026-11-30)
+
+HIRO: "saya mau yang tampil hanya staff name, comp model, serial number, location, remark1.
+animasikan yang keren modal detailsnya"
+
+## 1. Kartu delete: 5 field saja
+
+`KEY_FIELDS = ['staff_name','computer_model','computer_sn','lokasi','remark2']` (remark2 = label
+"Remark1" di data). `deletedFields` = hasil filter; kalau entity-nya tidak punya satu pun dari
+5 field itu (Factory PC, UPS, rack), jatuh ke daftar penuh supaya kartunya tidak kosong.
+
+Verifikasi: PC Ledger #278 -> 5 baris (Staff Name, Computer Model, Computer S/N, Location,
+Remark1) ✓. Factory PC #2264 -> 10 baris (fallback) ✓.
+
+## 2. Animasi modal
+
+Satu set keyframe di scoped CSS audit.vue (semua `animation: ... both`, hormat
+`prefers-reduced-motion`):
+- `.audit-modal-panel` -> `audit-modal-in` 240ms cubic-bezier(0.34,1.42,0.64,1): opacity 0->1 +
+  translateY(10px) scale(0.97) -> none.
+- `.audit-modal-sweep` -> hairline 1px di bawah header, `scaleX(0)->1` 320ms delay 60ms,
+  transform-origin left.
+- `.audit-modal-tile` -> ikon action `rotate(-10deg) scale(0.82)` -> none, 340ms delay 40ms.
+- `.audit-modal-row` -> tiap baris field `translateX(-7px)` + fade, 220ms,
+  delay `120ms + i*18ms` (stagger).
+
+PENTING: Tailwind v4 memancarkan `-translate-x-1/2` sebagai properti `translate` berdiri sendiri,
+bukan `transform`. Karena itu keyframe `transform` di atas KOMPOSISI dengan `translate` - modal
+tetap di tengah. Kalau centring-nya pakai `transform`, animasi ini akan melempar modal ke pojok.
+
+Verifikasi (browser 1600x1000, Page.bringToFront dulu):
+- panel: animationName `audit-modal-in`, `translate: -50% -50%`, centre (800,500) di awal dan akhir
+  (early cy 505 karena masih mid-animation, settle 500) - tidak ada lompatan.
+- stagger: opacity baris saat 260ms = 0.156 / 0.048 / 0.005 / 0 / 0 (masih fade-in bertahap) ✓
+- reduced motion (Emulation.setEmulatedMedia reduce): panel/row/sweep/tile semua `animationName:
+  none`, opacity 1 ✓
+- dialog 512x560, 5 baris, tidak ada overflow.
+
+Build web rc=0 0 ERROR.
