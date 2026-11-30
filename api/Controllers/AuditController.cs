@@ -47,9 +47,12 @@ public class AuditController : ControllerBase
         var entry = await _db.AuditEntries.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id);
         if (entry is null) return NotFound();
 
+        // A transfer's TargetId is the record that was archived, which is exactly the row that
+        // still carries the device's identity (model, serial) - so it is readable here too.
         var actedOnRecord = entry.Action is AuditActions.RecordCreate
             or AuditActions.RecordUpdate
-            or AuditActions.RecordDelete;
+            or AuditActions.RecordDelete
+            or AuditActions.RecordTransfer;
         if (!actedOnRecord) return Ok((AuditRecordDto?)null);
         if (!long.TryParse(entry.TargetId, out var recordId)) return Ok((AuditRecordDto?)null);
 

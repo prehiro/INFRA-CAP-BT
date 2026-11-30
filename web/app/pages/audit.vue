@@ -84,6 +84,12 @@ function openDetail(row: AuditDto) {
  * open: a stale card from the previous row would be worse than an empty one.
  */
 const RECORD_ACTIONS = ['record_create', 'record_update', 'record_delete']
+/**
+ * A transfer also has a record worth reading - the archived source row, which is the only place the
+ * device's model and serial survive - but it is shown as a route, not as a field list, so it is
+ * loaded without being a RECORD_ACTION.
+ */
+const RECORD_READ_ACTIONS = [...RECORD_ACTIONS, 'record_transfer']
 
 const record = ref<AuditRecordDto | null>(null)
 const recordLoading = ref(false)
@@ -93,7 +99,7 @@ const isRecordAction = computed(() => RECORD_ACTIONS.includes(detailTarget.value
 async function loadRecord(row: AuditDto) {
   record.value = null
   recordLoading.value = false
-  if (!RECORD_ACTIONS.includes(row.action)) return
+  if (!RECORD_READ_ACTIONS.includes(row.action)) return
   recordLoading.value = true
   try {
     record.value = await apiGetAuditRecord(row.id)
@@ -153,6 +159,23 @@ const transferRoute = computed(() => {
   } catch {
     return null
   }
+})
+
+/**
+ * The device a transfer moved: model and serial, read from the archived source row. The serial is
+ * the one thing that identifies the machine across both logbooks, so the card states it rather than
+ * making the reader open the record to find out which PC this was.
+ */
+const transferDevice = computed(() => {
+  const fields = record.value?.fields ?? []
+  const pick = (...names: string[]) => {
+    for (const n of names) {
+      const f = fields.find(x => x.name === n)
+      if (f && f.value) return f.value
+    }
+    return ''
+  }
+  return { model: pick('computer_model', 'model'), sn: pick('computer_sn', 'sn') }
 })
 
 /** Dates come back ISO from the API; the table shows relative time, the dialog shows real time. */
@@ -848,7 +871,10 @@ onMounted(() => {
           <div v-if="detailTarget" class="flex flex-col">
             <div class="flex items-start gap-3 border-b border-default px-5 py-4">
               <span class="audit-modal-tile grid size-10 shrink-0 place-items-center rounded-xl bg-elevated ring-1 ring-inset ring-default">
-                <UIcon :name="actionMeta(detailTarget.action).icon" :class="['audit-modal-glyph size-5', actionMeta(detailTarget.action).tone]" />
+                <UIcon
+                  :name="actionMeta(detailTarget.action).icon"
+                  :class="['audit-modal-glyph size-5', actionMeta(detailTarget.action).tone, detailTarget.action === 'record_transfer' && 'audit-glyph-swap']"
+                />
               </span>
               <div class="min-w-0 flex-1">
                 <h2 class="text-sm font-semibold leading-tight">{{ actionMeta(detailTarget.action).label }}</h2>
@@ -956,6 +982,11 @@ onMounted(() => {
                       <p class="truncate text-xs font-semibold text-default">{{ transferRoute.to }}</p>
                       <p class="text-[11px] text-muted">Record #{{ transferRoute.toId }}</p>
                     </div>
+                  </div>
+                  <div v-if="transferDevice.model || transferDevice.sn" class="flex items-center gap-2 border-t border-default px-3 py-2">
+                    <span class="text-[11px] uppercase tracking-wider text-dimmed">Device</span>
+                    <span class="truncate text-xs text-default">{{ transferDevice.model || '—' }}</span>
+                    <span class="ml-auto shrink-0 font-mono text-xs text-default">{{ transferDevice.sn || '—' }}</span>
                   </div>
                   <div v-if="transferRoute.status" class="flex items-center gap-2 border-t border-default px-3 py-2">
                     <span class="text-[11px] uppercase tracking-wider text-dimmed">Status in target</span>
@@ -1066,6 +1097,15 @@ onMounted(() => {
 .audit-action:is([data-action='record_create'], [data-action='user_create']) .audit-action-icon { animation-name: audit-action-create; }
 .audit-action:is([data-action='record_update'], [data-action='user_update']) .audit-action-icon { animation-name: audit-action-update; }
 .audit-action:is([data-action='record_delete'], [data-action='user_delete']) .audit-action-icon { animation-name: audit-action-delete; }
+/* A transfer icon swaps: left, right, settle - the same move the route card's arrow makes. */
+.audit-action[data-action='record_transfer'] .audit-action-icon { animation-name: audit-action-transfer; }
+@keyframes audit-action-transfer {
+  0%, 12%, 46%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2.5px); }
+  30% { transform: translateX(2.5px); }
+  38% { transform: translateX(-1px); }
+}
+
 @keyframes audit-action-enter {
   0%, 8%, 36%, 100% { transform: translateX(0); }
   20% { transform: translateX(2px); }
@@ -1245,6 +1285,18 @@ onMounted(() => {
   animation: audit-route-to-in 340ms cubic-bezier(0.4, 0, 0.2, 1) 200ms both;
 }
 
+/* A transfer is a swap, so its glyph keeps swapping: a slow sideways nudge, not a spin. */
+.audit-glyph-swap {
+  animation:
+    audit-glyph-in 420ms cubic-bezier(0.34, 1.42, 0.64, 1) 120ms both,
+    audit-glyph-swap 2.8s ease-in-out 700ms infinite;
+}
+
+@keyframes audit-glyph-swap {
+  0%, 100% { transform: translateX(-1.5px); }
+  50%      { transform: translateX(1.5px); }
+}
+
 /* The arrow lands between the two ends: it draws out of the left box, overshoots once, settles. */
 .audit-route-arrow {
   animation: audit-route-arrow-in 460ms cubic-bezier(0.34, 1.42, 0.64, 1) 300ms both;
@@ -1261,6 +1313,7 @@ onMounted(() => {
   .audit-modal-tile,
   .audit-modal-glyph,
   .audit-card-icon,
+  .audit-glyph-swap,
   .audit-route-from,
   .audit-route-to,
   .audit-route-arrow,

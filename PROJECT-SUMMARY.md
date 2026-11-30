@@ -9464,3 +9464,34 @@ yang informatif"
 - Chip filter "Record transferred" muncul di action bar ✓
 - Bersih-bersih: #2295 & #2296 sudah soft-deleted, hilang dari list (Factory 9 row, PC 466 row).
 - Build web rc=0 0 ERROR, API 0 error.
+
+### Log Audit: animasi ikon transfer + detail SN (2026-11-30)
+
+HIRO: "animasikan icon nya bro, lalu kasi juga detail SN nya"
+
+## Animasi ikon
+
+- Ikon di BARIS tabel sudah punya animasi per-action (5.6s loop) tapi `record_transfer` belum punya
+  rule -> ikonnya diam. Ditambah `audit-action-transfer`: geser kiri (-2.5px) -> kanan (+2.5px) ->
+  balik (-1px) -> diam, 12%-46% dari siklus. Delay negatif per baris tetap jalan.
+- Ikon di modal header dapat `audit-glyph-swap`: masuk dengan audit-glyph-in, lalu loop geser
+  ±1.5px tiap 2.8s (bukan spin - ikonnya memang "tukar").
+- Dua-duanya masuk blok `prefers-reduced-motion` (row pakai !important, glyph `animation: none`).
+
+## Detail SN
+
+- `GET /api/audit/{id}/record` sekarang juga melayani `record_transfer`: TargetId menunjuk record
+  yang diarsipkan, dan di situlah model + SN device masih ada.
+- `RECORD_READ_ACTIONS` (create/update/delete + transfer) dipakai loadRecord; `isRecordAction`
+  tetap 3 action -> kartu transfer tetap rute, bukan daftar field.
+- Kartu transfer dapat strip **Device**: model di kiri, SN mono di kanan, hanya muncul kalau ada
+  nilainya.
+
+## VERIFIKASI (browser 1600x1000)
+
+- Entry #14306: "FROM PC Ledger Record #2295 -> TO Factory PC Record #2296",
+  "DEVICE TestModel 1 AUDITTEST001", "STATUS IN TARGET FACTORY PC" ✓
+- Ikon baris: animationName `audit-action-transfer`, transform berubah -2.03 -> +1.84 -> -0.99 -> 0 ✓
+- Ikon modal: animationName `audit-glyph-in, audit-glyph-swap`, translateX bergerak 0.42 -> 1.45 -> -0.48 ✓
+- Reduced motion: baris & glyph `animationName: none`, transform none ✓
+- Build web rc=0 0 ERROR, API 0 error. API dev di-restart (apibuild12).
