@@ -31,8 +31,13 @@ public static class AuditActions
 public class AuditService
 {
     private readonly AppDbContext _db;
+    private readonly IHttpContextAccessor _http;
 
-    public AuditService(AppDbContext db) => _db = db;
+    public AuditService(AppDbContext db, IHttpContextAccessor http)
+    {
+        _db = db;
+        _http = http;
+    }
 
     public async Task LogAsync(
         string action,
@@ -56,7 +61,10 @@ public class AuditService
             Summary = summary,
             DetailsJson = details is null ? null : JsonSerializer.Serialize(details),
             Success = success,
-            IpAddress = ip
+            // Callers that know the address (the auth endpoints, which run before the ambient
+            // context is meaningful) pass it; everything else inherits the current connection,
+            // which is why "Source" used to be a dash on every record entry.
+            IpAddress = ip ?? _http.HttpContext?.Connection.RemoteIpAddress?.ToString()
         });
         await _db.SaveChangesAsync();
     }

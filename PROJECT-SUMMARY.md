@@ -9495,3 +9495,31 @@ HIRO: "animasikan icon nya bro, lalu kasi juga detail SN nya"
 - Ikon modal: animationName `audit-glyph-in, audit-glyph-swap`, translateX bergerak 0.42 -> 1.45 -> -0.48 ✓
 - Reduced motion: baris & glyph `animationName: none`, transform none ✓
 - Build web rc=0 0 ERROR, API 0 error. API dev di-restart (apibuild12).
+
+### Log Audit: Source "—" (2026-11-30)
+
+HIRO: "kenapa Source - ?"
+
+## Sebab
+
+Kolom Source = `AuditEntry.IpAddress`. Cuma `AuthController` (login) yang mengirim `ip:`; 8 call site
+lain (record create/update/delete, transfer x2, user create/update/delete) tidak mengirim apa-apa,
+jadi null -> UI menampilkan "—". Bukan bug tampilan.
+
+## Perbaikan (API)
+
+- `AuditService` sekarang menerima `IHttpContextAccessor` dan memakai
+  `ip ?? _http.HttpContext?.Connection.RemoteIpAddress?.ToString()`. Satu tempat, semua call site
+  ikut terisi tanpa diubah satu-satu (auth tetap kirim ip eksplisit, tidak berubah).
+- `AddHttpContextAccessor()` didaftarkan di Program.cs.
+
+## VERIFIKASI
+
+- Entry baru #14315 (record_create): `ipAddress = "::1"`, UI "Source ::1" ✓
+- Entry lama #14313 (transfer) tetap `None` -> "—" (memang belum tercatat, tidak dikarang) ✓
+- Record tes #2298 sudah di-soft-delete (PC 465 row).
+- Build API 0 error, API dev di-restart (apibuild13).
+
+Catatan: `::1` itu localhost IPv6. Di produksi (IIS) nilainya IP klien, KECUALI lewat reverse proxy
+(ARR) - kalau di belakang proxy, RemoteIpAddress bisa jadi IP server. Perlu forwarded headers kalau
+itu terjadi.

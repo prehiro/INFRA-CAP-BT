@@ -29,6 +29,9 @@ builder.Services.AddScoped<DynamicSchemaService>();
 builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<LogbookNumberService>();
 builder.Services.AddScoped<AuditService>();
+// The audit trail records the caller's IP. Only the auth endpoints passed one explicitly, so
+// every other entry showed "Source -"; the service now reads it from the current request.
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<FloorImageCache>();
 // The dev SQL Server answers a cold floor-plan LOB read in ~5 s (warm: under 1 ms), so the images are
 // loaded into that cache once at boot - see FloorImageWarmup for the measurement.
