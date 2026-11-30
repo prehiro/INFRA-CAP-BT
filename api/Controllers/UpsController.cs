@@ -1,5 +1,6 @@
 using Api.Data;
 using Api.Domain;
+using Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,8 +13,11 @@ public record UpsInput(string? Brand, string? Model, string? SerialNumber, strin
 [ApiController]
 [Route("api/ups")]
 [Authorize]
-public class UpsController(AppDbContext db) : ControllerBase
+public class UpsController(AppDbContext db, AuditService audit) : ControllerBase
 {
+    // Same claim the record endpoints log under; kept local so this controller stays self-contained.
+    private string Username => User.Identity?.Name ?? "unknown";
+
     private const int MaxBrandLength = 60;
     private const int MaxModelLength = 120;
     private const int MaxSerialLength = 60;
@@ -62,6 +66,12 @@ public class UpsController(AppDbContext db) : ControllerBase
         };
         db.UpsUnits.Add(unit);
         await db.SaveChangesAsync(ct);
+        // The register is a standalone table with a hard delete, so the trail carries the unit's
+        // identity in the entry itself - after a delete there is no row left to read it from.
+        await audit.LogAsync(
+            AuditActions.UpsCreate, "UPS",
+            $"Added UPS {unit.Brand} {unit.Model} (S/N {unit.SerialNumber}) to the register",
+            username: Username, targetId: unit.Id.ToString(), details: Identity(unit));
         return CreatedAtAction(nameof(Get), new { id = unit.Id }, ToDto(unit));
     }
 
@@ -75,12 +85,26 @@ public class UpsController(AppDbContext db) : ControllerBase
         var error = await Validate(input, id, ct);
         if (error is not null) return BadRequest(new { message = error });
 
+        var before = Identity(unit);
         unit.Brand = input.Brand!.Trim();
         unit.Model = input.Model!.Trim();
         unit.SerialNumber = input.SerialNumber!.Trim();
         unit.Location = input.Location!.Trim();
         unit.AssetType = NormalizeAssetType(input.AssetType);
         await db.SaveChangesAsync(ct);
+
+        var after = Identity(unit);
+        // Only the fields that actually moved, same rule as the record log: the form posts the
+        // whole unit, so "every field" would make every edit look like a rewrite.
+        var changed = after
+            .Where(kv => !Equals(before.GetValueOrDefault(kv.Key), kv.Value))
+            .Select(kv => kv.Key)
+            .ToArray();
+        await audit.LogAsync(
+            AuditActions.UpsUpdate, "UPS",
+            $"Updated UPS {unit.Brand} {unit.Model} (S/N {unit.SerialNumber}) in the register",
+            username: Username, targetId: unit.Id.ToString(),
+            details: new { serialNumber = unit.SerialNumber, brand = unit.Brand, model = unit.Model, location = unit.Location, assetType = unit.AssetType, changed });
         return Ok(ToDto(unit));
     }
 
@@ -90,8 +114,13 @@ public class UpsController(AppDbContext db) : ControllerBase
     {
         var unit = await db.UpsUnits.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (unit is null) return NotFound(new { message = "UPS not found." });
+        var identity = Identity(unit);
         db.UpsUnits.Remove(unit);
         await db.SaveChangesAsync(ct);
+        await audit.LogAsync(
+            AuditActions.UpsDelete, "UPS",
+            $"Removed UPS {unit.Brand} {unit.Model} (S/N {unit.SerialNumber}) from the register",
+            username: Username, targetId: id.ToString(), details: identity);
         return NoContent();
     }
 
@@ -124,6 +153,17 @@ public class UpsController(AppDbContext db) : ControllerBase
 
         return null;
     }
+
+    /// <summary>The unit's identity as a name/value bag: what the register row said, kept in the
+    /// entry so a deleted unit is still identifiable after its row is gone.</summary>
+    private static Dictionary<string, string?> Identity(UpsUnit x) => new()
+    {
+        ["brand"] = x.Brand,
+        ["model"] = x.Model,
+        ["serialNumber"] = x.SerialNumber,
+        ["location"] = x.Location,
+        ["assetType"] = x.AssetType
+    };
 
     private static object ToDto(UpsUnit x) => new
     {

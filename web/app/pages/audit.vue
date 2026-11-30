@@ -46,6 +46,11 @@ const ACTIONS = [
   // one is born in the target logbook, so neither the red of a delete nor the green of a create
   // would be honest. Amber is the "moved" colour.
   { value: 'record_transfer', label: 'Record transferred', icon: 'i-lucide-arrow-right-left', tone: 'text-warning' },
+  // The UPS register is its own table, so its three events read as one family: same glyph, the
+  // usual create/update/delete tones.
+  { value: 'ups_create', label: 'UPS added', icon: 'i-lucide-battery-charging', tone: 'text-primary' },
+  { value: 'ups_update', label: 'UPS updated', icon: 'i-lucide-battery-charging', tone: 'text-info' },
+  { value: 'ups_delete', label: 'UPS removed', icon: 'i-lucide-battery-charging', tone: 'text-error' },
   { value: 'user_create', label: 'User created', icon: 'i-lucide-user-plus', tone: 'text-success' },
   { value: 'user_update', label: 'User updated', icon: 'i-lucide-user-cog', tone: 'text-info' },
   { value: 'user_delete', label: 'User deleted', icon: 'i-lucide-user-minus', tone: 'text-error' }
@@ -187,6 +192,50 @@ const transferDevice = computed(() => {
     return ''
   }
   return { model: pick('computer_model', 'model'), sn: pick('computer_sn', 'sn') }
+})
+
+/**
+ * A UPS entry's unit card. The register is a standalone table with a hard delete, so the identity
+ * lives in the entry itself - for a removal there is no row left to read - and the card is built
+ * from that rather than from a record lookup.
+ */
+const UPS_ACTIONS = ['ups_create', 'ups_update', 'ups_delete']
+const isUpsAction = computed(() => UPS_ACTIONS.includes(detailTarget.value?.action ?? ''))
+
+const upsMeta = computed(() => {
+  switch (detailTarget.value?.action) {
+    case 'ups_create':
+      return { icon: 'i-lucide-battery-charging', tile: 'bg-primary/10 text-primary ring-primary/25', badge: 'Added', badgeCls: 'bg-primary/10 text-primary ring-primary/20' }
+    case 'ups_update':
+      return { icon: 'i-lucide-battery-charging', tile: 'bg-info/10 text-info ring-info/25', badge: 'Updated', badgeCls: 'bg-info/10 text-info ring-info/20' }
+    default:
+      return { icon: 'i-lucide-battery-charging', tile: 'bg-error/10 text-error ring-error/20', badge: 'Removed', badgeCls: 'bg-error/10 text-error ring-error/20' }
+  }
+})
+
+type UpsRow = { label: string, value: string, changed: boolean }
+
+const upsUnit = computed(() => {
+  const raw = detailTarget.value?.detailsJson
+  if (!raw) return null
+  try {
+    const d = JSON.parse(raw)
+    if (!d || typeof d !== 'object') return null
+    const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '')
+    const changed = Array.isArray(d.changed) ? d.changed.map((c: unknown) => String(c)) : []
+    const rows: UpsRow[] = [
+      { label: 'Location', value: str(d.location), changed: changed.includes('location') },
+      { label: 'Asset type', value: str(d.assetType), changed: changed.includes('assetType') }
+    ]
+    return {
+      brand: str(d.brand),
+      model: str(d.model),
+      serialNumber: str(d.serialNumber),
+      rows: rows.filter(r => r.value || r.changed)
+    }
+  } catch {
+    return null
+  }
 })
 
 /** Dates come back ISO from the API; the table shows relative time, the dialog shows real time. */
@@ -1017,6 +1066,44 @@ onMounted(() => {
                   </div>
                 </div>
               </template>
+              <!-- The UPS register keeps its identity in the entry (its rows are hard-deleted), so the
+                   card is the unit itself: brand and model as the title, serial as the key. -->
+              <template v-else-if="isUpsAction && upsUnit">
+                <div class="overflow-hidden rounded-lg ring-1 ring-inset ring-default">
+                  <div class="flex items-start gap-3 border-b border-default bg-elevated/50 px-3 py-2.5">
+                    <span class="audit-modal-tile mt-0.5 grid size-7 shrink-0 place-items-center rounded-md ring-1 ring-inset" :class="upsMeta.tile">
+                      <UIcon :name="upsMeta.icon" class="audit-card-icon size-3.5" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-xs font-semibold text-default">{{ [upsUnit.brand, upsUnit.model].filter(Boolean).join(' ') || 'UPS' }}</p>
+                      <p class="truncate text-[11px] text-muted">S/N <span class="font-mono">{{ upsUnit.serialNumber || '—' }}</span></p>
+                    </div>
+                    <span class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset" :class="upsMeta.badgeCls">
+                      {{ upsMeta.badge }}
+                    </span>
+                  </div>
+                  <dl v-if="upsUnit.rows.length" class="divide-y divide-default/60">
+                    <div
+                      v-for="(r, i) in upsUnit.rows"
+                      :key="r.label"
+                      class="audit-modal-row grid grid-cols-[minmax(0,8rem)_1fr] items-start gap-3 px-3 py-1.5 transition-colors hover:bg-elevated/30"
+                      :style="{ '--i': i }"
+                    >
+                      <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">{{ r.label }}</dt>
+                      <dd class="flex min-w-0 items-start gap-2">
+                        <span class="min-w-0 flex-1 break-all font-mono text-xs leading-5 text-default">{{ r.value || '—' }}</span>
+                        <span v-if="r.changed" class="mt-0.5 shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-primary ring-1 ring-inset ring-primary/25">
+                          Changed
+                        </span>
+                      </dd>
+                    </div>
+                  </dl>
+                  <p class="border-t border-default px-3 py-2 text-[11px] leading-relaxed text-dimmed">
+                    <template v-if="detailTarget.action === 'ups_delete'">The register row is deleted outright, so this entry is the only record left of the unit.</template>
+                    <template v-else>Identity is kept in the entry, so the unit stays identifiable even after it leaves the register.</template>
+                  </p>
+                </div>
+              </template>
               <template v-else>
               <p v-if="!detailRows.length" class="rounded-lg bg-elevated/60 p-3 text-xs text-muted ring-1 ring-inset ring-default">
                 No extra detail was recorded for this event.
@@ -1114,6 +1201,10 @@ onMounted(() => {
 .audit-action:is([data-action='record_create'], [data-action='user_create']) .audit-action-icon { animation-name: audit-action-create; }
 .audit-action:is([data-action='record_update'], [data-action='user_update']) .audit-action-icon { animation-name: audit-action-update; }
 .audit-action:is([data-action='record_delete'], [data-action='user_delete']) .audit-action-icon { animation-name: audit-action-delete; }
+/* The UPS register shares the record tones: a unit added, changed, or pulled out. */
+.audit-action[data-action='ups_create'] .audit-action-icon { animation-name: audit-action-create; }
+.audit-action[data-action='ups_update'] .audit-action-icon { animation-name: audit-action-update; }
+.audit-action[data-action='ups_delete'] .audit-action-icon { animation-name: audit-action-delete; }
 /* A transfer icon swaps: left, right, settle - the same move the route card's arrow makes. */
 .audit-action[data-action='record_transfer'] .audit-action-icon { animation-name: audit-action-transfer; }
 @keyframes audit-action-transfer {

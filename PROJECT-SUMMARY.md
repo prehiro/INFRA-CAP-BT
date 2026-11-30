@@ -9551,3 +9551,37 @@ Catatan yang perlu diketahui: kartu membaca record pada saat dialog dibuka, jadi
 nilai SEKARANG, bukan nilai saat kejadian. Kalau status diubah lagi (mis. Standby -> kosong), entry
 lama akan menampilkan "STATUS —". Nilai historis tidak bisa ditampilkan selama trail tidak menyimpan
 nilai.
+
+### Log Audit: aktivitas UPS masuk trail (2026-11-30)
+
+HIRO: "aktifitas pada page ups juga masukkan log audit. design yang kreatif ui/ux buat informatif"
+
+## API
+
+- Tiga action baru: `ups_create`, `ups_update`, `ups_delete` (UPS tabel sendiri, bukan dynamic entity).
+- `UpsController` sekarang menyuntik `AuditService` + `Username` (claim yang sama dengan endpoint record).
+- DetailsJson berisi **identitas unit** (brand, model, serialNumber, location, assetType) - bukan nama field.
+  Alasannya: UPS di-hard-delete (`db.UpsUnits.Remove`), jadi setelah baris hilang tidak ada apa pun yang bisa
+  dibaca. Trail harus memuat identitasnya sendiri.
+- Update: diff sebelum vs sesudah -> `changed: [...]` (form UPS selalu kirim seluruh unit, jadi tanpa diff
+  tiap edit terlihat seperti menulis ulang semuanya - sama seperti record).
+
+## Web
+
+- Tiga chip filter baru di action bar: "UPS added / UPS updated / UPS removed".
+- Ikon: `i-lucide-battery-charging` untuk ketiganya, tone primary/info/error; animasi ikon baris ikut
+  rule create/update/delete yang sudah ada.
+- Kartu unit di modal: header = brand + model, baris kedua S/N mono, badge ADDED/UPDATED/REMOVED,
+  lalu LOCATION + ASSET TYPE (yang berubah ditandai chip CHANGED), dan catatan bahwa baris register
+  dihapus permanen sehingga entry ini satu-satunya catatan unit tersebut.
+- Copy JSON ikut payload DetailsJson (tombol aktif karena detailsJson ada).
+
+## VERIFIKASI (API + browser 1600x1000)
+
+- POST /api/ups -> entry #14337 `ups_create` details lengkap ✓
+- PUT (location + assetType) -> #14338 `ups_update` `changed:["location","assetType"]` ✓
+- DELETE -> #14339 `ups_delete` identitas tetap ada ✓
+- UI: ketiga kartu tampil (removed/updated/added), dua baris update bertanda CHANGED, S/N UPSAUDIT9,
+  animasi tile `audit-tile-in, audit-tile-pulse`, glyph mask data URL, ikon baris `audit-action-delete` ✓
+- UPS tes #33 sudah dihapus permanen (register bersih).
+- Build web rc=0 0 ERROR, API 0 error. API dev di-restart (apibuild14).

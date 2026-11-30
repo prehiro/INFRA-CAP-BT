@@ -17,6 +17,11 @@ public static class AuditActions
     public const string UserCreate = "user_create";
     public const string UserUpdate = "user_update";
     public const string UserDelete = "user_delete";
+    // The UPS register is its own table, not a dynamic entity, so its events are their own class
+    // rather than record_* with a different target.
+    public const string UpsCreate = "ups_create";
+    public const string UpsUpdate = "ups_update";
+    public const string UpsDelete = "ups_delete";
 }
 
 /// <summary>
