@@ -9381,3 +9381,43 @@ Verifikasi (browser 1600x1000):
   Chassis, Manufacturer, O/S Name, O/S Arch, Location, Remark1, Remark2, Department, Status) ✓
 - Delete #278 -> 5 baris ✓
 - Build web rc=0 0 ERROR.
+
+### Log Audit: record_update hanya mencatat field yang benar-benar berubah (2026-11-30)
+
+HIRO: "saya update record #279 kok tetap tampil semua detailsnya?"
+
+## Akar masalah
+
+`RecordsController.Update` menulis `details: new { fields = dto.Values.Keys }` - yaitu SEMUA field,
+karena form mengirim seluruh record saat save. Jadi setiap update terlihat seperti menulis ulang
+semuanya. Bukan bug frontend; datanya memang salah sejak dari API.
+
+## Perbaikan (API)
+
+- `DynamicRecordService.UpdateAsync` sekarang mengembalikan `(RecordDto Dto, List<string> ChangedFields)`.
+- Diff dilakukan pada **DTO sebelum vs sesudah** (bukan kolom mentah): lookup yang sudah jadi label,
+  blank yang jadi null, dan tanggal yang sama tidak dihitung berubah. Ini penting - diff kolom mentah
+  melaporkan 4 field palsu (tanggal, remark3, departemen, asset_status) pada PUT nilai yang identik,
+  karena round-trip GET->PUT mengirim label lookup, bukan id.
+- `before` diambil dari record yang masih utuh sebelum loop overwrite.
+- `RecordsController.Update` -> `fields = changed.ToArray()`.
+- `DeviceDispositionService` (2 call site) ikut disesuaikan `.Dto`.
+
+## Web
+
+- Kalau `fields` kosong di entry update -> kartu menampilkan "This update changed no field values."
+  (bukan daftar kosong), dan catatan kaki "Only the fields..." disembunyikan.
+- Entry update LAMA (mis. #14286 punya 17 field) tetap menampilkan semuanya - itu memang isi
+  trail-nya, bukan yang baru.
+
+## VERIFIKASI (API + browser)
+
+- PUT #279 dengan nilai identik (no-op) -> `{"fields":[]}` ✓ (sebelum perbaikan: 4 field palsu)
+- PUT #279 remark2 = "AUDIT-DIFF-TEST" -> `{"fields":["remark2"]}` ✓
+- PUT balik ke nilai asli -> `{"fields":["remark2"]}` ✓, nilai akhir #279 kembali
+  'Tracebility Blasting #1' (data tidak berubah) ✓
+- UI: dua entry update itu menampilkan 1 baris REMARK1 saja ✓; entry no-op menampilkan
+  "This update changed no field values." ✓
+- Build API 0 error, web rc=0 0 ERROR.
+
+Catatan: 3 entry audit baru (#14295-14297) lahir dari tes ini di DB dev.

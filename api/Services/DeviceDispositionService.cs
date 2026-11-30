@@ -40,7 +40,7 @@ public sealed class DeviceDispositionService
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         // Validate and save the form first. If factory validation or numbering fails, the source
         // edit is rolled back as well; the original record and all its fields remain untouched.
-        var source = await _records.UpdateAsync(entityId, recordId, new SaveRecordRequest(input), username);
+        var source = (await _records.UpdateAsync(entityId, recordId, new SaveRecordRequest(input), username)).Dto;
         var targetEntity = await _records.GetEntityBySlugAsync(LogbookNumberService.FACTORY_PC_SLUG);
         static string Value(RecordDto row, string name)
             => row.Values.TryGetValue(name, out var value) ? value?.ToString()?.Trim() ?? "" : "";
@@ -95,7 +95,7 @@ public sealed class DeviceDispositionService
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         // Persist edits before transferring, but never store the transient action as Factory status.
         // Any failed target validation rolls this edit and the archive back together.
-        var source = await _records.UpdateAsync(entityId, recordId, new SaveRecordRequest(input), username);
+        var source = (await _records.UpdateAsync(entityId, recordId, new SaveRecordRequest(input), username)).Dto;
         var targetEntity = await _records.GetEntityBySlugAsync(LogbookNumberService.PC_LEDGER_SLUG);
         static string Value(RecordDto row, string name)
             => row.Values.TryGetValue(name, out var value) ? value?.ToString()?.Trim() ?? "" : "";

@@ -148,7 +148,9 @@ const KEY_FIELDS = ['staff_name', 'computer_model', 'computer_sn', 'lokasi', 're
  */
 const recordFields = computed<AuditFieldDto[]>(() => {
   const all = record.value?.fields ?? []
-  if (detailTarget.value?.action === 'record_update' && changedFieldNames.value.length) {
+  if (detailTarget.value?.action === 'record_update') {
+    // An empty list means the save changed nothing - show that, not the whole record.
+    if (!changedFieldNames.value.length) return []
     const touched = all.filter(f => changedFieldNames.value.includes(f.name))
     if (touched.length) return touched
   }
@@ -885,7 +887,10 @@ onMounted(() => {
                       {{ cardMeta.badge }}
                     </span>
                   </div>
-                  <dl class="max-h-56 divide-y divide-default/60 overflow-y-auto">
+                  <p v-if="!recordFields.length" class="px-3 py-3 text-xs text-muted">
+                    This update changed no field values.
+                  </p>
+                  <dl v-else class="max-h-56 divide-y divide-default/60 overflow-y-auto">
                     <div
                       v-for="(f, i) in recordFields"
                       :key="f.name"
@@ -901,7 +906,7 @@ onMounted(() => {
                   This record is no longer in the database, so there is nothing left to show.
                 </p>
                 <p class="mt-2 text-[11px] leading-relaxed text-dimmed">
-                  <template v-if="detailTarget.action === 'record_update'">Only the fields this update touched are listed.</template>
+                  <template v-if="detailTarget.action === 'record_update' && recordFields.length">Only the fields this update touched are listed.</template>
                   Read from the record itself - the trail stores which fields existed, never their values.
                 </p>
               </template>

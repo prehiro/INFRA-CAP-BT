@@ -308,7 +308,14 @@ public class DynamicRecordService
         return dto;
     }
 
-    public async Task<RecordDto> UpdateAsync(int entityId, long recordId, SaveRecordRequest req, string username)
+    /// <summary>
+    /// Saves an edit and reports WHICH fields actually changed.
+    ///
+    /// The UI sends the whole record on save, so "the fields in the payload" is every field - an
+    /// audit entry built from that says nothing. The comparison is against the stored values before
+    /// they are overwritten, which is the only honest answer to "what did this edit touch".
+    /// </summary>
+    public async Task<(RecordDto Dto, List<string> ChangedFields)> UpdateAsync(int entityId, long recordId, SaveRecordRequest req, string username)
     {
         var entity = await GetEntityAsync(entityId);
         var rec = await _db.Records.Include(r => r.Values)
@@ -351,6 +358,11 @@ public class DynamicRecordService
             }
         }
 
+        // The "before" picture, taken while the stored values are still intact. It is compared as
+        // the UI sees it (lookups already resolved to labels, blanks as null) so a round-trip of the
+        // same record is not reported as a change.
+        var before = (await ToDtoListAsync(entity, new List<Record> { rec }))[0];
+
         await using var serialTransaction = await LockChangedSerialAsync(entity, input, rec);
         var values = await MaterializeAsync(entity, input);
         await ValidateAsync(entity, values, recordId, rec.Values);
@@ -381,7 +393,15 @@ public class DynamicRecordService
         await _db.Entry(rec).Collection(r => r.Values).LoadAsync();
         var dto = (await ToDtoListAsync(entity, new List<Record> { rec }))[0];
         if (serialTransaction is not null) await serialTransaction.CommitAsync();
-        return dto;
+
+        // Diff the two DTOs, not the raw columns: the client only ever sees the DTO shape, so a
+        // field whose stored id and incoming label resolve to the same text is NOT a change.
+        var changed = entity.Fields
+            .Where(f => !Equals(before.Values.GetValueOrDefault(f.Name), dto.Values.GetValueOrDefault(f.Name)))
+            .Select(f => f.Name)
+            .ToList();
+
+        return (dto, changed);
     }
 
     public async Task DeleteAsync(int entityId, long recordId, string username)

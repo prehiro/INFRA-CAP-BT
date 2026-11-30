@@ -81,12 +81,14 @@ public class RecordsController : ControllerBase
         public async Task<ActionResult<RecordDto>> Update(
             [FromRoute] int entityId, [FromRoute] long recordId, [FromBody] SaveRecordRequest req)
         {
-            var dto = await _svc.UpdateAsync(entityId, recordId, req, Username);
+            var (dto, changed) = await _svc.UpdateAsync(entityId, recordId, req, Username);
             var target = await TargetNameAsync(entityId);
             await _audit.LogAsync(
                 AuditActions.RecordUpdate, target, $"Updated record #{recordId} in {target}",
                 username: Username, targetId: recordId.ToString(),
-                details: new { fields = dto.Values.Keys.ToArray() });
+                // Only what actually moved. The payload carries every field, so logging its keys
+                // would make every update look like it rewrote the whole record.
+                details: new { fields = changed.ToArray() });
             return Ok(dto);
         }
 
