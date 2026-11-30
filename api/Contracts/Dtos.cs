@@ -35,17 +35,23 @@ public record SaveRecordRequest(Dictionary<string, object?> Values);
 
 // ---- Audit: the record behind a delete ----
 /// <summary>
-/// One field of a soft-deleted record, already formatted for display. The trail itself keeps only
-/// field NAMES, so this is read from the record row on demand - it is a view over data that still
-/// exists, not a second copy of it.
+/// One field of the record behind an audit entry, already formatted for display. The trail itself
+/// keeps only field NAMES, so this is read from the record row on demand - a view over data that
+/// still exists, not a second copy of it.
 /// </summary>
-public record DeletedFieldDto(string Name, string Label, int Type, string? Value);
+public record AuditFieldDto(string Name, string Label, int Type, string? Value);
 
-/// <summary>A deleted record as it stood when it was deleted, plus who and when.</summary>
-public record DeletedRecordDto(
+/// <summary>
+/// The record an entry acted on: created, updated or (soft-)deleted. <paramref name="IsDeleted"/>
+/// tells the client which of the three it is looking at; the timestamps are the record's own, so a
+/// create shows when it was born and a delete shows when it was removed.
+/// </summary>
+public record AuditRecordDto(
     long Id, string Entity, string EntitySlug, bool IsDeleted,
-    DateTime? DeletedAt, string? DeletedBy, string? Display,
-    List<DeletedFieldDto> Fields);
+    DateTime CreatedAt, string CreatedBy,
+    DateTime? UpdatedAt, string? UpdatedBy,
+    string? Display,
+    List<AuditFieldDto> Fields);
 
 // ---- Audit ----
 public record AuditDto(

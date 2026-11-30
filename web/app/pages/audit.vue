@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AuditDto, DeletedRecordDto, DeletedFieldDto } from '~/types'
+import type { AuditDto, AuditRecordDto, AuditFieldDto } from '~/types'
 
 /**
  * Log Audit - every action a user performed, read-only.
@@ -71,30 +71,61 @@ const detailTarget = ref<AuditDto | null>(null)
 function openDetail(row: AuditDto) {
   detailTarget.value = row
   showDetail.value = true
-  loadDeletedRecord(row)
+  loadRecord(row)
 }
 
 /**
- * A delete entry has no DetailsJson - the trail records field names, not values - so the record
- * itself is read when the admin opens the entry. Reset on every open: a stale card from the
- * previous row would be worse than an empty one.
+ * Create / update / delete entries carry no values in DetailsJson - the trail records field NAMES,
+ * not their contents - so the record itself is read when the admin opens the entry. Reset on every
+ * open: a stale card from the previous row would be worse than an empty one.
  */
-const deleted = ref<DeletedRecordDto | null>(null)
-const deletedLoading = ref(false)
+const RECORD_ACTIONS = ['record_create', 'record_update', 'record_delete']
 
-async function loadDeletedRecord(row: AuditDto) {
-  deleted.value = null
-  deletedLoading.value = false
-  if (row.action !== 'record_delete') return
-  deletedLoading.value = true
+const record = ref<AuditRecordDto | null>(null)
+const recordLoading = ref(false)
+
+const isRecordAction = computed(() => RECORD_ACTIONS.includes(detailTarget.value?.action ?? ''))
+
+async function loadRecord(row: AuditDto) {
+  record.value = null
+  recordLoading.value = false
+  if (!RECORD_ACTIONS.includes(row.action)) return
+  recordLoading.value = true
   try {
-    deleted.value = await apiGetDeletedRecord(row.id)
+    record.value = await apiGetAuditRecord(row.id)
   } catch {
-    deleted.value = null
+    record.value = null
   } finally {
-    deletedLoading.value = false
+    recordLoading.value = false
   }
 }
+
+/**
+ * One card, three verbs. The badge, the tile colour and the timestamp line all come from the
+ * action, so a create reads as a birth and a delete as a removal without three copies of the markup.
+ */
+const cardMeta = computed(() => {
+  switch (detailTarget.value?.action) {
+    case 'record_create':
+      return { icon: 'i-lucide-file-plus-2', tile: 'bg-primary/10 text-primary ring-primary/25', badge: 'Created', badgeCls: 'bg-primary/10 text-primary ring-primary/20', verb: 'Created' }
+    case 'record_update':
+      return { icon: 'i-lucide-file-pen-line', tile: 'bg-info/10 text-info ring-info/25', badge: 'Updated', badgeCls: 'bg-info/10 text-info ring-info/20', verb: 'Updated' }
+    default:
+      return { icon: 'i-lucide-trash-2', tile: 'bg-error/10 text-error ring-error/20', badge: 'Deleted', badgeCls: 'bg-error/10 text-error ring-error/20', verb: 'Deleted' }
+  }
+})
+
+/**
+ * The line under the entity: when the action happened and who did it.
+ *
+ * The AUDIT entry's own timestamp, not the record's UpdatedAt - a record edited three times since
+ * would otherwise show the latest edit (or its deletion) as if it were this change.
+ */
+const cardStamp = computed(() => {
+  const e = detailTarget.value
+  if (!e) return ''
+  return `${cardMeta.value.verb} ${dateTime(e.createdAt)} · ${e.username}`
+})
 
 /** Dates come back ISO from the API; the table shows relative time, the dialog shows real time. */
 function dateTime(iso: string | null): string {
@@ -110,8 +141,8 @@ function dateTime(iso: string | null): string {
  */
 const KEY_FIELDS = ['staff_name', 'computer_model', 'computer_sn', 'lokasi', 'remark2']
 
-const deletedFields = computed<DeletedFieldDto[]>(() => {
-  const all = deleted.value?.fields ?? []
+const recordFields = computed<AuditFieldDto[]>(() => {
+  const all = record.value?.fields ?? []
   const picked = KEY_FIELDS
     .map(name => all.find(f => f.name === name))
     .filter((f): f is DeletedFieldDto => Boolean(f))
@@ -191,8 +222,8 @@ function fullStamp(iso: string): string {
 async function copyDetailJson() {
   // On a delete entry the useful payload is the record that was on screen, not the empty
   // DetailsJson - copying nothing there would make the button a lie.
-  const raw = deleted.value
-    ? JSON.stringify({ record: deleted.value.entity, id: deleted.value.id, deletedAt: deleted.value.deletedAt, deletedBy: deleted.value.deletedBy, fields: Object.fromEntries(deleted.value.fields.map(f => [f.name, f.value])) }, null, 2)
+  const raw = record.value
+    ? JSON.stringify({ record: record.value.entity, id: record.value.id, action: detailTarget.value?.action, fields: Object.fromEntries(record.value.fields.map(f => [f.name, f.value])) }, null, 2)
     : detailTarget.value?.detailsJson
   if (!raw) return
   let copied = false
@@ -803,32 +834,31 @@ onMounted(() => {
                 <UIcon name="i-lucide-list-tree" class="size-3.5" />
                 What changed
               </p>
-              <!-- A delete has no DetailsJson by design, so the record itself is read on open and
-                   shown here. This is the only place the app shows a soft-deleted row. -->
-              <template v-if="detailTarget.action === 'record_delete'">
-                <div v-if="deletedLoading" class="space-y-2 rounded-lg p-3 ring-1 ring-inset ring-default">
+              <!-- Create / update / delete carry no values in DetailsJson by design, so the record
+                   itself is read on open and shown here. For a delete this is the only place the
+                   app shows a soft-deleted row. -->
+              <template v-if="isRecordAction">
+                <div v-if="recordLoading" class="space-y-2 rounded-lg p-3 ring-1 ring-inset ring-default">
                   <div class="h-3 w-24 animate-pulse rounded bg-elevated" />
                   <div class="h-3 w-full animate-pulse rounded bg-elevated" />
                   <div class="h-3 w-2/3 animate-pulse rounded bg-elevated" />
                 </div>
-                <div v-else-if="deleted" class="overflow-hidden rounded-lg ring-1 ring-inset ring-default">
+                <div v-else-if="record" class="overflow-hidden rounded-lg ring-1 ring-inset ring-default">
                   <div class="flex items-start gap-3 border-b border-default bg-elevated/50 px-3 py-2.5">
-                    <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-error/10 text-error ring-1 ring-inset ring-error/20">
-                      <UIcon name="i-lucide-trash-2" class="audit-card-icon size-3.5" />
+                    <span class="audit-modal-tile mt-0.5 grid size-7 shrink-0 place-items-center rounded-md ring-1 ring-inset" :class="cardMeta.tile">
+                      <UIcon :name="cardMeta.icon" class="audit-card-icon size-3.5" />
                     </span>
                     <div class="min-w-0 flex-1">
-                      <p class="truncate text-xs font-semibold text-default">{{ deleted.entity }} · #{{ deleted.id }}</p>
-                      <p class="truncate text-[11px] text-muted">
-                        Deleted {{ dateTime(deleted.deletedAt) }}<template v-if="deleted.deletedBy"> · {{ deleted.deletedBy }}</template>
-                      </p>
+                      <p class="truncate text-xs font-semibold text-default">{{ record.entity }} · #{{ record.id }}</p>
+                      <p class="truncate text-[11px] text-muted">{{ cardStamp }}</p>
                     </div>
-                    <span class="shrink-0 rounded bg-error/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-error ring-1 ring-inset ring-error/20">
-                      Deleted
+                    <span class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset" :class="cardMeta.badgeCls">
+                      {{ cardMeta.badge }}
                     </span>
                   </div>
                   <dl class="max-h-56 divide-y divide-default/60 overflow-y-auto">
                     <div
-                      v-for="(f, i) in deletedFields"
+                      v-for="(f, i) in recordFields"
                       :key="f.name"
                       class="audit-modal-row grid grid-cols-[minmax(0,8rem)_1fr] items-start gap-3 px-3 py-1.5 transition-colors hover:bg-elevated/30"
                       :style="{ '--i': i }"
@@ -888,7 +918,7 @@ onMounted(() => {
             </div>
 
             <div class="flex items-center justify-end gap-2 border-t border-default px-5 py-3">
-              <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-copy" label="Copy JSON" :disabled="!detailTarget.detailsJson && !deleted" @click="copyDetailJson" />
+              <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-copy" label="Copy JSON" :disabled="!detailTarget.detailsJson && !record" @click="copyDetailJson" />
               <UButton color="neutral" variant="ghost" label="Close" @click="showDetail = false" />
             </div>
           </div>

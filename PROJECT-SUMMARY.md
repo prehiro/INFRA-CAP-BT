@@ -9269,3 +9269,45 @@ Verifikasi (browser 1600x1000):
 - animationName: `audit-glyph-in`, `audit-tile-in, audit-tile-pulse`, `audit-card-icon-in` ✓
 - reduced motion: panel/glyph/tile/card semua `none`, opacity 1 ✓
 - Build web rc=0 0 ERROR.
+
+### Log Audit: kartu record yang sama untuk created & updated (2026-11-30)
+
+HIRO: "implement details yang sama ke log created dan updated"
+
+## API
+
+- Endpoint digeneralisasi: `GET /api/audit/{id}/deleted-record` -> `GET /api/audit/{id}/record`,
+  melayani `record_create`, `record_update`, `record_delete`. Return null (bukan 404) kalau bukan
+  salah satu dari tiga action itu, TargetId kosong, entity tidak ketemu, atau barisnya sudah dipurge.
+- DTO rename: `DeletedRecordDto`/`DeletedFieldDto` -> `AuditRecordDto`/`AuditFieldDto`, plus
+  `createdAt/createdBy` dan `updatedAt/updatedBy` (sebelumnya cuma deletedAt/deletedBy).
+- Service: `GetDeletedAsync` -> `GetRecordAsync` (logika sama, satu-satunya read path tanpa filter
+  `!IsDeleted`).
+
+## Web
+
+- `apiGetDeletedRecord` -> `apiGetAuditRecord`.
+- Kartu yang sama dipakai tiga action; `cardMeta` menurunkan ikon + warna tile + badge + kata kerja
+  dari action: create = primary + file-plus-2 + "Created", update = info + file-pen-line +
+  "Updated", delete = error + trash-2 + "Deleted". Jadi tidak ada tiga salinan markup.
+- `cardStamp` memakai **timestamp audit entry** (createdAt + username), BUKAN `UpdatedAt` record:
+  kalau record diedit 3x lagi (atau dihapus belakangan), UpdatedAt akan menampilkan momen yang
+  salah seolah-olah itu perubahan ini. Bug ini sempat ada di versi pertama dan ketangkap saat
+  verifikasi (#278 tampil "Updated 30 Nov 11:29:52" = waktu delete, padahal entry-nya 28 Nov 16:00).
+- `isRecordAction` menggantikan cek `=== 'record_delete'`; action lain (login, user_create) tetap
+  pakai daftar DetailsJson lama.
+- Copy JSON ikut perubahan (payload = record + action).
+
+## VERIFIKASI (browser 1600x1000)
+
+- Record updated -> "PC Ledger · #278 | Updated 28 Nov 2026, 16:00:08 · admin | UPDATED" + 5 field ✓
+- Record created -> "PC Ledger · #2292 | Created 28 Nov 2026, 16:01:54 · admin | CREATED" +
+  Staff Name PUTRI AMIR, Computer Model Surface GO 3, S/N 345435, Location Office, Remark1 — ✓
+- Record deleted -> "PC Ledger · #1855 | Deleted 30 Nov 2026, 11:40:16 · admin | DELETED" + 5 field ✓
+  (catatan: dugaanku sebelumnya #1855 "sudah hilang" itu salah - itu efek bug 401 $fetch, bukan
+  baris hilang; fallbacknya sendiri belum pernah benar-benar terpicu)
+- Glyph ikon ter-render (mask data URL) untuk ketiga badge ✓
+- Build web rc=0 0 ERROR, build API 0 error.
+
+Skill `hidden-data-recovery` (reference schema-and-readonly-sql.md) sudah diperbarui: endpoint baru,
+Aturan timestamp audit, dan varian kartu tiga action.

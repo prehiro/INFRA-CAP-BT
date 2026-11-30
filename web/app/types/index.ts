@@ -161,10 +161,10 @@ export interface AuditDto {
 }
 
 /**
- * The record behind a "record deleted" entry, read from the soft-deleted row on demand.
+ * The record behind a create / update / delete entry, read from the row on demand.
  * The trail keeps field names only, so this is a view over data that still exists - not a copy.
  */
-export interface DeletedFieldDto {
+export interface AuditFieldDto {
   name: string
   label: string
   /** FieldType as an int (0 text, 2 number, 4 date, 5 boolean, 6 lookup). */
@@ -173,15 +173,17 @@ export interface DeletedFieldDto {
   value: string | null
 }
 
-export interface DeletedRecordDto {
+export interface AuditRecordDto {
   id: number
   entity: string
   entitySlug: string
   isDeleted: boolean
-  deletedAt: string | null
-  deletedBy: string | null
+  createdAt: string
+  createdBy: string
+  updatedAt: string | null
+  updatedBy: string | null
   display: string | null
-  fields: DeletedFieldDto[]
+  fields: AuditFieldDto[]
 }
 
 /** Aggregates over the FILTERED set, so the cards describe what is on screen. */

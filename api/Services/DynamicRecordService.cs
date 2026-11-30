@@ -176,12 +176,12 @@ public class DynamicRecordService
     }
 
     /// <summary>
-    /// Reads one record whether or not it is soft-deleted, for the audit trail's "deleted record"
-    /// view. Every other read path filters <c>!IsDeleted</c>, which is exactly why a deleted row
-    /// cannot be reached from the register - this is the one door, and it opens on a record the
-    /// caller already knows the id of (the trail stored it), not on a search.
+    /// Reads one record whether or not it is soft-deleted, for the audit trail's record view.
+    /// Every other read path filters <c>!IsDeleted</c>, which is exactly why a deleted row cannot
+    /// be reached from the register - this is the one door, and it opens on a record the caller
+    /// already knows the id of (the trail stored it), not on a search.
     /// </summary>
-    public async Task<DeletedRecordDto?> GetDeletedAsync(int entityId, long recordId)
+    public async Task<AuditRecordDto?> GetRecordAsync(int entityId, long recordId)
     {
         var entity = await GetEntityAsync(entityId);
         var rec = await _db.Records.AsNoTracking().Include(r => r.Values)
@@ -192,11 +192,11 @@ public class DynamicRecordService
 
         var fields = entity.Fields
             .OrderBy(f => f.SortOrder)
-            .Select(f => new DeletedFieldDto(f.Name, f.Label, (int)f.Type, DisplayValue(f, dto.Values)))
+            .Select(f => new AuditFieldDto(f.Name, f.Label, (int)f.Type, DisplayValue(f, dto.Values)))
             .ToList();
 
-        return new DeletedRecordDto(rec.Id, entity.Name, entity.Slug, rec.IsDeleted,
-            rec.IsDeleted ? rec.UpdatedAt : null, rec.IsDeleted ? rec.UpdatedBy : null,
+        return new AuditRecordDto(rec.Id, entity.Name, entity.Slug, rec.IsDeleted,
+            rec.CreatedAt, rec.CreatedBy, rec.UpdatedAt, rec.UpdatedBy,
             dto.Display, fields);
     }
 
