@@ -42,6 +42,10 @@ const ACTIONS = [
   { value: 'record_create', label: 'Record created', icon: 'i-lucide-file-plus-2', tone: 'text-success' },
   { value: 'record_update', label: 'Record updated', icon: 'i-lucide-file-pen-line', tone: 'text-info' },
   { value: 'record_delete', label: 'Record deleted', icon: 'i-lucide-file-minus-2', tone: 'text-error' },
+  // A transfer is its own event class, not a variant of delete: the row is archived and a new
+  // one is born in the target logbook, so neither the red of a delete nor the green of a create
+  // would be honest. Amber is the "moved" colour.
+  { value: 'record_transfer', label: 'Record transferred', icon: 'i-lucide-arrow-right-left', tone: 'text-warning' },
   { value: 'user_create', label: 'User created', icon: 'i-lucide-user-plus', tone: 'text-success' },
   { value: 'user_update', label: 'User updated', icon: 'i-lucide-user-cog', tone: 'text-info' },
   { value: 'user_delete', label: 'User deleted', icon: 'i-lucide-user-minus', tone: 'text-error' }
@@ -125,6 +129,30 @@ const cardStamp = computed(() => {
   const e = detailTarget.value
   if (!e) return ''
   return `${cardMeta.value.verb} ${dateTime(e.createdAt)} · ${e.username}`
+})
+
+/**
+ * A transfer entry's route: which logbook the record left, which one it entered, and the status it
+ * carries there. Ids alone would be unreadable - the dialog has no entity lookup - so the API sends
+ * the names with the ids and this only has to fall back gracefully for older entries.
+ */
+const transferRoute = computed(() => {
+  const raw = detailTarget.value?.detailsJson
+  if (!raw) return null
+  try {
+    const d = JSON.parse(raw)
+    if (!d?.sourceRecordId || !d?.targetRecordId) return null
+    const name = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v : fallback)
+    return {
+      from: name(d.sourceEntity, `Entity #${d.sourceEntityId ?? '?'}`),
+      fromId: d.sourceRecordId as number,
+      to: name(d.targetEntity, `Entity #${d.targetEntityId ?? '?'}`),
+      toId: d.targetRecordId as number,
+      status: typeof d.destinationStatus === 'string' && d.destinationStatus.trim() ? d.destinationStatus.trim() : ''
+    }
+  } catch {
+    return null
+  }
 })
 
 /** Dates come back ISO from the API; the table shows relative time, the dialog shows real time. */
@@ -910,6 +938,37 @@ onMounted(() => {
                   Read from the record itself - the trail stores which fields existed, never their values.
                 </p>
               </template>
+              <!-- A transfer is a route, not a field list: the useful question is "from where to
+                   where", so the card is drawn as two ends with the move between them. -->
+              <template v-else-if="detailTarget.action === 'record_transfer' && transferRoute">
+                <div class="overflow-hidden rounded-lg ring-1 ring-inset ring-default">
+                  <div class="flex items-stretch gap-2 bg-elevated/50 px-3 py-3">
+                    <div class="audit-route-from min-w-0 flex-1 rounded-md bg-default/40 px-2.5 py-2 ring-1 ring-inset ring-default">
+                      <p class="text-[10px] font-semibold uppercase tracking-wider text-dimmed">From</p>
+                      <p class="truncate text-xs font-semibold text-default">{{ transferRoute.from }}</p>
+                      <p class="text-[11px] text-muted">Record #{{ transferRoute.fromId }}</p>
+                    </div>
+                    <span class="audit-route-arrow grid shrink-0 place-items-center self-center text-warning">
+                      <UIcon name="i-lucide-arrow-right" class="size-4" />
+                    </span>
+                    <div class="audit-route-to min-w-0 flex-1 rounded-md bg-default/40 px-2.5 py-2 ring-1 ring-inset ring-default">
+                      <p class="text-[10px] font-semibold uppercase tracking-wider text-dimmed">To</p>
+                      <p class="truncate text-xs font-semibold text-default">{{ transferRoute.to }}</p>
+                      <p class="text-[11px] text-muted">Record #{{ transferRoute.toId }}</p>
+                    </div>
+                  </div>
+                  <div v-if="transferRoute.status" class="flex items-center gap-2 border-t border-default px-3 py-2">
+                    <span class="text-[11px] uppercase tracking-wider text-dimmed">Status in target</span>
+                    <span class="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning ring-1 ring-inset ring-warning/25">
+                      {{ transferRoute.status }}
+                    </span>
+                  </div>
+                  <div class="border-t border-default px-3 py-2 text-[11px] leading-relaxed text-dimmed">
+                    The source row is archived and a new row is created in the target logbook, so the serial-number
+                    rule only ever sees one live device.
+                  </div>
+                </div>
+              </template>
               <template v-else>
               <p v-if="!detailRows.length" class="rounded-lg bg-elevated/60 p-3 text-xs text-muted ring-1 ring-inset ring-default">
                 No extra detail was recorded for this event.
@@ -1162,6 +1221,35 @@ onMounted(() => {
   to   { opacity: 1; transform: none; }
 }
 
+@keyframes audit-route-from-in {
+  from { opacity: 0; transform: translateX(-9px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes audit-route-to-in {
+  from { opacity: 0; transform: translateX(9px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes audit-route-arrow-in {
+  0%   { opacity: 0; transform: scaleX(0.2); }
+  60%  { opacity: 1; transform: scaleX(1.15); }
+  100% { opacity: 1; transform: none; }
+}
+
+.audit-route-from {
+  animation: audit-route-from-in 340ms cubic-bezier(0.4, 0, 0.2, 1) 80ms both;
+}
+
+.audit-route-to {
+  animation: audit-route-to-in 340ms cubic-bezier(0.4, 0, 0.2, 1) 200ms both;
+}
+
+/* The arrow lands between the two ends: it draws out of the left box, overshoots once, settles. */
+.audit-route-arrow {
+  animation: audit-route-arrow-in 460ms cubic-bezier(0.34, 1.42, 0.64, 1) 300ms both;
+}
+
 @keyframes audit-row-in {
   from { opacity: 0; transform: translateX(-7px); }
   to   { opacity: 1; transform: none; }
@@ -1173,6 +1261,9 @@ onMounted(() => {
   .audit-modal-tile,
   .audit-modal-glyph,
   .audit-card-icon,
+  .audit-route-from,
+  .audit-route-to,
+  .audit-route-arrow,
   .audit-modal-row {
     animation: none;
   }

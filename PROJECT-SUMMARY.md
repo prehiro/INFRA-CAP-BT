@@ -9421,3 +9421,46 @@ semuanya. Bukan bug frontend; datanya memang salah sejak dari API.
 - Build API 0 error, web rc=0 0 ERROR.
 
 Catatan: 3 entry audit baru (#14295-14297) lahir dari tes ini di DB dev.
+
+### Log Audit: record transfer - ikon + animasi + details informatif (2026-11-30)
+
+HIRO: "sekarang ke log record transfer berikan icon yang bagus dan animasikan. details nya juga buat
+yang informatif"
+
+## Ikon
+
+- `record_transfer` sebelumnya TIDAK ada di ACTIONS, jadi jatuh ke fallback: ikon `i-lucide-dot` +
+  label "record transfer". Sekarang: `i-lucide-arrow-right-left`, tone **warning** (amber), label
+  "Record transferred" - satu warna per makna, dan transfer memang bukan delete (merah) juga bukan
+  create (hijau).
+- Dua ikon ditambahkan ke `nuxt.config.ts` clientBundle (arrow-right-left, arrow-right) + dev server
+  di-restart. Bundle: 434 ikon / 130.36KB.
+
+## Details
+
+- API: `DeviceDispositionService` (2 call site) sekarang menulis **nama** entity, bukan cuma id:
+  `{sourceEntity, sourceEntityId, sourceRecordId, targetEntity, targetEntityId, targetRecordId,
+  destinationStatus}`. Convert-to-factory juga mengisi `destinationStatus = "Factory PC"`.
+- UI: kartu rute FROM -> TO (dua kotak + panah animasi), pill "Status in target", dan catatan
+  "source row diarsipkan + row baru dibuat di logbook tujuan, jadi aturan serial number cuma
+  melihat satu device hidup".
+- Fallback untuk entry lama (tanpa nama): "Entity #11" / "Entity #10".
+
+## Animasi
+
+- `.audit-route-from` slide dari kiri (340ms, delay 80ms), `.audit-route-to` slide dari kanan
+  (340ms, delay 200ms), `.audit-route-arrow` menggambar dari kiri + overshoot sekali
+  (460ms, delay 300ms, cubic-bezier(0.34,1.42,0.64,1)).
+- Masuk daftar `prefers-reduced-motion: reduce` (semua animasi mati).
+- Tile header tetap pakai audit-tile-in + audit-tile-pulse; glyph pakai audit-glyph-in.
+
+## VERIFIKASI (browser 1600x1000, API asli)
+
+- Transfer asli dibuat lewat API: PC #2295 -> Factory PC #2296 (entry audit #14306).
+  Kartu: "FROM PC Ledger Record #2295" -> "TO Factory PC Record #2296" ✓
+- Entry lama #14301 (tanpa nama): "Entity #11 -> Entity #10", status PLAN DISPOSE ✓
+- Animasi terbaca di computed style: animationName `audit-route-from-in` / `audit-route-arrow-in`,
+  glyph mask data URL (ikon render) ✓
+- Chip filter "Record transferred" muncul di action bar ✓
+- Bersih-bersih: #2295 & #2296 sudah soft-deleted, hilang dari list (Factory 9 row, PC 466 row).
+- Build web rc=0 0 ERROR, API 0 error.

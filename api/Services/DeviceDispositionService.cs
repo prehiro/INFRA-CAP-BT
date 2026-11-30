@@ -69,7 +69,18 @@ public sealed class DeviceDispositionService
         await _audit.LogAsync(AuditActions.RecordTransfer, "PC Ledger",
             $"Converted PC Ledger record #{recordId} to Factory PC record #{factory.Id}",
             username: username, targetId: recordId.ToString(),
-            details: new { sourceEntityId = entityId, sourceRecordId = recordId, targetEntityId = targetEntity.Id, targetRecordId = factory.Id });
+            // Entity NAMES, not just ids: the trail is read by a human, and a bare
+            // "10 -> 12" in a card that has no lookup table is not an answer.
+            details: new
+            {
+                sourceEntity = sourceEntity.Name,
+                sourceEntityId = entityId,
+                sourceRecordId = recordId,
+                targetEntity = targetEntity.Name,
+                targetEntityId = targetEntity.Id,
+                targetRecordId = factory.Id,
+                destinationStatus = "Factory PC"
+            });
         await transaction.CommitAsync();
         return factory;
     }
@@ -128,7 +139,16 @@ public sealed class DeviceDispositionService
         await _audit.LogAsync(AuditActions.RecordTransfer, "Factory PC",
             $"Moved Factory PC record #{recordId} to PC Ledger record #{ledger.Id} ({(destinationStatus == "" ? "Domain PC" : destinationStatus)})",
             username: username, targetId: recordId.ToString(),
-            details: new { sourceEntityId = entityId, sourceRecordId = recordId, targetEntityId = targetEntity.Id, targetRecordId = ledger.Id, destinationStatus });
+            details: new
+            {
+                sourceEntity = sourceEntity.Name,
+                sourceEntityId = entityId,
+                sourceRecordId = recordId,
+                targetEntity = targetEntity.Name,
+                targetEntityId = targetEntity.Id,
+                targetRecordId = ledger.Id,
+                destinationStatus
+            });
         await transaction.CommitAsync();
         return ledger;
     }
