@@ -162,6 +162,17 @@ const transferRoute = computed(() => {
 })
 
 /**
+ * A status change touches one field, which on its own says nothing - "Status: Standby" could be any
+ * of 465 PCs. The serial is the identifier that answers "which machine", so an update card states it
+ * even though the update did not touch it.
+ */
+const recordSerial = computed(() => {
+  if (detailTarget.value?.action !== 'record_update') return ''
+  const f = (record.value?.fields ?? []).find(x => (x.name === 'computer_sn' || x.name === 'sn') && x.value)
+  return f?.value ?? ''
+})
+
+/**
  * The device a transfer moved: model and serial, read from the archived source row. The serial is
  * the one thing that identifies the machine across both logbooks, so the card states it rather than
  * making the reader open the record to find out which PC this was.
@@ -941,6 +952,10 @@ onMounted(() => {
                       {{ cardMeta.badge }}
                     </span>
                   </div>
+                  <div v-if="recordSerial" class="flex items-center gap-2 border-b border-default bg-elevated/30 px-3 py-1.5">
+                    <span class="text-[11px] uppercase tracking-wider text-dimmed">Serial number</span>
+                    <span class="ml-auto font-mono text-xs text-default">{{ recordSerial }}</span>
+                  </div>
                   <p v-if="!recordFields.length" class="px-3 py-3 text-xs text-muted">
                     This update changed no field values.
                   </p>
@@ -960,7 +975,9 @@ onMounted(() => {
                   This record is no longer in the database, so there is nothing left to show.
                 </p>
                 <p class="mt-2 text-[11px] leading-relaxed text-dimmed">
-                  <template v-if="detailTarget.action === 'record_update' && recordFields.length">Only the fields this update touched are listed.</template>
+                  <template v-if="detailTarget.action === 'record_update' && recordFields.length">
+                    Only the fields this update touched are listed<template v-if="recordSerial">, with the serial number for reference</template>.
+                  </template>
                   Read from the record itself - the trail stores which fields existed, never their values.
                 </p>
               </template>

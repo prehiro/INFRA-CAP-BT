@@ -9523,3 +9523,31 @@ jadi null -> UI menampilkan "—". Bukan bug tampilan.
 Catatan: `::1` itu localhost IPv6. Di produksi (IIS) nilainya IP klien, KECUALI lewat reverse proxy
 (ARR) - kalau di belakang proxy, RemoteIpAddress bisa jadi IP server. Perlu forwarded headers kalau
 itu terjadi.
+
+### Log Audit: SN ikut tampil pada entry record updated (2026-11-30)
+
+HIRO: "ketika saya update status item di pc ledger menjadi stanby pc, pada log audit infokan juga SN nya"
+
+Masalahnya: update yang cuma menyentuh `asset_status` hanya menampilkan satu baris "STATUS Standby" -
+tidak ada satu pun identitas, padahal ada 465 PC di ledger.
+
+- `recordSerial` computed: untuk `record_update` saja, ambil `computer_sn` (fallback `sn`) dari record
+  yang dibaca saat dialog dibuka.
+- Strip "SERIAL NUMBER <mono>" disisipkan di bawah header kartu, di atas daftar field - bukan sebagai
+  baris field, supaya tidak dicampur dengan field yang memang berubah.
+- Catatan kaki menyesuaikan: "Only the fields this update touched are listed, with the serial number
+  for reference."
+- Create/delete tidak berubah (delete sudah punya SN di 5 field kunci, create juga).
+
+## VERIFIKASI (browser 1600x1000)
+
+- PUT #279 asset_status = "Standby" -> entry #14329 `{"fields":["asset_status"]}`.
+  Kartu: rows ["STATUS Standby"], sn "2NCD8143M" ✓
+- Revert ke '' -> entry #14326/#14330, rows ["STATUS —"] (nilai sekarang memang kosong) ✓
+- Delete card: tidak ada strip SERIAL NUMBER, 5 rows ✓
+- Build web rc=0 0 ERROR.
+
+Catatan yang perlu diketahui: kartu membaca record pada saat dialog dibuka, jadi nilainya adalah
+nilai SEKARANG, bukan nilai saat kejadian. Kalau status diubah lagi (mis. Standby -> kosong), entry
+lama akan menampilkan "STATUS —". Nilai historis tidak bisa ditampilkan selama trail tidak menyimpan
+nilai.
