@@ -9644,3 +9644,14 @@ HIRO delete BUILDING 2 lagi dari page AP. Kasus ini BUKAN delete: plan tipe `bot
   browser: segmen "02 BUILDING 2 0" balik, tombol Deleted tanpa badge.
 - Build API rc=0. CATATAN: instance dev masih jalan dari apibuild16 - perubahan ini baru aktif setelah
   API di-restart (butuh approval taskkill).
+
+### API dev di-restart + label detached di dialog Deleted (2026-12-04)
+
+- API dev jalan dari apibuild17 (PID 29048, log api/api29.out). Login HTTP 200, page AP normal.
+- Verifikasi jalur detached: floor 3 di-set scope=rack -> `GET /deleted?scope=ap` mengembalikan
+  `[{id:3,name:"BUILDING 1",detached:true,scope:"rack"}]` -> `POST /3/restore` -> `{"restored":true}`
+  -> scope balik `both`. BUILDING 1 & 2 keduanya `both`, AP page: "01 BUILDING 1 4", "02 BUILDING 2 0".
+- UI: `DeletedFloorSummary.detached`, baris dialog menampilkan "Detached from this page · N AP hidden"
+  untuk plan yang cuma dilepas, dan "N AP went with it · deleted <waktu>" untuk yang benar-benar dihapus.
+  Deskripsi modal menyebut plan shared yang detached juga terdaftar.
+- Build web rc=0 0 ERROR.

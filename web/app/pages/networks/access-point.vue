@@ -830,7 +830,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
         </template>
       </UModal>
 
-      <UModal v-model:open="showDeleted" title="Deleted floor plans" description="A delete is reversible — restore puts the plan and its access points back."
+      <UModal v-model:open="showDeleted" title="Deleted floor plans" description="A delete is reversible — restore puts the plan and its access points back. Shared plans detached from this page are listed here too."
         :ui="{ content: 'max-w-lg network-modal-glow', body: 'p-4 sm:p-5' }">
         <div v-if="!deletedFloors.length" class="grid place-items-center gap-2 rounded-xl bg-elevated/50 px-4 py-10 text-center ring-1 ring-inset ring-default">
           <span class="grid size-10 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-archive-restore" class="size-5" /></span>
@@ -846,7 +846,8 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
               <p class="text-[11px] text-muted">
-                {{ item.accessPointCount }} AP went with it<template v-if="item.deletedAt"> · deleted {{ deletedLabel(item.deletedAt) }}</template>
+                <template v-if="item.detached">Detached from this page · {{ item.accessPointCount }} AP hidden</template>
+                <template v-else>{{ item.accessPointCount }} AP went with it<template v-if="item.deletedAt"> · deleted {{ deletedLabel(item.deletedAt) }}</template></template>
               </p>
             </div>
             <UButton type="button" size="xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw"
