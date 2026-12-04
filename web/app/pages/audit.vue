@@ -51,6 +51,13 @@ const ACTIONS = [
   { value: 'ups_create', label: 'UPS added', icon: 'i-lucide-battery-charging', tone: 'text-primary' },
   { value: 'ups_update', label: 'UPS updated', icon: 'i-lucide-battery-charging', tone: 'text-info' },
   { value: 'ups_delete', label: 'UPS removed', icon: 'i-lucide-battery-charging', tone: 'text-error' },
+  // Floor plans and their markers. A delete is reversible, so the pair reads as remove/restore.
+  { value: 'ap_floor_delete', label: 'Floor plan deleted', icon: 'i-lucide-trash-2', tone: 'text-error' },
+  { value: 'ap_floor_restore', label: 'Floor plan restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
+  { value: 'ap_point_add', label: 'Access point added', icon: 'i-lucide-wifi', tone: 'text-primary' },
+  { value: 'ap_point_update', label: 'Access point updated', icon: 'i-lucide-wifi', tone: 'text-info' },
+  { value: 'ap_point_delete', label: 'Access point removed', icon: 'i-lucide-wifi', tone: 'text-error' },
+  { value: 'ap_point_restore', label: 'Access point restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
   { value: 'user_create', label: 'User created', icon: 'i-lucide-user-plus', tone: 'text-success' },
   { value: 'user_update', label: 'User updated', icon: 'i-lucide-user-cog', tone: 'text-info' },
   { value: 'user_delete', label: 'User deleted', icon: 'i-lucide-user-minus', tone: 'text-error' }
@@ -1205,6 +1212,9 @@ onMounted(() => {
 .audit-action[data-action='ups_create'] .audit-action-icon { animation-name: audit-action-create; }
 .audit-action[data-action='ups_update'] .audit-action-icon { animation-name: audit-action-update; }
 .audit-action[data-action='ups_delete'] .audit-action-icon { animation-name: audit-action-delete; }
+.audit-action:is([data-action='ap_floor_delete'], [data-action='ap_point_delete']) .audit-action-icon { animation-name: audit-action-delete; }
+.audit-action:is([data-action='ap_floor_restore'], [data-action='ap_point_restore']) .audit-action-icon { animation-name: audit-action-create; }
+.audit-action:is([data-action='ap_point_add'], [data-action='ap_point_update']) .audit-action-icon { animation-name: audit-action-update; }
 /* A transfer icon swaps: left, right, settle - the same move the route card's arrow makes. */
 .audit-action[data-action='record_transfer'] .audit-action-icon { animation-name: audit-action-transfer; }
 @keyframes audit-action-transfer {

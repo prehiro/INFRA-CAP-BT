@@ -81,6 +81,22 @@ export const apiUpdateNetworkFloor = (id: number, name: string | null, image: Fi
   if (image) body.set('image', image)
   return request<FloorMapSummary>(`/network/floor-maps/${id}`, { method: 'PUT', body })
 }
+export type DeletedFloorSummary = {
+  id: number
+  name: string
+  deletedAt: string | null
+  scope: string
+  accessPointCount: number
+}
+
+/** Plans taken off the page, kept so a delete can be undone. */
+export const apiListDeletedFloors = () =>
+  request<DeletedFloorSummary[]>('/network/floor-maps/deleted')
+
+/** Puts a deleted plan - and the markers that went with it - back on its page. */
+export const apiRestoreNetworkFloor = (id: number) =>
+  request<{ restored: boolean, accessPoints?: number }>(`/network/floor-maps/${id}/restore`, { method: 'POST' })
+
 export const apiDeleteNetworkFloor = (id: number, scope?: FloorScope) =>
   request<void>(`/network/floor-maps/${id}${scope ? `?scope=${scope}` : ''}`, { method: 'DELETE' })
 export type AccessPointValue = { value: string, count: number }

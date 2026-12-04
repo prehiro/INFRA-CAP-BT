@@ -11,6 +11,10 @@ public class NetworkFloorMap
     public string ImageContentType { get; set; } = string.Empty;
     public byte[] ImageBytes { get; set; } = [];
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    // Deleting a plan used to be final: the row, its image and every marker on it went with it, and a
+    // mis-click cost the plan. A deleted plan is kept and hidden instead; Restore puts it back.
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
     public ICollection<NetworkAccessPoint> AccessPoints { get; set; } = new List<NetworkAccessPoint>();
 }
 
@@ -26,6 +30,9 @@ public class NetworkAccessPoint
     // values already used as suggestions so the spelling does not drift.
     public string BrandModel { get; set; } = string.Empty;
     public string Position { get; set; } = string.Empty;
+    // Same rule as the plan: a marker removed by mistake is hidden, not destroyed.
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
     // Existing access points are primary; BCP units are standby/failover devices.
     public string ApType { get; set; } = "primary";
     // Fractions of image width/height (0..1), independent of screen size.

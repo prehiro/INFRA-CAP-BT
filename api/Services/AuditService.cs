@@ -22,6 +22,14 @@ public static class AuditActions
     public const string UpsCreate = "ups_create";
     public const string UpsUpdate = "ups_update";
     public const string UpsDelete = "ups_delete";
+    // Floor plans and their markers. Deleting is a soft delete, so these entries are the record of
+    // what a plan held at the moment it was taken off the page.
+    public const string FloorDelete = "ap_floor_delete";
+    public const string FloorRestore = "ap_floor_restore";
+    public const string PointAdd = "ap_point_add";
+    public const string PointUpdate = "ap_point_update";
+    public const string PointDelete = "ap_point_delete";
+    public const string PointRestore = "ap_point_restore";
 }
 
 /// <summary>

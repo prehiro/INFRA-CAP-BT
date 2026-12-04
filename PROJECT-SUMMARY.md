@@ -9585,3 +9585,49 @@ HIRO: "aktifitas pada page ups juga masukkan log audit. design yang kreatif ui/u
   animasi tile `audit-tile-in, audit-tile-pulse`, glyph mask data URL, ikon baris `audit-action-delete` ✓
 - UPS tes #33 sudah dihapus permanen (register bersih).
 - Build web rc=0 0 ERROR, API 0 error. API dev di-restart (apibuild14).
+
+### Floor plan & AP marker: soft delete + Restore + audit trail (2026-12-04)
+
+HIRO: "kalau dimasa depan saya salah delete lagi bagaimana cara mengembalikanya?" -> "gas"
+
+Masalahnya: delete floor plan itu hard delete. Row + gambar + marker AP hilang permanen, dan
+kejadian BUILDING 2 tadi (5 marker AP hilang) tidak bisa dibalikin.
+
+## DB
+
+- Migration `20261204144333_AddNetworkSoftDelete`: `NetworkFloorMaps.IsDeleted/DeletedAt` dan
+  `NetworkAccessPoints.IsDeleted/DeletedAt`. Sudah di-apply ke dev.
+- Delete sekarang = sembunyi, bukan hapus. Restore = balikin.
+
+## API (NetworkFloorMapsController)
+
+- List/Get/Image/AccessPointValues: filter `!IsDeleted` (hitungan AP juga cuma yang hidup).
+- `DELETE /{id}` : plan + marker di-soft-delete, image cache di-invalidate, audit `ap_floor_delete`
+  dengan daftar AP yang dibawa (diambil SEBELUM marker ditandai - kalau sesudah, summary-nya kosong).
+- `DELETE /{id}/access-points/{pointId}` : soft delete + audit `ap_point_delete`.
+- Baru: `GET /deleted` (plan terhapus + jumlah AP), `POST /{id}/restore`,
+  `GET /{id}/access-points/deleted`, `POST /{id}/access-points/{pointId}/restore`.
+- Audit baru: `ap_floor_delete`, `ap_floor_restore`, `ap_point_add`, `ap_point_update`,
+  `ap_point_delete`, `ap_point_restore`.
+- Detach dari page AP (plan tipe `both`) juga tidak lagi memusnahkan marker - cuma ditandai.
+
+## Web
+
+- Tombol **Deleted (N)** di header action (admin) + modal: tiap plan terhapus tampil nama, jumlah AP
+  yang ikut, dan waktu hapus, plus tombol **Restore** per baris. Restore -> refresh strip + toast.
+- Halaman audit: 6 chip filter baru, ikon `archive-restore` / `wifi` / `trash-2`, animasi ikon baris
+  (delete/restore/create/update), `lucide:archive-restore` + `lucide:rotate-ccw` ditambah ke
+  clientBundle icons (kalau tidak, span kosong).
+
+## VERIFIKASI
+
+- API: create floor -> add AP -> delete -> `GET /deleted` menampilkan `accessPointCount: 1` ->
+  restore -> `{"restored":true,"accessPoints":1}` -> AP kembali (hostname + IP utuh).
+- UI: modal "Deleted floor plans" tampil 1 row "ZZ Audit2 / 1 AP went with it / Restore";
+  klik Restore -> row hilang, modal tertutup, toast "Restored 1 access point(s)", segmen
+  "04 ZZ Audit2 1" balik di strip.
+- Audit: chip "Floor plan deleted/restored", "Access point added/updated/removed/restored" muncul;
+  ikon `ap_floor_restore` mask data URL + animasi `audit-action-create`.
+- Data tes (ZZ Test Plan / ZZ Audit Plan / ZZ Audit2) sudah dihapus dari DB. Sisa plan: BUILDING 1
+  dan BUILDING 2 saja. Entri audit dari sesi tes masih ada di trail (memang tidak dihapus).
+- Build web rc=0 0 ERROR, API 0 error. API dev di-restart (apibuild16).

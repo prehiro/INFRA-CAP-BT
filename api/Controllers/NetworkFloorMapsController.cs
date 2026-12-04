@@ -14,9 +14,10 @@ public record AccessPointPosition(double X, double Y);
 [ApiController]
 [Route("api/network/floor-maps")]
 [Authorize]
-public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCache) : ControllerBase
+public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCache, AuditService audit) : ControllerBase
 {
     private const int MaxImageBytes = 8 * 1024 * 1024;
+    private string Username => User.Identity?.Name ?? "unknown";
 
     /// <summary>
     /// The two network pages keep their own plans. A plan created on one page is not listed on the
@@ -25,7 +26,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? scope, CancellationToken ct)
     {
-        var query = db.NetworkFloorMaps.AsNoTracking();
+        var query = db.NetworkFloorMaps.AsNoTracking().Where(x => !x.IsDeleted);
         if (ScopeFilter(scope) is { } wanted)
             query = query.Where(x => x.Scope == wanted || x.Scope == "both");
         // One row per plan, already carrying how many access points of each type sit on it. The split is
@@ -40,9 +41,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
                 x.Name,
                 x.CreatedAt,
                 x.Scope,
-                AccessPointCount = x.AccessPoints.Count,
-                PrimaryAccessPointCount = x.AccessPoints.Count(a => a.ApType != "bcp"),
-                BcpAccessPointCount = x.AccessPoints.Count(a => a.ApType == "bcp"),
+                AccessPointCount = x.AccessPoints.Count(a => !a.IsDeleted),
+                PrimaryAccessPointCount = x.AccessPoints.Count(a => !a.IsDeleted && a.ApType != "bcp"),
+                BcpAccessPointCount = x.AccessPoints.Count(a => !a.IsDeleted && a.ApType == "bcp"),
                 RackCount = db.NetworkRacks.Count(r => r.FloorMapId == x.Id)
             })
             .ToListAsync(ct));
@@ -59,11 +60,79 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {
-        var floor = await db.NetworkFloorMaps.AsNoTracking().Where(x => x.Id == id)
-            .Select(x => new { x.Id, x.Name, x.CreatedAt, AccessPoints = x.AccessPoints
+        var floor = await db.NetworkFloorMaps.AsNoTracking().Where(x => x.Id == id && !x.IsDeleted)
+            .Select(x => new { x.Id, x.Name, x.CreatedAt, AccessPoints = x.AccessPoints.Where(a => !a.IsDeleted)
                 .OrderBy(a => a.Hostname).Select(a => new { a.Id, a.Hostname, a.IpAddress, a.Position, a.ApType, a.X, a.Y, a.BrandModel }).ToList() })
             .SingleOrDefaultAsync(ct);
         return floor is null ? NotFound() : Ok(floor);
+    }
+
+    /// <summary>
+    /// The plans taken off a page, kept so a delete can be undone. Each row says how many markers
+    /// went with it, because that is what a Restore brings back.
+    /// </summary>
+    [HttpGet("deleted")]
+    public async Task<IActionResult> Deleted(CancellationToken ct)
+    {
+        var rows = await db.NetworkFloorMaps.AsNoTracking()
+            .Where(x => x.IsDeleted)
+            .OrderByDescending(x => x.DeletedAt)
+            .Select(x => new
+            {
+                x.Id,
+                x.Name,
+                x.DeletedAt,
+                x.Scope,
+                AccessPointCount = x.AccessPoints.Count(a => a.IsDeleted)
+            })
+            .ToListAsync(ct);
+        return Ok(rows);
+    }
+
+    /// <summary>Puts a deleted plan - and the markers that went with it - back on its page.</summary>
+    [HttpPost("{id:int}/restore")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Restore(int id, CancellationToken ct)
+    {
+        var floor = await db.NetworkFloorMaps.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (floor is null) return NotFound();
+        if (!floor.IsDeleted) return Ok(new { restored = false, reason = "not deleted" });
+
+        floor.IsDeleted = false;
+        floor.DeletedAt = null;
+        var points = await db.NetworkAccessPoints.Where(p => p.FloorMapId == id && p.IsDeleted).ToListAsync(ct);
+        foreach (var p in points)
+        {
+            p.IsDeleted = false;
+            p.DeletedAt = null;
+        }
+        await db.SaveChangesAsync(ct);
+        imageCache.Remove(id); // the plan may have been deleted a while ago; drop any stale entry
+        await audit.LogAsync(
+            AuditActions.FloorRestore, "Floor plan",
+            $"Restored floor plan {floor.Name} with {points.Count} access point(s)",
+            username: Username, targetId: id.ToString(),
+            details: new { name = floor.Name, scope = floor.Scope, accessPoints = points.Count });
+        return Ok(new { restored = true, accessPoints = points.Count });
+    }
+
+    /// <summary>Puts a single removed marker back on its plan.</summary>
+    [HttpPost("{id:int}/access-points/{pointId:int}/restore")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> RestoreAccessPoint(int id, int pointId, CancellationToken ct)
+    {
+        var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id, ct);
+        if (point is null) return NotFound();
+        if (!point.IsDeleted) return Ok(new { restored = false, reason = "not deleted" });
+        point.IsDeleted = false;
+        point.DeletedAt = null;
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(
+            AuditActions.PointRestore, "Floor plan",
+            $"Restored access point {point.Hostname} ({point.IpAddress}) on {floorName(id)}",
+            username: Username, targetId: id.ToString(),
+            details: new { floor = floorName(id), hostname = point.Hostname, ipAddress = point.IpAddress });
+        return Ok(ToDto(point));
     }
 
     [HttpGet("{id:int}/image")]
@@ -83,7 +152,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
                     var generation = imageCache.Generation;
                     // Microsoft.Data.SqlClient async LOB reads are much slower on the dev SQL path.
                     // Only this cold, bounded image query uses synchronous execution.
-                    var floor = db.NetworkFloorMaps.AsNoTracking().Where(x => x.Id == id)
+                    var floor = db.NetworkFloorMaps.AsNoTracking().Where(x => x.Id == id && !x.IsDeleted)
                         .Select(x => new { x.ImageBytes, x.ImageContentType }).SingleOrDefault();
                     if (floor is null) return NotFound();
                     image = new FloorImage(floor.ImageBytes, floor.ImageContentType);
@@ -182,18 +251,32 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         var callerScope = ScopeFilter(scope);
         if (callerScope is not null && floor.Scope == "both")
         {
+            // Detaching from one page must not destroy what the other page still shows, and it must be
+            // reversible too: the contents are hidden, not deleted.
             floor.Scope = callerScope == "ap" ? "rack" : "ap";
             if (callerScope == "rack")
                 db.NetworkRacks.RemoveRange(db.NetworkRacks.Where(r => r.FloorMapId == id));
             else
-                db.NetworkAccessPoints.RemoveRange(db.NetworkAccessPoints.Where(p => p.FloorMapId == id));
+                SoftDeletePoints(id);
             await db.SaveChangesAsync(ct);
             return NoContent();
         }
 
-        db.NetworkFloorMaps.Remove(floor); // cascades to its markers
+        // Read what the plan holds BEFORE the markers are hidden - the summary filters on IsDeleted,
+        // so asking afterwards would report an empty plan.
+        var held = PointSummary(id);
+        // The plan and every marker on it are hidden, not destroyed: the row keeps its image, so a
+        // mis-click costs a Restore instead of the plan.
+        floor.IsDeleted = true;
+        floor.DeletedAt = DateTime.UtcNow;
+        SoftDeletePoints(id);
         await db.SaveChangesAsync(ct);
         imageCache.Remove(id);
+        await audit.LogAsync(
+            AuditActions.FloorDelete, "Floor plan",
+            $"Deleted floor plan {floor.Name} from the {floor.Scope} page",
+            username: Username, targetId: id.ToString(),
+            details: new { name = floor.Name, scope = floor.Scope, accessPoints = held });
         return NoContent();
     }
 
@@ -207,7 +290,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     public async Task<IActionResult> AccessPointValues(CancellationToken ct)
     {
         var rows = await db.NetworkAccessPoints.AsNoTracking()
-            .Where(x => x.BrandModel != null && x.BrandModel != "")
+            .Where(x => x.BrandModel != null && x.BrandModel != "" && !x.IsDeleted)
             .GroupBy(x => x.BrandModel)
             .Select(g => new { Value = g.Key, Count = g.Count() })
             .OrderByDescending(x => x.Count)
@@ -216,17 +299,34 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         return Ok(rows);
     }
 
+    /// <summary>Markers removed from a plan, for restoring one without restoring the whole plan.</summary>
+    [HttpGet("{id:int}/access-points/deleted")]
+    public async Task<IActionResult> DeletedAccessPoints(int id, CancellationToken ct)
+    {
+        var rows = await db.NetworkAccessPoints.AsNoTracking()
+            .Where(p => p.FloorMapId == id && p.IsDeleted)
+            .OrderByDescending(p => p.DeletedAt)
+            .Select(p => new { p.Id, p.Hostname, p.IpAddress, p.BrandModel, p.ApType, p.DeletedAt })
+            .ToListAsync(ct);
+        return Ok(rows);
+    }
+
     [HttpPost("{id:int}/access-points")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> AddAccessPoint(int id, AccessPointInput input, CancellationToken ct)
     {
-        if (!await db.NetworkFloorMaps.AnyAsync(x => x.Id == id, ct)) return NotFound();
+        if (!await db.NetworkFloorMaps.AnyAsync(x => x.Id == id && !x.IsDeleted, ct)) return NotFound();
         var error = Validate(input);
         if (error is not null) return BadRequest(new { message = error });
         var point = new NetworkAccessPoint { FloorMapId = id };
         Copy(input, point);
         db.NetworkAccessPoints.Add(point);
         await db.SaveChangesAsync(ct);
+        await audit.LogAsync(
+            AuditActions.PointAdd, "Floor plan",
+            $"Added access point {point.Hostname} ({point.IpAddress}) to {floorName(id)}",
+            username: Username, targetId: id.ToString(),
+            details: new { floor = floorName(id), hostname = point.Hostname, ipAddress = point.IpAddress, brandModel = point.BrandModel, apType = point.ApType });
         return CreatedAtAction(nameof(Get), new { id }, ToDto(point));
     }
 
@@ -234,12 +334,17 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateAccessPoint(int id, int pointId, AccessPointInput input, CancellationToken ct)
     {
-        var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id, ct);
+        var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id && !x.IsDeleted, ct);
         if (point is null) return NotFound();
         var error = Validate(input);
         if (error is not null) return BadRequest(new { message = error });
         Copy(input, point);
         await db.SaveChangesAsync(ct);
+        await audit.LogAsync(
+            AuditActions.PointUpdate, "Floor plan",
+            $"Updated access point {point.Hostname} ({point.IpAddress}) on {floorName(id)}",
+            username: Username, targetId: id.ToString(),
+            details: new { floor = floorName(id), hostname = point.Hostname, ipAddress = point.IpAddress, brandModel = point.BrandModel, apType = point.ApType });
         return Ok(ToDto(point));
     }
 
@@ -247,7 +352,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> MoveAccessPoint(int id, int pointId, AccessPointPosition input, CancellationToken ct)
     {
-        var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id, ct);
+        var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id && !x.IsDeleted, ct);
         if (point is null) return NotFound();
         if (!ValidCoordinate(input.X) || !ValidCoordinate(input.Y))
             return BadRequest(new { message = "Marker position must be within the floor plan." });
@@ -261,12 +366,49 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteAccessPoint(int id, int pointId, CancellationToken ct)
     {
-        var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id, ct);
+        var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id && !x.IsDeleted, ct);
         if (point is null) return NotFound();
-        db.NetworkAccessPoints.Remove(point);
+        // Hidden, not destroyed - Restore puts the marker back on its plan.
+        point.IsDeleted = true;
+        point.DeletedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await audit.LogAsync(
+            AuditActions.PointDelete, "Floor plan",
+            $"Removed access point {point.Hostname} ({point.IpAddress}) from {floorName(id)}",
+            username: Username, targetId: id.ToString(),
+            details: new { floor = floorName(id), hostname = point.Hostname, ipAddress = point.IpAddress, brandModel = point.BrandModel, apType = point.ApType });
         return NoContent();
     }
+
+    /// <summary>Marks every marker on a plan as deleted without touching the rows.</summary>
+    private void SoftDeletePoints(int floorId)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var p in db.NetworkAccessPoints.Where(p => p.FloorMapId == floorId && !p.IsDeleted))
+        {
+            p.IsDeleted = true;
+            p.DeletedAt = now;
+        }
+    }
+
+    /// <summary>What a plan held, as name/value pairs, so the trail still describes a deleted plan.</summary>
+    private List<object> PointSummary(int floorId)
+    {
+        return db.NetworkAccessPoints.AsNoTracking()
+            .Where(p => p.FloorMapId == floorId && !p.IsDeleted)
+            .OrderBy(p => p.Hostname)
+            .Select(p => new
+            {
+                hostname = p.Hostname,
+                ipAddress = p.IpAddress,
+                brandModel = p.BrandModel,
+                position = p.Position,
+                apType = p.ApType
+            }).Cast<object>().ToList();
+    }
+
+    private string floorName(int id) =>
+        db.NetworkFloorMaps.AsNoTracking().Where(f => f.Id == id).Select(f => f.Name).FirstOrDefault() ?? $"Floor #{id}";
 
     private static bool ValidCoordinate(double n) => double.IsFinite(n) && n >= 0 && n <= 1;
     private static string? Validate(AccessPointInput input)

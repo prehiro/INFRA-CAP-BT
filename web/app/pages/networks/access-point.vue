@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AccessPoint, AccessPointInput, FloorMapDetail, FloorMapSummary } from '~/types'
+import type { DeletedFloorSummary } from '~/composables/useApi'
 
 const { isAdmin } = useAuth()
 const toast = useToast()
@@ -254,6 +255,7 @@ async function refresh(preferId?: number) {
       : floors.value.some(f => f.id === activeId.value) ? activeId.value! : floors.value[0]?.id
     if (next) { await loadFloor(next); prefetchFloorImages() }
     else { ++loadVersion; activeId.value = null; floor.value = null; setImageUrl('') }
+    await loadDeleted()
   } catch (e) { error.value = message(e) }
   finally { loading.value = false }
 }
@@ -326,6 +328,34 @@ async function createFloor() {
 // A destructive action about a named plan deserves more than the browser's grey confirm().
 const deletePlan = ref<FloorMapSummary | null>(null)
 const showDeletePlan = ref(false)
+// Deleted plans are kept, so a mis-click is a Restore away. The list is loaded with the page and
+// refreshed whenever the strip changes.
+const showDeleted = ref(false)
+const deletedFloors = ref<DeletedFloorSummary[]>([])
+const restoringId = ref<number | null>(null)
+
+// No dayjs on this page; the dialog only needs a readable stamp.
+function deletedLabel(iso: string): string {
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : d.toLocaleString()
+}
+
+async function loadDeleted() {
+  if (!isAdmin.value) { deletedFloors.value = []; return }
+  try { deletedFloors.value = await apiListDeletedFloors() }
+  catch { deletedFloors.value = [] }
+}
+
+async function restoreFloor(id: number) {
+  restoringId.value = id
+  try {
+    const res = await apiRestoreNetworkFloor(id)
+    deletedFloors.value = deletedFloors.value.filter(f => f.id !== id)
+    await refresh(id)
+    toast.add({ title: `Restored ${res.accessPoints ?? 0} access point(s)`, color: 'primary' })
+  } catch (e) { toast.add({ title: message(e), color: 'error' }) }
+  finally { restoringId.value = null }
+}
 const deletingPlan = ref(false)
 const deletePlanDialog = computed(() => {
   const plan = deletePlan.value
@@ -535,16 +565,26 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             </button>
             <div v-if="floors.length" ref="floorListEl" class="ap-floor-list flex w-full min-w-0 gap-2 overflow-x-auto"
               :class="[floorPan.active ? 'ap-floor-dragging' : '']" aria-label="Floor plans" @pointerdown="startFloorPan" @scroll="syncFloorNav">
-            <div v-for="item in floors" :key="item.id" class="ap-floor-tab relative w-[156px] shrink-0 rounded-lg border sm:w-[176px]"
-              :class="activeId === item.id ? 'border-primary/50 bg-primary/10 text-primary' : 'border-default bg-default/60 text-muted hover:border-primary/40 hover:text-highlighted'">
-              <button type="button" class="flex h-12 w-full flex-col justify-center gap-0.5 rounded-lg py-1 pl-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                :class="isAdmin ? 'pr-10' : 'pr-3'" :aria-pressed="activeId === item.id" :disabled="busy" @click="selectFloor(item.id)">
-                <span class="w-full truncate text-sm font-semibold leading-tight" :title="item.name">{{ item.name }}</span>
-                <span class="text-[11px] leading-tight opacity-70">{{ item.accessPointCount }} AP</span>
-              </button>
-              <UButton v-if="isAdmin" type="button" icon="i-lucide-trash-2" size="xs" color="neutral" variant="ghost"
-                class="ap-plan-delete absolute right-1 top-1" :aria-label="`Delete floor plan ${item.name}`" :title="`Delete ${item.name}`"
-                :disabled="busy" @click.stop="deleteFloor(item)" />
+            <!-- The plans as one switch rather than a row of cards: a single rail whose active
+                 segment is filled, each plan numbered so the strip reads as an index. -->
+            <div class="ap-floor-switch inline-flex items-center gap-0.5 rounded-xl bg-default/50 p-1 ring-1 ring-inset ring-default">
+              <div v-for="(item, idx) in floors" :key="item.id"
+                class="ap-floor-tab group relative shrink-0 rounded-lg"
+                :class="activeId === item.id ? 'bg-primary text-inverted shadow-sm' : 'text-muted hover:bg-elevated/70 hover:text-highlighted'">
+                <button type="button"
+                  class="flex items-center gap-2 rounded-lg py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  :class="isAdmin ? 'pl-3 pr-8' : 'px-3'" :aria-pressed="activeId === item.id" :disabled="busy" @click="selectFloor(item.id)">
+                  <span class="font-mono text-[10px] font-medium tabular-nums opacity-55">{{ String(idx + 1).padStart(2, '0') }}</span>
+                  <span class="max-w-[10rem] truncate" :title="item.name">{{ item.name }}</span>
+                  <span class="rounded px-1 py-0.5 text-[10px] font-bold leading-none tabular-nums"
+                    :class="activeId === item.id ? 'bg-black/15 text-inverted' : 'bg-default/70 text-dimmed'">{{ item.accessPointCount }}</span>
+                </button>
+                <UButton v-if="isAdmin" type="button" icon="i-lucide-trash-2" size="xs" color="neutral" variant="ghost"
+                  class="ap-plan-delete absolute right-0.5 top-1/2 -translate-y-1/2"
+                  :class="activeId === item.id ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'"
+                  :aria-label="`Delete floor plan ${item.name}`" :title="`Delete ${item.name}`"
+                  :disabled="busy" @click.stop="deleteFloor(item)" />
+              </div>
             </div>
             </div>
             <button v-if="floorNav.right" type="button" class="ap-floor-nav" aria-label="Show later floor plans" @click="scrollFloors(1)">
@@ -554,6 +594,12 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
           <div v-if="isAdmin" class="ap-header-actions flex w-full shrink-0 items-center justify-end gap-2">
             <UButton v-if="floors.length" type="button" size="sm" icon="bi:router" class="ap-ap-add-action record-add-hover stable-hover-hitbox" :disabled="busy || !floor" @click="openAdd()">Add AP</UButton>
             <UButton type="button" size="sm" icon="iconoven:floor-plan" variant="soft" class="ap-floor-add-action record-add-hover stable-hover-hitbox" :disabled="busy" @click="openUpload()">Add floor plan</UButton>
+            <!-- A delete is reversible now, so the way back is one click away rather than a support ticket. -->
+            <UButton type="button" size="sm" icon="i-lucide-archive-restore" variant="ghost" color="neutral"
+              class="ap-deleted-action stable-hover-hitbox" :disabled="busy" @click="showDeleted = true">
+              Deleted
+              <span v-if="deletedFloors.length" class="ml-1 rounded bg-default/70 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-default">{{ deletedFloors.length }}</span>
+            </UButton>
           </div>
         </div>
 
@@ -782,6 +828,31 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             </div>
           </div>
         </template>
+      </UModal>
+
+      <UModal v-model:open="showDeleted" title="Deleted floor plans" description="A delete is reversible — restore puts the plan and its access points back."
+        :ui="{ content: 'max-w-lg network-modal-glow', body: 'p-4 sm:p-5' }">
+        <div v-if="!deletedFloors.length" class="grid place-items-center gap-2 rounded-xl bg-elevated/50 px-4 py-10 text-center ring-1 ring-inset ring-default">
+          <span class="grid size-10 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-archive-restore" class="size-5" /></span>
+          <p class="text-sm font-medium text-highlighted">Nothing deleted</p>
+          <p class="text-xs text-muted">Plans you remove from this page show up here.</p>
+        </div>
+        <ul v-else class="flex flex-col gap-2">
+          <li v-for="item in deletedFloors" :key="item.id"
+            class="ap-deleted-row flex items-center gap-3 rounded-xl border border-default bg-elevated/50 px-3 py-2.5">
+            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-default/60 text-dimmed ring-1 ring-inset ring-default">
+              <UIcon name="iconoven:floor-plan" class="size-4" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
+              <p class="text-[11px] text-muted">
+                {{ item.accessPointCount }} AP went with it<template v-if="item.deletedAt"> · deleted {{ deletedLabel(item.deletedAt) }}</template>
+              </p>
+            </div>
+            <UButton type="button" size="xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw"
+              :loading="restoringId === item.id" :disabled="restoringId !== null" @click="restoreFloor(item.id)">Restore</UButton>
+          </li>
+        </ul>
       </UModal>
     </template>
   </UDashboardPanel>
