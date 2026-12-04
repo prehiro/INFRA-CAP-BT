@@ -72,17 +72,23 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// went with it, because that is what a Restore brings back.
     /// </summary>
     [HttpGet("deleted")]
-    public async Task<IActionResult> Deleted(CancellationToken ct)
+    public async Task<IActionResult> Deleted([FromQuery] string? scope, CancellationToken ct)
     {
-        var rows = await db.NetworkFloorMaps.AsNoTracking()
-            .Where(x => x.IsDeleted)
-            .OrderByDescending(x => x.DeletedAt)
+        // Two ways a plan leaves a page: it is deleted outright, or a shared ("both") plan is detached
+        // from this page and now belongs to the other one. Both are recoverable here - a plan that is
+        // merely detached is not in the list at all, which is how it used to look "gone" with no way back.
+        var wanted = ScopeFilter(scope);
+        var query = db.NetworkFloorMaps.AsNoTracking()
+            .Where(x => x.IsDeleted || (wanted != null && x.Scope != "both" && x.Scope != wanted));
+
+        var rows = await query.OrderByDescending(x => x.DeletedAt ?? x.CreatedAt)
             .Select(x => new
             {
                 x.Id,
                 x.Name,
                 x.DeletedAt,
                 x.Scope,
+                Detached = !x.IsDeleted,
                 AccessPointCount = x.AccessPoints.Count(a => a.IsDeleted)
             })
             .ToListAsync(ct);
@@ -96,10 +102,11 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     {
         var floor = await db.NetworkFloorMaps.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (floor is null) return NotFound();
-        if (!floor.IsDeleted) return Ok(new { restored = false, reason = "not deleted" });
+        if (!floor.IsDeleted && floor.Scope == "both") return Ok(new { restored = false, reason = "not deleted" });
 
         floor.IsDeleted = false;
         floor.DeletedAt = null;
+        floor.Scope = "both"; // a detached plan goes back to both pages, where it started
         var points = await db.NetworkAccessPoints.Where(p => p.FloorMapId == id && p.IsDeleted).ToListAsync(ct);
         foreach (var p in points)
         {

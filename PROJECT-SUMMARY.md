@@ -9631,3 +9631,16 @@ kejadian BUILDING 2 tadi (5 marker AP hilang) tidak bisa dibalikin.
 - Data tes (ZZ Test Plan / ZZ Audit Plan / ZZ Audit2) sudah dihapus dari DB. Sisa plan: BUILDING 1
   dan BUILDING 2 saja. Entri audit dari sesi tes masih ada di trail (memang tidak dihapus).
 - Build web rc=0 0 ERROR, API 0 error. API dev di-restart (apibuild16).
+
+### Detached plan juga bisa di-restore dari dialog Deleted (2026-12-04)
+
+HIRO delete BUILDING 2 lagi dari page AP. Kasus ini BUKAN delete: plan tipe `both` cuma di-detach
+(scope jadi `rack`), jadi tidak muncul di `GET /deleted` dan tidak ada jalan balik dari UI.
+
+- `GET /deleted?scope=ap` sekarang juga mengembalikan plan yang tidak terlihat di page itu
+  (`IsDeleted` ATAU `Scope != both && Scope != wanted`), dengan flag `detached`.
+- `POST /{id}/restore` juga menyetel `Scope = "both"` dan menghidupkan marker yang ikut di-soft-delete.
+- BUILDING 2 (id 5) sudah dikembalikan ke `both` langsung di DB (scope + marker), terverifikasi di
+  browser: segmen "02 BUILDING 2 0" balik, tombol Deleted tanpa badge.
+- Build API rc=0. CATATAN: instance dev masih jalan dari apibuild16 - perubahan ini baru aktif setelah
+  API di-restart (butuh approval taskkill).
