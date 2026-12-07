@@ -9759,3 +9759,20 @@ HIRO: "redesign ui/ux modal confirm delete access point".
   tombol hapus 170x32 warna error; setelah konfirmasi modal & panel detail tertutup, marker
   hilang dari peta, toast "Access point deleted · ZZAP-DELME · 10.1.1.200". Build rc=0, 0 ERROR.
 - Marker tes ZZAP-DELME sudah dihapus dari DB.
+
+### Animasi modal delete access point (2026-12-07)
+
+HIRO: "push github lalu enchance animasi nya".
+
+- Ikon Wi-Fi kini **kehilangan sinyal satu per satu**: arc luar -> tengah -> dalam padam berurutan
+  (delay 300/380/460ms), lalu titik menyala redup, lalu semuanya kembali. Bingkai error berdenyut
+  sekali saat masuk (scale .72 -> 1.08 -> 1).
+- Baris fakta masuk sebagai LIST, bukan satu lempeng: tiap pasangan dt/dd naik bergiliran
+  (delay 90/140/190/240ms).
+- Head/rows/footer tetap memakai stagger lama (60/110ms).
+- Semua animasi baru di-scope ke `.ap-delete-ap`, jadi dialog delete FLOOR PLAN tidak berubah
+  (`fpGlyphHasSignal: false`, ikonnya tetap animasi lid lama).
+- VERIFIED: computed animation-name + delay per elemen; sampling 54 frame @40ms menunjukkan ketiga
+  arc padam bergiliran (opacity 0.42 / 0.60 / 0.99 pada frame yang sama) dan 16 state berbeda -
+  bukan serentak. Ukuran modal stabil 448x309 dan icon box 44x44 sebelum/sesudah reopen (tidak ada
+  pergeseran layout). `prefers-reduced-motion` mematikan semua animasi baru. Build rc=0, 0 ERROR.

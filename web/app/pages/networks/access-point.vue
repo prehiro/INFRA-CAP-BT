@@ -915,11 +915,11 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
       <!-- Delete access point: same shape as the plan confirmation, so the two deletions read alike. -->
       <UModal v-model:open="showDeletePoint" :dismissible="!deletingPoint" :close="!deletingPoint" :ui="{ content: 'max-w-md network-modal-glow' }">
         <template #content>
-          <div class="ap-delete-plan overflow-hidden rounded-xl">
+          <div class="ap-delete-plan ap-delete-ap overflow-hidden rounded-xl">
             <div class="relative overflow-hidden px-5 pb-5 pt-5">
               <div class="ap-delete-head relative flex items-start gap-3">
                 <span class="grid size-11 shrink-0 place-items-center rounded-full bg-error/10 text-error ring-1 ring-inset ring-error/25">
-                  <svg class="ap-delete-glyph size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <svg class="ap-delete-glyph ap-signal-glyph size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M2 8.8a15 15 0 0 1 20 0" /><path d="M5 12a10 10 0 0 1 14 0" /><path d="M8.5 15.2a5 5 0 0 1 7 0" />
                     <circle cx="12" cy="19" r="1" fill="currentColor" stroke="none" />
                   </svg>
@@ -993,6 +993,41 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
 .ap-delete-rows { animation-delay: 60ms; }
 .ap-delete-footer { animation-delay: 110ms; }
 .ap-delete-glyph { animation: ap-delete-lid 2.6s ease-in-out 420ms infinite; }
+/* Access point dialog only: the Wi-Fi arcs drop out one by one, the way a radio actually goes
+   quiet, then rebuild - outer, middle, inner - before the dot blinks out. Sealed inside
+   .ap-delete-ap so the floor-plan confirmation keeps its plain lid animation. */
+.ap-delete-ap .ap-signal-glyph { animation: none; }
+.ap-delete-ap .ap-signal-glyph > path { transform-box: fill-box; transform-origin: center bottom; animation: ap-signal-drop 2.8s cubic-bezier(.4, 0, .2, 1) 300ms infinite; }
+.ap-delete-ap .ap-signal-glyph > path:nth-of-type(2) { animation-delay: 380ms; }
+.ap-delete-ap .ap-signal-glyph > path:nth-of-type(3) { animation-delay: 460ms; }
+.ap-delete-ap .ap-signal-glyph > circle { animation: ap-signal-dot 2.8s ease-in-out 300ms infinite; }
+/* The error ring answers the icon once on entry rather than pulsing forever. */
+.ap-delete-ap .ap-delete-head > span { animation: ap-delete-ring 620ms cubic-bezier(.22, 1, .36, 1) 120ms backwards; }
+/* Rows arrive as a list, not as one slab. */
+.ap-delete-ap .ap-delete-rows > * { animation: ap-delete-row 340ms cubic-bezier(.22, 1, .36, 1) backwards; }
+.ap-delete-ap .ap-delete-rows > *:nth-child(1), .ap-delete-ap .ap-delete-rows > *:nth-child(2) { animation-delay: 90ms; }
+.ap-delete-ap .ap-delete-rows > *:nth-child(3), .ap-delete-ap .ap-delete-rows > *:nth-child(4) { animation-delay: 140ms; }
+.ap-delete-ap .ap-delete-rows > *:nth-child(5), .ap-delete-ap .ap-delete-rows > *:nth-child(6) { animation-delay: 190ms; }
+.ap-delete-ap .ap-delete-rows > *:nth-child(7), .ap-delete-ap .ap-delete-rows > *:nth-child(8) { animation-delay: 240ms; }
+@keyframes ap-signal-drop {
+  0%, 8% { opacity: 1; transform: translateY(0) scaleY(1); }
+  18% { opacity: .18; transform: translateY(1.4px) scaleY(.72); }
+  26%, 100% { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+@keyframes ap-signal-dot {
+  0%, 26% { opacity: 1; }
+  40% { opacity: .25; }
+  52%, 100% { opacity: 1; }
+}
+@keyframes ap-delete-ring {
+  0% { opacity: 0; transform: scale(.72); }
+  55% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes ap-delete-row {
+  from { opacity: 0; transform: translate3d(0, 5px, 0); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes ap-delete-rise {
   from { opacity: 0; transform: translate3d(0, 8px, 0); }
   to { opacity: 1; transform: none; }
@@ -1003,7 +1038,9 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
   90% { transform: translate3d(0, 0, 0) rotate(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ap-delete-head, .ap-delete-rows, .ap-delete-footer, .ap-delete-glyph { animation: none; }
+  .ap-delete-head, .ap-delete-rows, .ap-delete-footer, .ap-delete-glyph,
+  .ap-delete-ap .ap-signal-glyph > path, .ap-delete-ap .ap-signal-glyph > circle,
+  .ap-delete-ap .ap-delete-head > span, .ap-delete-ap .ap-delete-rows > * { animation: none; }
 }
 .ap-modal-icon-active :deep(.ap-upload-glyph) { animation: ap-upload-rise 2.2s ease-in-out .42s infinite; }
 @keyframes ap-upload-rise {
