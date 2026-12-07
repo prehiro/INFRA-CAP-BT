@@ -9679,3 +9679,25 @@ Restore -> BUILDING 2 balik ke strip + toast "Restored 0 access point(s)"; delet
 "Deleted ZZ Undo Test [Undo]" -> Undo -> segmen balik; X non-aktif `pointer-events:none`,
 X aktif `auto`; dokumen tidak scroll (doc 1000 = vh 1000). Build web rc=0, 0 ERROR.
 Data tes (ZZ Undo Test) sudah dihapus dari DB: sisa BUILDING 1 (4 AP) dan BUILDING 2 (0 AP).
+
+### Redesign UX "Deleted floor plans": popover -> slideover (2026-12-07)
+
+HIRO: "redesign UX nya agar bagus saat menghandle deleted floor plan. saya mau field map tetap sebesar sekarang."
+
+- Popover 300px diganti **slideover 360px melayang di kanan** (`USlideover`, body p-0):
+  header "Recoverable plans" + kalimat penjelasan, daftar dikelompokkan **Deleted n** /
+  **Detached from this page n**, tiap baris = glyph (floor-plan / unplug), nama, satu baris meta
+  (deleted: `1 AP · waktu`, detached: `Still on Network Rack`), tombol **Restore** berlabel,
+  empty state "Nothing to recover".
+- **Map tidak berubah ukuran** (ini syarat HIRO): 1600x1000 map 1319x654 sebelum & sesudah panel;
+  764px map 207x103 -> 207x103. Panel `h-auto` (269px utk 1 baris, 344px utk 2 grup) dan
+  `max-h-[calc(100vh-24px)]` lalu scroll internal.
+- GOTCHA: panel di-teleport keluar komponen sehingga **tidak membawa atribut data-v** - CSS
+  `<style scoped>` tidak berlaku. `bottom-auto h-auto max-h-*` HARUS utility class di `:ui`,
+  bukan blok scoped (percobaan pertama panel jadi 988px setinggi layar).
+- Endpoint gambar sempat dibuat bisa melayani plan terhapus untuk thumbnail, lalu DI-REVERT -
+  desain final tidak memakai thumbnail.
+- Verifikasi: 2 plan tes (1 dihapus + 1 AP, 1 `both` dilepas) -> panel menampilkan
+  `DELETED 1` + `DETACHED FROM THIS PAGE 1` dengan glyph benar -> Restore -> baris hilang,
+  toast "Restored 1 access point(s)", segmen balik ke strip. Build rc=0, 0 ERROR.
+- Data tes dibersihkan: sisa BUILDING 1 (4 AP) dan BUILDING 2 (0 AP).

@@ -348,6 +348,11 @@ async function loadDeleted() {
   catch { deletedFloors.value = [] }
 }
 
+const deletedGroups = computed(() => ([
+  { key: 'deleted', label: 'Deleted', items: deletedFloors.value.filter(f => !f.detached) },
+  { key: 'detached', label: 'Detached from this page', items: deletedFloors.value.filter(f => f.detached) }
+] as { key: string; label: string; items: DeletedFloorSummary[] }[]).filter(g => g.items.length))
+
 async function restoreFloor(id: number) {
   restoringId.value = id
   try {
@@ -604,37 +609,53 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
           <div v-if="isAdmin" class="ap-header-actions flex w-full shrink-0 items-center justify-end gap-2">
             <UButton v-if="floors.length" type="button" size="sm" icon="bi:router" class="ap-ap-add-action record-add-hover stable-hover-hitbox" :disabled="busy || !floor" @click="openAdd()">Add AP</UButton>
             <UButton type="button" size="sm" icon="iconoven:floor-plan" variant="soft" class="ap-floor-add-action record-add-hover stable-hover-hitbox" :disabled="busy" @click="openUpload()">Add floor plan</UButton>
-            <!-- A delete is reversible now, so the way back is one click away rather than a support
-                 ticket. A popover, not a dialog: the list is short and a modal for it is heavy. -->
-            <UPopover v-if="isAdmin" v-model:open="showDeleted" :content="{ align: 'end', sideOffset: 6 }" :ui="{ content: 'p-0' }">
+            <!-- HIRO: "redesign UX nya agar bagus saat menghandle deleted floor plan". A slideover
+                 rather than a popover: each plan gets room for its state and the map keeps its size
+                 because the panel floats over the page instead of taking a column. -->
+            <USlideover v-model:open="showDeleted" side="right" :overlay="true"
+              :ui="{ content: 'ap-trash-panel bottom-auto h-auto max-h-[calc(100vh-24px)] fixed right-3 top-3 w-[360px] max-w-[calc(100vw-24px)] rounded-xl ring ring-default shadow-2xl', body: 'p-0 flex flex-col min-h-0' }">
               <UButton type="button" size="sm" icon="i-lucide-archive-restore" variant="ghost" color="neutral"
                 class="ap-deleted-action stable-hover-hitbox" :disabled="busy">
                 Deleted
                 <span v-if="deletedFloors.length" class="ml-1 rounded bg-default/70 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-default">{{ deletedFloors.length }}</span>
               </UButton>
-              <template #content>
-                <div class="w-[300px] p-1.5">
-                  <p v-if="!deletedFloors.length" class="px-3 py-4 text-center text-xs text-muted">Nothing deleted</p>
-                  <ul v-else class="flex flex-col">
-                    <li v-for="item in deletedFloors" :key="item.id"
-                      class="ap-deleted-row flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-elevated/70">
-                      <span class="grid size-7 shrink-0 place-items-center rounded-md bg-default/60 text-dimmed">
-                        <UIcon :name="item.detached ? 'i-lucide-unplug' : 'iconoven:floor-plan'" class="size-3.5" />
-                      </span>
-                      <div class="min-w-0 flex-1">
-                        <p class="truncate text-xs font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
-                        <p class="text-[10px] leading-tight text-muted">
-                          {{ item.detached ? 'Detached from this page' : `${item.accessPointCount} AP deleted` }}
-                        </p>
+              <template #body>
+                <div class="ap-trash-head shrink-0 px-4 pb-3 pt-3">
+                  <p class="text-sm font-semibold text-highlighted">Recoverable plans</p>
+                  <p class="mt-0.5 text-[11px] leading-snug text-muted">Deleting only hides a plan. Restore puts its markers back exactly where they were.</p>
+                  <button type="button" class="ap-trash-close" aria-label="Close" @click="showDeleted = false">
+                    <UIcon name="i-lucide-x" class="size-3.5" />
+                  </button>
+                </div>
+                <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+                  <div v-if="!deletedFloors.length" class="ap-trash-empty">
+                    <span class="ap-trash-empty-icon"><UIcon name="i-lucide-archive-restore" class="size-5" /></span>
+                    <p class="mt-3 text-sm font-semibold text-highlighted">Nothing to recover</p>
+                    <p class="mt-1 text-[11px] leading-snug text-muted">Plans you delete or detach will wait here.</p>
+                  </div>
+                  <template v-else>
+                    <div v-for="group in deletedGroups" :key="group.key" class="mt-1 first:mt-0">
+                      <p class="ap-trash-group">{{ group.label }}<span class="tabular-nums">{{ group.items.length }}</span></p>
+                      <div v-for="item in group.items" :key="item.id" class="ap-trash-row">
+                        <span class="ap-trash-glyph" :class="item.detached ? 'is-detached' : ''">
+                          <UIcon :name="item.detached ? 'i-lucide-unplug' : 'iconoven:floor-plan'" class="size-4" />
+                        </span>
+                        <div class="min-w-0 flex-1">
+                          <p class="truncate text-xs font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
+                          <p class="mt-0.5 truncate text-[10px] leading-tight text-muted">
+                            <template v-if="item.detached">{{ item.accessPointCount ? `${item.accessPointCount} AP hidden here` : 'Still on Network Rack' }}</template>
+                            <template v-else>{{ item.accessPointCount }} AP · {{ deletedLabel(item.deletedAt) }}</template>
+                          </p>
+                        </div>
+                        <UButton type="button" size="2xs" color="primary" variant="soft"
+                          :loading="restoringId === item.id" :disabled="restoringId !== null"
+                          @click="restoreFloor(item.id)">Restore</UButton>
                       </div>
-                      <UButton type="button" size="xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw"
-                        :loading="restoringId === item.id" :disabled="restoringId !== null"
-                        :aria-label="`Restore ${item.name}`" @click="restoreFloor(item.id)" />
-                    </li>
-                  </ul>
+                    </div>
+                  </template>
                 </div>
               </template>
-            </UPopover>
+            </USlideover>
           </div>
         </div>
 
@@ -963,6 +984,41 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
 }
 .ap-floor-nav:hover { color: var(--ui-primary); border-color: color-mix(in srgb, var(--ui-primary) 55%, transparent); background: color-mix(in srgb, var(--ui-primary) 12%, transparent); }
 .ap-floor-list::-webkit-scrollbar { display: none; }
+/* Trash panel: a floating column, so the map underneath keeps its size. */
+/* The slideover root pins itself inset-y-0; this one is a short floating card that grows with its
+   list (and scrolls inside once it is long), so it releases the bottom edge and the fixed height.
+   Those three are utilities above, not scoped CSS: the panel is teleported out of this component
+   and never inherits its data-v attribute. */
+.ap-trash-panel { background: var(--ui-bg); }
+.ap-trash-head { position: relative; border-bottom: 1px solid var(--ui-border); }
+.ap-trash-close {
+  position: absolute; right: 10px; top: 10px; display: grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 6px; color: var(--ui-text-muted);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.ap-trash-close:hover { color: var(--ui-text-highlighted); background: var(--ui-bg-elevated); }
+.ap-trash-group {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 8px 4px; font-size: 10px; font-weight: 700; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--ui-text-dimmed);
+}
+.ap-trash-row {
+  display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+  border-radius: 8px; transition: background-color 150ms ease;
+}
+.ap-trash-row:hover { background: var(--ui-bg-elevated); }
+.ap-trash-glyph {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px;
+  border-radius: 7px; color: var(--ui-text-muted);
+  background: color-mix(in srgb, var(--ui-bg-elevated) 90%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-border) 80%, transparent);
+}
+.ap-trash-glyph.is-detached { color: #fbbf24; background: color-mix(in srgb, #fbbf24 12%, transparent); }
+.ap-trash-empty { display: grid; place-items: center; padding: 34px 16px; text-align: center; }
+.ap-trash-empty-icon {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  color: var(--ui-text-dimmed); background: var(--ui-bg-elevated);
+}
 .ap-floor-tab { transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
 .ap-plan-delete {
   color: var(--ui-text-muted);
