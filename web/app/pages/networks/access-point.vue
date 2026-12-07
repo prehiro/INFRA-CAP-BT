@@ -307,10 +307,11 @@ async function createFloor() {
       showUpload.value = false
       replacingId.value = null
       await refresh(updated.id)
-      toast.add({
-        title: 'Floor plan updated',
-        description: uploadFile.value ? 'Markers keep their relative positions - drag any marker to realign it.' : undefined,
+      notify({
+        icon: 'iconoven:floor-plan',
         color: 'primary',
+        title: 'Floor plan updated',
+        description: uploadFile.value ? `${uploadName.value.trim()} \u00b7 markers keep their positions` : uploadName.value.trim(),
         duration: 6000
       })
     } else {
@@ -320,7 +321,7 @@ async function createFloor() {
       if (floorImages.size > 3) floorImages.delete(floorImages.keys().next().value!)
       showUpload.value = false
       await refresh(created.id)
-      toast.add({ title: 'Floor plan added', color: 'primary' })
+      notify({ icon: 'iconoven:floor-plan', color: 'primary', title: 'Floor plan added', description: created.name })
     }
   } catch (e) { uploadError.value = message(e) }
   finally { busy.value = false }
@@ -333,6 +334,23 @@ const showDeletePlan = ref(false)
 const showDeleted = ref(false)
 const deletedFloors = ref<DeletedFloorSummary[]>([])
 const restoringId = ref<number | null>(null)
+
+// Reka pauses a toast's close timer whenever the pointer moves over the toast area, and that area
+// sits bottom-right over the very map the user is clicking. A page toast therefore never expired
+// while the mouse was anywhere near it. Removing by id ignores the pause.
+const toastSkin = {
+  root: 'gap-3 rounded-xl bg-linear-to-r from-primary/12 via-transparent to-transparent p-3.5 shadow-xl shadow-black/25',
+  icon: 'mt-0.5 size-4.5',
+  title: 'text-[13px] font-semibold leading-snug text-highlighted',
+  description: 'mt-1 text-[11px] leading-relaxed text-muted',
+  actions: 'mt-3'
+}
+function notify(o: Record<string, any> & { title: string }) {
+  const { duration = 4500, ui, ...rest } = o
+  const t = toast.add({ ...rest, ui: { ...toastSkin, ...ui } })
+  setTimeout(() => toast.remove(t.id), duration)
+  return t
+}
 
 // No dayjs on this page; the dialog only needs a readable stamp.
 function deletedLabel(iso: string): string {
@@ -360,19 +378,13 @@ async function restoreFloor(id: number, name?: string) {
     const points = res.accessPoints ?? 0
     deletedFloors.value = deletedFloors.value.filter(f => f.id !== id)
     await refresh(id)
-    toast.add({
+    notify({
       icon: 'i-lucide-archive-restore',
       color: 'primary',
       title: 'Floor plan restored',
-      description: [name, points ? `${points} access point${points === 1 ? '' : 's'} back` : 'markers intact'].filter(Boolean).join(' \u00b7 '),
-      ui: {
-        root: 'gap-3 rounded-xl bg-linear-to-r from-primary/12 via-transparent to-transparent p-3.5 shadow-xl shadow-black/25',
-        icon: 'mt-0.5 size-4.5 text-primary',
-        title: 'text-[13px] font-semibold leading-snug text-highlighted',
-        description: 'mt-1 text-[11px] leading-relaxed text-muted'
-      }
+      description: [name, points ? `${points} access point${points === 1 ? '' : 's'} back` : 'markers intact'].filter(Boolean).join(' \u00b7 ')
     })
-  } catch (e) { toast.add({ title: message(e), color: 'error' }) }
+  } catch (e) { notify({ title: 'Could not restore', description: message(e), color: 'error', icon: 'i-lucide-triangle-alert' }) }
   finally { restoringId.value = null }
 }
 const deletingPlan = ref(false)
@@ -410,22 +422,15 @@ async function confirmDeleteFloor() {
     // The moment a delete is most likely to be a mistake is right now, so the way back is on the
     // toast instead of three clicks away in a dialog. Long enough to notice it, with the plan it
     // took named so an accidental click is obvious.
-    toast.add({
+    // Undo sits under the text, not squeezed beside it: this toast exists to offer one action,
+    // so the action gets its own line instead of competing with the title for width.
+    notify({
       icon: 'i-lucide-trash-2',
       color: 'neutral',
       title: 'Floor plan deleted',
       description: [plan.name, plan.accessPointCount ? `${plan.accessPointCount} access point${plan.accessPointCount === 1 ? '' : 's'}` : 'no markers'].filter(Boolean).join(' \u00b7 '),
       duration: 9000,
-      actions: [{ label: 'Undo', icon: 'i-lucide-rotate-ccw', color: 'primary', variant: 'solid', onClick: () => restoreFloor(plan.id, plan.name) }],
-      // Undo sits under the text, not squeezed beside it: this toast exists to offer one action,
-      // so the action gets its own line instead of competing with the title for width.
-      ui: {
-        root: 'gap-3 rounded-xl bg-linear-to-r from-primary/12 via-transparent to-transparent p-3.5 shadow-xl shadow-black/25',
-        icon: 'mt-0.5 size-4.5 text-primary',
-        title: 'text-[13px] font-semibold leading-snug text-highlighted',
-        description: 'mt-1 text-[11px] leading-relaxed text-muted',
-        actions: 'mt-3'
-      }
+      actions: [{ label: 'Undo', icon: 'i-lucide-rotate-ccw', color: 'primary', variant: 'solid', onClick: () => restoreFloor(plan.id, plan.name) }]
     })
   } catch (e) { error.value = message(e) }
   finally { deletingPlan.value = false; busy.value = false }
@@ -510,7 +515,12 @@ async function savePoint() {
     showEditor.value = false
     // The value just saved becomes a suggestion for the next access point.
     loadBrandValues()
-    toast.add({ title: editingId.value === null ? 'Access point added' : 'Access point updated', color: 'primary' })
+    notify({
+      icon: editingId.value === null ? 'bi:router' : 'i-lucide-pencil',
+      color: 'primary',
+      title: editingId.value === null ? 'Access point added' : 'Access point updated',
+      description: [draft.hostname.trim(), draft.ipAddress.trim(), floor.value.name].filter(Boolean).join(' \u00b7 ')
+    })
   } catch (e) {
     editorError.value = message(e)
     if (/brand\/model/i.test(editorError.value)) brandInvalid.value = true
@@ -527,7 +537,12 @@ async function deletePoint() {
     if (floor.value?.id === id) floor.value.accessPoints = floor.value.accessPoints.filter(p => p.id !== point.id)
     floors.value = floors.value.map(f => f.id === id ? { ...f, accessPointCount: floor.value?.accessPoints.length ?? 0 } : f)
     selectedId.value = null; showEditor.value = false; showDetails.value = false
-    toast.add({ title: 'Access point deleted', color: 'primary' })
+    notify({
+      icon: 'i-lucide-trash-2',
+      color: 'neutral',
+      title: 'Access point deleted',
+      description: [point.hostname, point.ipAddress].filter(Boolean).join(' \u00b7 ')
+    })
   } catch (e) { detailError.value = message(e) }
   finally { busy.value = false }
 }

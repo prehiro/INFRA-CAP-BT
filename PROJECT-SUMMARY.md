@@ -9720,3 +9720,27 @@ HIRO: "perbaiki UI toast deleted redesign yang bagus".
   Restore toast 384x68.
 - Data tes (ZZ Toast *) sudah dihapus. Sisa plan: BUILDING 1, BUILDING 2, dan "Cccccc" milik HIRO
   (dibuat lewat UI, scope rack - JANGAN dihapus).
+
+### Toast "Access point added" tidak hilang - root cause + toast seragam (2026-12-07)
+
+HIRO: "toast accesspoint added tidak hilang? perbaiki ui/ux nya".
+
+**ROOT CAUSE (bukan bug kita, tapi perilaku reka-ui):** `ToastViewport` memasang `pointermove`
+-> pause dan `pointerleave` -> resume. Area toast di kanan-bawah (x 1200-1584, y 880-984) menutupi
+pojok kanan bawah MAP, tempat user klik Add AP. Selama pointer masih di area itu, timer toast
+di-pause dan toast TIDAK PERNAH habis. Dibuktikan: tanpa pointermove toast hilang ~5s; dengan
+`pointermove` tiap 0.6s masih ada di 7s; dengan pointer DIAM diatas toast, hilang di ~4.9s
+(resume baru terjadi setelah pointerleave).
+
+**FIX:** helper `notify()` di access-point.vue - `toast.add()` lalu `setTimeout(() => toast.remove(id), duration)`.
+`remove` mengabaikan pause. Semua toast page ini sekarang lewat helper:
+- tambah/update floor plan (ikon floor-plan, description nama plan)
+- tambah/update access point (ikon router/pencil, description `hostname · ip · floor`)
+- delete access point (neutral + trash, description hostname · ip)
+- delete floor plan (Undo, 9s), restore floor plan, error restore
+Semua memakai `toastSkin` yang sama: root rounded-xl + gradient accent, ikon 18px, title 13px semibold,
+description 11px, actions mt-3.
+
+VERIFIED: dengan pointermove terus-menerus di area toast, toast hilang pada detik ~4.5 (sebelumnya
+tidak hilang sama sekali). Tampilan: 384x68, radius 12px, gradien accent, ikon 18px warna primary,
+description "ZZAP-FIX2 · 10.1.1.91 · BUILDING 1". Build rc=0, 0 ERROR. 6 AP tes (ZZAP-*) dibersihkan.
