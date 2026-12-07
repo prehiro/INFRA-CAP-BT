@@ -511,3 +511,10 @@
     opacity: 0;
   }
 }
+
+/* Toast progress bar follows the accent, not the toast's semantic colour.
+   UProgress paints its indicator from the `color` prop (bg-inverted for neutral toasts, the accent
+   for primary ones), so a delete toast got a white bar while a success toast got a green one.
+   One rule at the toast root keeps every timer bar the same accent, whatever the toast is saying. */
+[data-slot="progress"] [data-slot="indicator"] { background-color: var(--ui-primary) !important; }
+[data-slot="progress"] [data-slot="base"] { background-color: color-mix(in oklab, var(--ui-primary) 20%, transparent); }

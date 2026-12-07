@@ -9776,3 +9776,22 @@ HIRO: "push github lalu enchance animasi nya".
   arc padam bergiliran (opacity 0.42 / 0.60 / 0.99 pada frame yang sama) dan 16 state berbeda -
   bukan serentak. Ukuran modal stabil 448x309 dan icon box 44x44 sebelum/sesudah reopen (tidak ada
   pergeseran layout). `prefers-reduced-motion` mematikan semua animasi baru. Build rc=0, 0 ERROR.
+
+### Toast timer bar mengikuti accent (2026-12-07)
+
+HIRO: "loading/timer bar toast sesuaikan dengan warna accent".
+
+- UProgress di dalam toast mewarnai indikator dari prop `color` toast (`bg-<color>`; `neutral` -> `bg-inverted`
+  putih). Jadi toast sukses hijau, toast netral (delete) putih — timer-nya tidak seragam.
+- Fix satu rule global di `web/app/assets/css/main.css` (bukan per-page, karena semua toast kena):
+  `[data-slot="progress"] [data-slot="indicator"] { background-color: var(--ui-primary) !important; }`
+  dan track-nya `color-mix(in oklab, var(--ui-primary) 20%, transparent)`.
+  Selector awal `[data-slot="root"] ...` TIDAK match (root toast di DOM adalah `li[data-slot=base]`,
+  bukan `root`) — terdeteksi via `el.matches()`, diperbaiki ke selector progress saja.
+- VERIFIED: toast netral "Access point deleted" — indicator sebelumnya rgb(255,255,255), sekarang
+  mengikuti --ui-primary; diuji juga dengan accent violet: indicator oklch(0.702 0.183 293.541) =
+  --ui-primary violet, track accent 20%. Build rc=0, 0 ERROR.
+- CATATAN kebersihan data saat testing: klik berulang pada marker pertama sempat soft-delete marker
+  asli HIRO (Ap001, AP002, Bwerr, Wwww, Fffffffff). Semua sudah di-restore; dua baris sampah yang ikut
+  ter-restore oleh blanket UPDATE (Werwer id=33 & id=46, terbukti dari audit memang dihapus HIRO)
+  sudah di-delete ulang. Marker tes ZZAP-BAR1 sudah dihapus permanen.
