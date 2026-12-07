@@ -527,24 +527,43 @@ async function savePoint() {
   }
   finally { busy.value = false }
 }
-async function deletePoint() {
+// A marker is a real record with a hostname and an IP; a grey browser confirm() said none of that.
+const showDeletePoint = ref(false)
+const deletingPoint = ref(false)
+const deletePointDialog = computed(() => {
+  const p = selectedPoint.value
+  if (!p) return { description: '', rows: [] as { label: string; value: string }[] }
+  return {
+    description: `The marker leaves ${floor.value?.name ?? 'this plan'} and its Wi-Fi slot is freed. Deleted markers can be restored from the database by an administrator.`,
+    rows: [
+      { label: 'Hostname', value: p.hostname },
+      { label: 'IP address', value: p.ipAddress },
+      { label: 'Type', value: p.apType === 'bcp' ? 'BCP - backup network' : 'Primary - main network' },
+      { label: 'Brand/Model', value: p.brandModel || '-' }
+    ]
+  }
+})
+function deletePoint() {
+  if (!isAdmin.value || !floor.value || !selectedPoint.value || busy.value) return
+  showDeletePoint.value = true
+}
+async function confirmDeletePoint() {
   if (!isAdmin.value || !floor.value || !selectedPoint.value || busy.value) return
   const id = floor.value.id, point = selectedPoint.value
-  if (!window.confirm(`Delete access point “${point.hostname}”?`)) return
-  busy.value = true; error.value = ''
+  deletingPoint.value = true; busy.value = true; error.value = ''
   try {
     await apiDeleteAccessPoint(id, point.id)
     if (floor.value?.id === id) floor.value.accessPoints = floor.value.accessPoints.filter(p => p.id !== point.id)
     floors.value = floors.value.map(f => f.id === id ? { ...f, accessPointCount: floor.value?.accessPoints.length ?? 0 } : f)
-    selectedId.value = null; showEditor.value = false; showDetails.value = false
+    selectedId.value = null; showEditor.value = false; showDetails.value = false; showDeletePoint.value = false
     notify({
       icon: 'i-lucide-trash-2',
       color: 'neutral',
       title: 'Access point deleted',
       description: [point.hostname, point.ipAddress].filter(Boolean).join(' \u00b7 ')
     })
-  } catch (e) { detailError.value = message(e) }
-  finally { busy.value = false }
+  } catch (e) { showDeletePoint.value = false; detailError.value = message(e) }
+  finally { deletingPoint.value = false; busy.value = false }
 }
 function placeOnMap(event: MouseEvent) {
   if (!isAdmin.value || !mapEl.value || event.target !== mapEl.value && event.target !== mapEl.value.querySelector('img')) return
@@ -888,6 +907,42 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                 <UButton type="button" icon="i-lucide-pencil" variant="soft" class="record-add-hover stable-hover-hitbox" :disabled="busy" @click="openEdit(selectedPoint)">Edit</UButton>
                 <UButton type="button" icon="i-lucide-trash-2" color="error" variant="soft" class="record-delete-hover ap-stable-action" :disabled="busy" @click="deletePoint">Delete</UButton>
               </template>
+            </div>
+          </div>
+        </template>
+      </UModal>
+
+      <!-- Delete access point: same shape as the plan confirmation, so the two deletions read alike. -->
+      <UModal v-model:open="showDeletePoint" :dismissible="!deletingPoint" :close="!deletingPoint" :ui="{ content: 'max-w-md network-modal-glow' }">
+        <template #content>
+          <div class="ap-delete-plan overflow-hidden rounded-xl">
+            <div class="relative overflow-hidden px-5 pb-5 pt-5">
+              <div class="ap-delete-head relative flex items-start gap-3">
+                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-error/10 text-error ring-1 ring-inset ring-error/25">
+                  <svg class="ap-delete-glyph size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 8.8a15 15 0 0 1 20 0" /><path d="M5 12a10 10 0 0 1 14 0" /><path d="M8.5 15.2a5 5 0 0 1 7 0" />
+                    <circle cx="12" cy="19" r="1" fill="currentColor" stroke="none" />
+                  </svg>
+                </span>
+                <div class="min-w-0">
+                  <h2 class="text-sm font-semibold text-highlighted">Delete this access point?</h2>
+                  <p class="mt-1 text-xs leading-relaxed text-muted">{{ deletePointDialog.description }}</p>
+                </div>
+              </div>
+              <dl class="ap-delete-rows relative mt-4 grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg bg-elevated/60 p-3 text-xs ring-1 ring-inset ring-default">
+                <template v-for="row in deletePointDialog.rows" :key="row.label">
+                  <dt class="text-muted">{{ row.label }}</dt>
+                  <dd class="truncate font-medium text-highlighted" :title="row.value">{{ row.value }}</dd>
+                </template>
+              </dl>
+            </div>
+            <div class="ap-delete-footer flex items-center justify-end gap-2 bg-elevated/40 px-5 py-4">
+              <UButton type="button" color="neutral" variant="ghost" label="Cancel" :disabled="deletingPoint" @click="showDeletePoint = false" />
+              <UButton type="button" color="error" label="Delete access point" :loading="deletingPoint" :disabled="deletingPoint" @click="confirmDeletePoint">
+                <template #leading>
+                  <UIcon name="i-lucide-trash-2" class="size-4" />
+                </template>
+              </UButton>
             </div>
           </div>
         </template>

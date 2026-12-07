@@ -9744,3 +9744,18 @@ description 11px, actions mt-3.
 VERIFIED: dengan pointermove terus-menerus di area toast, toast hilang pada detik ~4.5 (sebelumnya
 tidak hilang sama sekali). Tampilan: 384x68, radius 12px, gradien accent, ikon 18px warna primary,
 description "ZZAP-FIX2 · 10.1.1.91 · BUILDING 1". Build rc=0, 0 ERROR. 6 AP tes (ZZAP-*) dibersihkan.
+
+### Modal konfirmasi delete access point (2026-12-07)
+
+HIRO: "redesign ui/ux modal confirm delete access point".
+
+- Sebelumnya pakai `window.confirm()` bawaan browser (dialog abu-abu tanpa konteks).
+- Sekarang `UModal` dengan bentuk yang SAMA dengan konfirmasi delete floor plan:
+  ikon Wi-Fi dalam lingkaran error, judul "Delete this access point?", paragraf penjelasan,
+  kartu dl berisi Hostname / IP address / Type / Brand/Model, footer Cancel + tombol
+  "Delete access point" (color error, ikon trash).
+- Data diambil dari marker yang dipilih (bukan dari record yang mungkin sudah berubah).
+- VERIFIED (browser 1600x1000): modal 448x309 di tengah, radius 8px, Cancel 65x32 transparan,
+  tombol hapus 170x32 warna error; setelah konfirmasi modal & panel detail tertutup, marker
+  hilang dari peta, toast "Access point deleted · ZZAP-DELME · 10.1.1.200". Build rc=0, 0 ERROR.
+- Marker tes ZZAP-DELME sudah dihapus dari DB.
