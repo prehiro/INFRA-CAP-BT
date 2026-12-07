@@ -353,13 +353,25 @@ const deletedGroups = computed(() => ([
   { key: 'detached', label: 'Detached from this page', items: deletedFloors.value.filter(f => f.detached) }
 ] as { key: string; label: string; items: DeletedFloorSummary[] }[]).filter(g => g.items.length))
 
-async function restoreFloor(id: number) {
+async function restoreFloor(id: number, name?: string) {
   restoringId.value = id
   try {
     const res = await apiRestoreNetworkFloor(id)
+    const points = res.accessPoints ?? 0
     deletedFloors.value = deletedFloors.value.filter(f => f.id !== id)
     await refresh(id)
-    toast.add({ title: `Restored ${res.accessPoints ?? 0} access point(s)`, color: 'primary' })
+    toast.add({
+      icon: 'i-lucide-archive-restore',
+      color: 'primary',
+      title: 'Floor plan restored',
+      description: [name, points ? `${points} access point${points === 1 ? '' : 's'} back` : 'markers intact'].filter(Boolean).join(' \u00b7 '),
+      ui: {
+        root: 'gap-3 rounded-xl bg-linear-to-r from-primary/12 via-transparent to-transparent p-3.5 shadow-xl shadow-black/25',
+        icon: 'mt-0.5 size-4.5 text-primary',
+        title: 'text-[13px] font-semibold leading-snug text-highlighted',
+        description: 'mt-1 text-[11px] leading-relaxed text-muted'
+      }
+    })
   } catch (e) { toast.add({ title: message(e), color: 'error' }) }
   finally { restoringId.value = null }
 }
@@ -396,11 +408,24 @@ async function confirmDeleteFloor() {
     deletePlan.value = null
     await refresh()
     // The moment a delete is most likely to be a mistake is right now, so the way back is on the
-    // toast instead of three clicks away in a dialog.
+    // toast instead of three clicks away in a dialog. Long enough to notice it, with the plan it
+    // took named so an accidental click is obvious.
     toast.add({
-      title: `Deleted ${plan.name}`,
-      color: 'primary',
-      actions: [{ label: 'Undo', onClick: () => restoreFloor(plan.id) }]
+      icon: 'i-lucide-trash-2',
+      color: 'neutral',
+      title: 'Floor plan deleted',
+      description: [plan.name, plan.accessPointCount ? `${plan.accessPointCount} access point${plan.accessPointCount === 1 ? '' : 's'}` : 'no markers'].filter(Boolean).join(' \u00b7 '),
+      duration: 9000,
+      actions: [{ label: 'Undo', icon: 'i-lucide-rotate-ccw', color: 'primary', variant: 'solid', onClick: () => restoreFloor(plan.id, plan.name) }],
+      // Undo sits under the text, not squeezed beside it: this toast exists to offer one action,
+      // so the action gets its own line instead of competing with the title for width.
+      ui: {
+        root: 'gap-3 rounded-xl bg-linear-to-r from-primary/12 via-transparent to-transparent p-3.5 shadow-xl shadow-black/25',
+        icon: 'mt-0.5 size-4.5 text-primary',
+        title: 'text-[13px] font-semibold leading-snug text-highlighted',
+        description: 'mt-1 text-[11px] leading-relaxed text-muted',
+        actions: 'mt-3'
+      }
     })
   } catch (e) { error.value = message(e) }
   finally { deletingPlan.value = false; busy.value = false }
@@ -649,7 +674,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                         </div>
                         <UButton type="button" size="2xs" color="primary" variant="soft"
                           :loading="restoringId === item.id" :disabled="restoringId !== null"
-                          @click="restoreFloor(item.id)">Restore</UButton>
+                          @click="restoreFloor(item.id, item.name)">Restore</UButton>
                       </div>
                     </div>
                   </template>

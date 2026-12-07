@@ -9701,3 +9701,22 @@ HIRO: "redesign UX nya agar bagus saat menghandle deleted floor plan. saya mau f
   `DELETED 1` + `DETACHED FROM THIS PAGE 1` dengan glyph benar -> Restore -> baris hilang,
   toast "Restored 1 access point(s)", segmen balik ke strip. Build rc=0, 0 ERROR.
 - Data tes dibersihkan: sisa BUILDING 1 (4 AP) dan BUILDING 2 (0 AP).
+
+### Toast delete/restore floor plan didesain ulang (2026-12-07)
+
+HIRO: "perbaiki UI toast deleted redesign yang bagus".
+
+- **Toast delete**: ikon trash (primary), title "Floor plan deleted", description `<nama> · N access point`,
+  tombol **Undo** (solid primary + ikon rotate-ccw) di baris sendiri di bawah teks, durasi 9000ms,
+  root `rounded-xl`, gradient tipis `from-primary/12`, shadow-xl.
+- **Toast restore**: ikon archive-restore, "Floor plan restored", `<nama> · N access point back`
+  (atau "markers intact" kalau 0), tanpa action.
+- Root cause tampilan lama: `actions` Nuxt UI default berada di kolom horizontal bersama close,
+  jadi tombol Undo berdesakan dengan teks pada toast 384px. Solusinya `ui.actions: 'mt-3'` +
+  `orientation` tetap vertical, tombolnya turun ke baris bawah (terukur: actions y=946 sementara
+  title y=894, lebar tombol 65x24 penuh di baris sendiri).
+- VERIFIED via computed style: root 384x104, radius 12px, padding 14px, background-image
+  linear-gradient(oklab accent), icon 18px, Undo bg rgb(0,220,130) teks gelap.
+  Restore toast 384x68.
+- Data tes (ZZ Toast *) sudah dihapus. Sisa plan: BUILDING 1, BUILDING 2, dan "Cccccc" milik HIRO
+  (dibuat lewat UI, scope rack - JANGAN dihapus).
