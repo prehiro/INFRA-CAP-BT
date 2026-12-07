@@ -92,8 +92,8 @@ export type DeletedFloorSummary = {
 }
 
 /** Plans taken off the page, kept so a delete can be undone. */
-export const apiListDeletedFloors = () =>
-  request<DeletedFloorSummary[]>('/network/floor-maps/deleted')
+export const apiListDeletedFloors = (scope?: FloorScope) =>
+  request<DeletedFloorSummary[]>(`/network/floor-maps/deleted${scope ? `?scope=${scope}` : ''}`)
 
 /** Puts a deleted plan - and the markers that went with it - back on its page. */
 export const apiRestoreNetworkFloor = (id: number) =>

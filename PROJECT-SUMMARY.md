@@ -9655,3 +9655,27 @@ HIRO delete BUILDING 2 lagi dari page AP. Kasus ini BUKAN delete: plan tipe `bot
   untuk plan yang cuma dilepas, dan "N AP went with it · deleted <waktu>" untuk yang benar-benar dihapus.
   Deskripsi modal menyebut plan shared yang detached juga terdaftar.
 - Build web rc=0 0 ERROR.
+
+### UX restore: popover + Undo di toast + fix tombol delete tak terlihat (2026-12-04)
+
+HIRO: "jelek ux nya" -> "yoo" (approved).
+
+- **Bug**: tombol X hapus plan di segmen non-aktif memakai `opacity-0` TANPA `pointer-events-none`,
+  jadi tetap bisa diklik walau tak terlihat (ini yang membuat BUILDING 2 ke-detach dua kali saat
+  probing). Sekarang `pointer-events-none opacity-0` + `group-hover:pointer-events-auto` /
+  `focus-visible:pointer-events-auto`.
+- **Modal -> popover**: `UPopover` 300px (align end, p-0) nempel di tombol Deleted; satu baris per
+  plan: ikon (unplug bila detached / floor-plan), nama, status ("Detached from this page" atau
+  "N AP deleted"), tombol restore ikon. Tanpa header/footer.
+- **Undo di toast**: setelah delete, toast `Deleted <nama>` membawa action **Undo** yang langsung
+  memanggil restoreFloor - jalan balik tersedia detik itu juga (dan toast gagal simpan
+  `plan.name` sudah diperbaiki).
+- **Scope**: `apiListDeletedFloors(scope)` -> `GET /deleted?scope=ap` dipakai page AP, jadi plan
+  shared yang cuma ke-detach ikut tampil.
+- Teks dialog konfirmasi hapus tidak lagi bilang "cannot be undone from the UI".
+
+VERIFIED (browser 1600x1000, admin): popover menampilkan "BUILDING 2 / Detached from this page" ->
+Restore -> BUILDING 2 balik ke strip + toast "Restored 0 access point(s)"; delete -> toast
+"Deleted ZZ Undo Test [Undo]" -> Undo -> segmen balik; X non-aktif `pointer-events:none`,
+X aktif `auto`; dokumen tidak scroll (doc 1000 = vh 1000). Build web rc=0, 0 ERROR.
+Data tes (ZZ Undo Test) sudah dihapus dari DB: sisa BUILDING 1 (4 AP) dan BUILDING 2 (0 AP).

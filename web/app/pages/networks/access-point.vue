@@ -342,7 +342,9 @@ function deletedLabel(iso: string): string {
 
 async function loadDeleted() {
   if (!isAdmin.value) { deletedFloors.value = []; return }
-  try { deletedFloors.value = await apiListDeletedFloors() }
+  // Scoped to this page: a shared plan detached from AP has to show up here, not only plans
+  // deleted outright.
+  try { deletedFloors.value = await apiListDeletedFloors('ap') }
   catch { deletedFloors.value = [] }
 }
 
@@ -364,7 +366,7 @@ const deletePlanDialog = computed(() => {
   return {
     description: shared
       ? 'This removes the plan from Access Point together with every marker on it. The Network Rack page keeps the same plan and its racks.'
-      : 'The plan and every access point marker on it are removed together. This cannot be undone from the UI.',
+      : 'The plan and every access point marker on it are removed together. Undo is on the confirmation, or restore it later from Deleted.',
     rows: [
       { label: 'Floor plan', value: plan.name },
       { label: 'Access points', value: String(plan.accessPointCount) },
@@ -388,7 +390,13 @@ async function confirmDeleteFloor() {
     showDeletePlan.value = false
     deletePlan.value = null
     await refresh()
-    toast.add({ title: 'Floor plan deleted', color: 'primary' })
+    // The moment a delete is most likely to be a mistake is right now, so the way back is on the
+    // toast instead of three clicks away in a dialog.
+    toast.add({
+      title: `Deleted ${plan.name}`,
+      color: 'primary',
+      actions: [{ label: 'Undo', onClick: () => restoreFloor(plan.id) }]
+    })
   } catch (e) { error.value = message(e) }
   finally { deletingPlan.value = false; busy.value = false }
 }
@@ -581,7 +589,9 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                 </button>
                 <UButton v-if="isAdmin" type="button" icon="i-lucide-trash-2" size="xs" color="neutral" variant="ghost"
                   class="ap-plan-delete absolute right-0.5 top-1/2 -translate-y-1/2"
-                  :class="activeId === item.id ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'"
+                  :class="activeId === item.id
+                    ? 'opacity-70 hover:opacity-100'
+                    : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100'"
                   :aria-label="`Delete floor plan ${item.name}`" :title="`Delete ${item.name}`"
                   :disabled="busy" @click.stop="deleteFloor(item)" />
               </div>
@@ -594,12 +604,37 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
           <div v-if="isAdmin" class="ap-header-actions flex w-full shrink-0 items-center justify-end gap-2">
             <UButton v-if="floors.length" type="button" size="sm" icon="bi:router" class="ap-ap-add-action record-add-hover stable-hover-hitbox" :disabled="busy || !floor" @click="openAdd()">Add AP</UButton>
             <UButton type="button" size="sm" icon="iconoven:floor-plan" variant="soft" class="ap-floor-add-action record-add-hover stable-hover-hitbox" :disabled="busy" @click="openUpload()">Add floor plan</UButton>
-            <!-- A delete is reversible now, so the way back is one click away rather than a support ticket. -->
-            <UButton type="button" size="sm" icon="i-lucide-archive-restore" variant="ghost" color="neutral"
-              class="ap-deleted-action stable-hover-hitbox" :disabled="busy" @click="showDeleted = true">
-              Deleted
-              <span v-if="deletedFloors.length" class="ml-1 rounded bg-default/70 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-default">{{ deletedFloors.length }}</span>
-            </UButton>
+            <!-- A delete is reversible now, so the way back is one click away rather than a support
+                 ticket. A popover, not a dialog: the list is short and a modal for it is heavy. -->
+            <UPopover v-if="isAdmin" v-model:open="showDeleted" :content="{ align: 'end', sideOffset: 6 }" :ui="{ content: 'p-0' }">
+              <UButton type="button" size="sm" icon="i-lucide-archive-restore" variant="ghost" color="neutral"
+                class="ap-deleted-action stable-hover-hitbox" :disabled="busy">
+                Deleted
+                <span v-if="deletedFloors.length" class="ml-1 rounded bg-default/70 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-default">{{ deletedFloors.length }}</span>
+              </UButton>
+              <template #content>
+                <div class="w-[300px] p-1.5">
+                  <p v-if="!deletedFloors.length" class="px-3 py-4 text-center text-xs text-muted">Nothing deleted</p>
+                  <ul v-else class="flex flex-col">
+                    <li v-for="item in deletedFloors" :key="item.id"
+                      class="ap-deleted-row flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-elevated/70">
+                      <span class="grid size-7 shrink-0 place-items-center rounded-md bg-default/60 text-dimmed">
+                        <UIcon :name="item.detached ? 'i-lucide-unplug' : 'iconoven:floor-plan'" class="size-3.5" />
+                      </span>
+                      <div class="min-w-0 flex-1">
+                        <p class="truncate text-xs font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
+                        <p class="text-[10px] leading-tight text-muted">
+                          {{ item.detached ? 'Detached from this page' : `${item.accessPointCount} AP deleted` }}
+                        </p>
+                      </div>
+                      <UButton type="button" size="xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw"
+                        :loading="restoringId === item.id" :disabled="restoringId !== null"
+                        :aria-label="`Restore ${item.name}`" @click="restoreFloor(item.id)" />
+                    </li>
+                  </ul>
+                </div>
+              </template>
+            </UPopover>
           </div>
         </div>
 
@@ -830,31 +865,6 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
         </template>
       </UModal>
 
-      <UModal v-model:open="showDeleted" title="Deleted floor plans" description="A delete is reversible — restore puts the plan and its access points back. Shared plans detached from this page are listed here too."
-        :ui="{ content: 'max-w-lg network-modal-glow', body: 'p-4 sm:p-5' }">
-        <div v-if="!deletedFloors.length" class="grid place-items-center gap-2 rounded-xl bg-elevated/50 px-4 py-10 text-center ring-1 ring-inset ring-default">
-          <span class="grid size-10 place-items-center rounded-full bg-primary/10 text-primary"><UIcon name="i-lucide-archive-restore" class="size-5" /></span>
-          <p class="text-sm font-medium text-highlighted">Nothing deleted</p>
-          <p class="text-xs text-muted">Plans you remove from this page show up here.</p>
-        </div>
-        <ul v-else class="flex flex-col gap-2">
-          <li v-for="item in deletedFloors" :key="item.id"
-            class="ap-deleted-row flex items-center gap-3 rounded-xl border border-default bg-elevated/50 px-3 py-2.5">
-            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-default/60 text-dimmed ring-1 ring-inset ring-default">
-              <UIcon name="iconoven:floor-plan" class="size-4" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
-              <p class="text-[11px] text-muted">
-                <template v-if="item.detached">Detached from this page · {{ item.accessPointCount }} AP hidden</template>
-                <template v-else>{{ item.accessPointCount }} AP went with it<template v-if="item.deletedAt"> · deleted {{ deletedLabel(item.deletedAt) }}</template></template>
-              </p>
-            </div>
-            <UButton type="button" size="xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw"
-              :loading="restoringId === item.id" :disabled="restoringId !== null" @click="restoreFloor(item.id)">Restore</UButton>
-          </li>
-        </ul>
-      </UModal>
     </template>
   </UDashboardPanel>
 </template>
