@@ -377,7 +377,7 @@ onMounted(load)
                     <SuggestInput
                       v-model="draft.pic"
                       :suggestions="picSuggestions"
-                      placeholder="e.g. Tria"
+                      placeholder="PIC Name"
                       header="PIC already in the register"
                       header-bottom-gap
                     />

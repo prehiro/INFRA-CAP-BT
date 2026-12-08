@@ -10000,3 +10000,13 @@ VERIFIED: API GET /api/sato-printers = 16 baris persis foto; browser menampilkan
 ikon sidebar render (mask SVG); tambah ZZTEST01 lewat UI berhasil (17 baris); POST duplikat S/N
 ditolak 400 "already registered"; hapus ZZ lewat modal UI kembali ke 16. Build API+web rc=0,
 0 ERROR. API dev kini dari scratch/apibuild-sato (PID 20712).
+
+### Ikon SATO Printer di sidebar dikecilkan sedikit (2026-12-08)
+
+HIRO: "kecilkan sedikit icon printer di sidebar nya". Semua ikon sidebar 20px (size-5), glyph
+printer terbaca lebih besar secara optik karena badannya solid. Item SATO diberi class
+`sato-nav-sm` dan satu rule plain di blok <style> layout: 20px -> 17px. Blok style default.vue
+ternyata `<style>` polos (bukan scoped), jadi selector :deep()/:global() tidak ditransform dan
+menjadi CSS invalid yang dibuang diam-diam - selector polos lewat kelas unik yang benar.
+
+VERIFIED browser: SATO Printer 17x17, PC Ledger/Factory PC/UPS tetap 20x20.

@@ -42,7 +42,7 @@ const links = computed<NavigationMenuItem[][]>(() => [
         { label: 'Factory PC', icon: 'i-ix-pc-tower-settings', to: '/device/factorypc' },
         { label: 'Dispose', icon: 'i-lucide-monitor-x', to: '/device/dispose' },
         { label: 'UPS', icon: 'i-lucide-battery-charging', to: '/device/ups' },
-        { label: 'SATO Printer', icon: 'i-lucide-printer', to: '/device/satoprinter' }
+        { label: 'SATO Printer', icon: 'i-lucide-printer', to: '/device/satoprinter', class: 'sato-nav-sm' }
       ]
     }
   ],
@@ -401,5 +401,10 @@ main[data-dashboard] {
 
 @media (prefers-reduced-motion: reduce) {
   #dashboard-sidebar-app-v2[data-spring-dir] { animation: none !important; }
+}
+/* `sedikit` smaller than the other sidebar glyphs (20px -> 17px): the printer's filled body reads larger than the outline glyphs around it at the same box size. Scoped to this one item via its class. */
+.sato-nav-sm [data-slot="linkLeadingIcon"] {
+  width: 17px;
+  height: 17px;
 }
 </style>
