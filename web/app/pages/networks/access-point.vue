@@ -671,7 +671,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             <!-- HIRO: "redesign UX nya agar bagus saat menghandle deleted floor plan". A slideover
                  rather than a popover: each plan gets room for its state and the map keeps its size
                  because the panel floats over the page instead of taking a column. -->
-            <USlideover v-model:open="showDeleted" side="right" :overlay="true"
+            <USlideover v-model:open="showDeleted" side="right" :overlay="true" :close="false"
               :ui="{ content: 'ap-trash-panel bottom-auto h-auto max-h-[calc(100vh-24px)] fixed right-3 top-3 w-[360px] max-w-[calc(100vw-24px)] rounded-xl ring ring-default shadow-2xl', body: 'p-0 flex flex-col min-h-0' }">
               <UButton type="button" size="sm" icon="i-lucide-archive-restore" variant="ghost" color="neutral"
                 class="ap-deleted-action stable-hover-hitbox" :disabled="busy">

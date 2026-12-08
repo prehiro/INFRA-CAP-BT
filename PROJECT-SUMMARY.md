@@ -9821,3 +9821,13 @@ VERIFIED (browser 1600x1000): delays 0.07s/0.125s antar baris, opacity settle ke
 matrix scale 1.07 translateY -1 + inset ring accent, ::before bar matrix scaleY 1 warna accent;
 Restore pada plan tes "ZZ Trash Test" → baris hilang dari panel, toast "Floor plan restored".
 Plan+AP tes sudah dihapus permanen dari DB. Build rc=0, 0 ERROR.
+
+### Dua tombol X di panel Deleted (2026-12-08)
+
+HIRO: "ada dua tombol x ?" — benar. USlideover punya tombol close bawaan (32x32 di pojok kanan atas
+panel) DAN tombol custom `.ap-trash-close` yang memang sudah ada sejak panel dibuat. Yang saya
+tambahkan kemarin hanya animasi putar 90deg pada tombol custom — tombol gandanya sudah ada dari awal.
+
+Fix: `:close="false"` pada USlideover di access-point.vue, sisakan tombol custom saja.
+VERIFIED: panel sekarang punya tepat 1 tombol Close (custom, di x=1532 y=46), klik tetap menutup
+panel. Build rc=0, 0 ERROR.
