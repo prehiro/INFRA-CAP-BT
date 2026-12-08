@@ -9831,3 +9831,43 @@ tambahkan kemarin hanya animasi putar 90deg pada tombol custom — tombol gandan
 Fix: `:close="false"` pada USlideover di access-point.vue, sisakan tombol custom saja.
 VERIFIED: panel sekarang punya tepat 1 tombol Close (custom, di x=1532 y=46), klik tetap menutup
 panel. Build rc=0, 0 ERROR.
+
+### Style access-point-rev.vue diterapkan ke halaman Access Point (2026-12-08)
+
+HIRO: "coba implement style ini access-point-rev.vue pada halaman access point. pastikan tidak
+merusak fungsi2 yang sudah works".
+
+Pendekatan: rev di-diff per bagian (script/template/style). Rev ternyata berbasis versi terbaru
+(sudah termasuk poles slideover Deleted, animasi modal delete AP, :close=false), dan superset
+secara fungsi — tidak ada nama fungsi current yang hilang. Yang di-port:
+- Header command bar 3 zona (brand | floor switcher | controls), ikon judul lebih kecil, badge "Editing"
+- Aksi floor plan dipindah ke dropdown "Floor Plans" (Add new / Replace map image / Deleted plans (N) /
+  Delete <plan aktif>); tombol trash per-tab DIHAPUS dari strip
+- Mode View/Edit Layout: toggle di header, toolbar melayang di peta saat edit, ring accent di card,
+  legenda Primary/BCP di pojok kiri bawah peta, cursor+title marker berubah per mode
+- Empty state dapat tombol "Upload First Floor Plan"
+- Style: grid header tengah 588->620px, floor-nav 20->22px, CSS tombol lama (.ap-map-update-action,
+  .ap-floor-add-action, .ap-plan-delete) dibuang karena elemennya sudah tidak ada
+
+Penyesuaian keamanan (satu-satunya penyimpangan dari rev): `editMode` default ON untuk admin
+(`watch(isAdmin, v => editMode.value = v, {immediate:true})`) supaya alur lama tetap jalan tanpa
+klik ekstra: klik peta langsung tambah AP, drag marker langsung bisa. Toggle ke View mengunci
+keduanya. Refresh-else rev (editMode=false saat floors kosong) TIDAK di-port.
+
+VERIFIED runtime (browser, semua lewat UI asli):
+- Load: badge Editing tampil, toggle "Done Editing", dropdown "Floor Plans 1", legend tampil, trash per-tab 0
+- Klik peta (edit mode) -> dialog Add AP terbuka; simpan ZZREV-1 -> marker muncul + toast
+- Drag marker -> pointermove handler menggerakkan ke 44.07%/40.66%, pointerup tersimpan API (x=0.441 y=0.407).
+  Catatan: drag via CDP Input murni gagal karena Chrome headless melepaskan pointer capture pada
+  event sintetis (lostpointercapture sebelum move pertama) — artefak harness, bukan kode aplikasi
+  (capture terbukti held setelah press; handler+save terbukti jalan via PointerEvent terdispatched).
+- View mode: klik peta tidak membuka apa pun (0 dialog)
+- Dropdown: 4 item benar; "Deleted plans" membuka slideover (tepat 1 tombol Close); Delete "Asdf"
+  membuka modal konfirmasi, Cancel menutup bersih
+- Hapus ZZREV-1 lewat modal details -> confirm berfungsi, marker hilang; baris tes dihapus permanen dari DB
+- Header @1280px: 3 zona berdampingan tanpa overlap (x 249 / 434 w620 / 1070)
+Build rc=0, 0 ERROR. Commit hanya access-point.vue + PROJECT-SUMMARY.
+
+CATATAN: `access-point-rev.vue` masih untracked di pages/ — Nuxt menjadikannya route hidup
+/networks/access-point-rev. Sebaiknya dipindah keluar pages/ atau dihapus sekarang karena sudah
+diimplementasikan; tidak ikut di-commit.

@@ -12,6 +12,10 @@ const selectedId = ref<number | null>(null)
 const loading = ref(true)
 const busy = ref(false)
 const error = ref('')
+// View vs Edit Layout: placing/dragging markers only happens in edit mode. An admin lands in edit
+// mode (today's behaviour); the toggle is the way to inspect the plan without moving anything.
+const editMode = ref(false)
+watch(isAdmin, (admin) => { editMode.value = admin }, { immediate: true })
 const uploadName = ref('')
 const uploadFile = ref<File | null>(null)
 const uploadInput = ref<HTMLInputElement | null>(null)
@@ -205,6 +209,7 @@ watch(mapStageEl, el => {
   }
   fitMap()
 })
+const activeSummary = computed(() => floors.value.find(f => f.id === activeId.value) ?? null)
 const selectedPoint = computed(() => floor.value?.accessPoints.find(p => p.id === selectedId.value) ?? null)
 let loadVersion = 0
 let suppressMarkerClickId: number | null = null
@@ -435,6 +440,48 @@ async function confirmDeleteFloor() {
   } catch (e) { error.value = message(e) }
   finally { deletingPlan.value = false; busy.value = false }
 }
+// Floor actions live in one dropdown now instead of three buttons competing in the header bar.
+const floorMenuItems = computed(() => {
+  const items: any[][] = [
+    [
+      {
+        label: 'Add new floor plan',
+        icon: 'iconoven:floor-plan',
+        onSelect: () => openUpload()
+      }
+    ]
+  ]
+
+  if (activeSummary.value) {
+    items[0].push({
+      label: 'Replace map image',
+      icon: 'i-lucide-image-up',
+      onSelect: () => openReplace(activeSummary.value!)
+    })
+  }
+
+  items.push([
+    {
+      label: deletedFloors.value.length ? `Deleted plans (${deletedFloors.value.length})` : 'Deleted plans',
+      icon: 'i-lucide-archive-restore',
+      onSelect: () => { showDeleted.value = true }
+    }
+  ])
+
+  if (activeSummary.value) {
+    items.push([
+      {
+        label: `Delete "${activeSummary.value.name}"`,
+        icon: 'i-lucide-trash-2',
+        color: 'error',
+        onSelect: () => deleteFloor(activeSummary.value!)
+      }
+    ])
+  }
+
+  return items
+})
+
 function openAdd(x = 0.5, y = 0.5) {
   if (!isAdmin.value || !floor.value || busy.value) return
   showDetails.value = false
@@ -566,14 +613,14 @@ async function confirmDeletePoint() {
   finally { deletingPoint.value = false; busy.value = false }
 }
 function placeOnMap(event: MouseEvent) {
-  if (!isAdmin.value || !mapEl.value || event.target !== mapEl.value && event.target !== mapEl.value.querySelector('img')) return
+  if (!isAdmin.value || !editMode.value || !mapEl.value || event.target !== mapEl.value && event.target !== mapEl.value.querySelector('img')) return
   const rect = mapEl.value.getBoundingClientRect()
   openAdd(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
     Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)))
 }
 function pointerDown(event: PointerEvent, point: AccessPoint) {
   selectedId.value = point.id
-  if (!isAdmin.value || !floor.value || busy.value) return
+  if (!isAdmin.value || !editMode.value || !floor.value || busy.value) return
   event.preventDefault()
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   drag = { id: point.id, mapId: floor.value.id, pointer: event.pointerId, startX: point.x, startY: point.y,
@@ -608,16 +655,15 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
   <UDashboardPanel id="network-access-point" :ui="{ body: 'flex min-h-0 flex-col p-4 sm:p-6' }">
     <template #header><PageHeader title="Access Point" /></template>
     <template #body>
-      <div class="ap-page-enter mx-auto flex min-h-0 w-full max-w-[1500px] flex-1 flex-col gap-5">
-        <div class="ap-header-row flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-default bg-elevated p-4">
-          <div class="flex w-full min-w-0 items-center gap-3 xl:max-w-[320px]">
-            <!-- title-boot: the shared boot sequence (plate spring + ring ping + scanline) from
-                 assets/css/main.css; .pl-title-glyph carries the ignition so the SVG below keeps its
-                 own 3.6s pc-add-tilt sway. -->
-            <span class="title-boot grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20" aria-hidden="true">
-              <RecordAddIcon size="lg" random-halo>
+      <div class="ap-page-enter mx-auto flex min-h-0 w-full max-w-[1500px] flex-1 flex-col gap-4">
+        <!-- Top Command Bar: Identitas (Kiri) | Floor Switcher (Tengah) | Mode & Floor Menu (Kanan) -->
+        <div class="ap-header-row flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-default bg-elevated px-4 py-3">
+          <!-- 1. Brand / Title -->
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="title-boot grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20" aria-hidden="true">
+              <RecordAddIcon size="md" random-halo>
                 <span class="pl-title-glyph">
-                  <svg class="pc-add-tilt size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                  <svg class="pc-add-tilt size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                     <path class="ap-wifi-outer" d="M2 8.8a15 15 0 0 1 20 0" />
                     <path class="ap-wifi-mid" d="M5 12a10 10 0 0 1 14 0" />
                     <path class="ap-wifi-inner" d="M8.5 15.2a5 5 0 0 1 7 0" />
@@ -627,123 +673,181 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
               </RecordAddIcon>
             </span>
             <div class="min-w-0">
-              <h2 class="text-lg font-bold tracking-wide text-highlighted">BTCAP Access Point Map</h2>
-              <p class="text-xs text-muted">{{ isAdmin ? 'Click the plan to add AP, Click AP for details.' : 'Select a marker to see its network details.' }}</p>
+              <div class="flex items-center gap-2">
+                <h2 class="truncate text-base font-bold tracking-wide text-highlighted">BTCAP Map</h2>
+                <UBadge v-if="editMode" color="amber" variant="soft" size="xs" class="font-semibold">Editing</UBadge>
+              </div>
+              <p class="truncate text-xs text-muted">
+                {{ editMode ? 'Click plan to place AP · Drag markers to reposition' : 'Select a marker to inspect network details' }}
+              </p>
             </div>
           </div>
-          <div class="ap-floor-strip">
+
+          <!-- 2. Floor Switcher (Bersih tanpa tombol hapus yang menempel) -->
+          <div class="ap-floor-strip order-3 w-full xl:order-2 xl:w-auto">
             <button v-if="floorNav.left" type="button" class="ap-floor-nav" aria-label="Show earlier floor plans" @click="scrollFloors(-1)">
               <UIcon name="i-lucide-chevron-left" class="size-3.5" />
             </button>
             <div v-if="floors.length" ref="floorListEl" class="ap-floor-list flex w-full min-w-0 gap-2 overflow-x-auto"
               :class="[floorPan.active ? 'ap-floor-dragging' : '']" aria-label="Floor plans" @pointerdown="startFloorPan" @scroll="syncFloorNav">
-            <!-- The plans as one switch rather than a row of cards: a single rail whose active
-                 segment is filled, each plan numbered so the strip reads as an index. -->
-            <div class="ap-floor-switch inline-flex items-center gap-0.5 rounded-xl bg-default/50 p-1 ring-1 ring-inset ring-default">
-              <div v-for="(item, idx) in floors" :key="item.id"
-                class="ap-floor-tab group relative shrink-0 rounded-lg"
-                :class="activeId === item.id ? 'bg-primary text-inverted shadow-sm' : 'text-muted hover:bg-elevated/70 hover:text-highlighted'">
-                <button type="button"
-                  class="flex items-center gap-2 rounded-lg py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  :class="isAdmin ? 'pl-3 pr-8' : 'px-3'" :aria-pressed="activeId === item.id" :disabled="busy" @click="selectFloor(item.id)">
-                  <span class="font-mono text-[10px] font-medium tabular-nums opacity-55">{{ String(idx + 1).padStart(2, '0') }}</span>
-                  <span class="max-w-[10rem] truncate" :title="item.name">{{ item.name }}</span>
-                  <span class="rounded px-1 py-0.5 text-[10px] font-bold leading-none tabular-nums"
+              <div class="ap-floor-switch inline-flex items-center gap-0.5 rounded-xl bg-default/50 p-1 ring-1 ring-inset ring-default">
+                <button v-for="(item, idx) in floors" :key="item.id" type="button"
+                  class="ap-floor-tab flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  :class="activeId === item.id ? 'bg-primary text-inverted shadow-sm' : 'text-muted hover:bg-elevated/70 hover:text-highlighted'"
+                  :aria-pressed="activeId === item.id" :disabled="busy" @click="selectFloor(item.id)">
+                  <span class="font-mono text-[10px] font-medium tabular-nums opacity-60">{{ String(idx + 1).padStart(2, '0') }}</span>
+                  <span class="max-w-[11rem] truncate" :title="item.name">{{ item.name }}</span>
+                  <span class="rounded px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums"
                     :class="activeId === item.id ? 'bg-black/15 text-inverted' : 'bg-default/70 text-dimmed'">{{ item.accessPointCount }}</span>
                 </button>
-                <UButton v-if="isAdmin" type="button" icon="i-lucide-trash-2" size="xs" color="neutral" variant="ghost"
-                  class="ap-plan-delete absolute right-0.5 top-1/2 -translate-y-1/2"
-                  :class="activeId === item.id
-                    ? 'opacity-70 hover:opacity-100'
-                    : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100'"
-                  :aria-label="`Delete floor plan ${item.name}`" :title="`Delete ${item.name}`"
-                  :disabled="busy" @click.stop="deleteFloor(item)" />
               </div>
-            </div>
             </div>
             <button v-if="floorNav.right" type="button" class="ap-floor-nav" aria-label="Show later floor plans" @click="scrollFloors(1)">
               <UIcon name="i-lucide-chevron-right" class="size-3.5" />
             </button>
           </div>
-          <div v-if="isAdmin" class="ap-header-actions flex w-full shrink-0 items-center justify-end gap-2">
-            <UButton v-if="floors.length" type="button" size="sm" icon="bi:router" class="ap-ap-add-action record-add-hover stable-hover-hitbox" :disabled="busy || !floor" @click="openAdd()">Add AP</UButton>
-            <UButton type="button" size="sm" icon="iconoven:floor-plan" variant="soft" class="ap-floor-add-action record-add-hover stable-hover-hitbox" :disabled="busy" @click="openUpload()">Add floor plan</UButton>
-            <!-- HIRO: "redesign UX nya agar bagus saat menghandle deleted floor plan". A slideover
-                 rather than a popover: each plan gets room for its state and the map keeps its size
-                 because the panel floats over the page instead of taking a column. -->
-            <USlideover v-model:open="showDeleted" side="right" :overlay="true" :close="false"
-              :ui="{ content: 'ap-trash-panel bottom-auto h-auto max-h-[calc(100vh-24px)] fixed right-3 top-3 w-[360px] max-w-[calc(100vw-24px)] rounded-xl ring ring-default shadow-2xl', body: 'p-0 flex flex-col min-h-0' }">
-              <UButton type="button" size="sm" icon="i-lucide-archive-restore" variant="ghost" color="neutral"
-                class="ap-deleted-action stable-hover-hitbox" :disabled="busy">
-                Deleted
-                <span v-if="deletedFloors.length" class="ml-1 rounded bg-default/70 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-default">{{ deletedFloors.length }}</span>
+
+          <!-- 3. Admin Controls: Toggle View/Edit + Floor Management Dropdown -->
+          <div v-if="isAdmin" class="ap-header-actions order-2 flex shrink-0 items-center justify-end gap-2 xl:order-3">
+            <UButton
+              v-if="floors.length"
+              type="button"
+              size="sm"
+              :color="editMode ? 'primary' : 'neutral'"
+              :variant="editMode ? 'solid' : 'soft'"
+              :icon="editMode ? 'i-lucide-check' : 'i-lucide-sliders-horizontal'"
+              class="stable-hover-hitbox"
+              :disabled="busy || !floor"
+              @click="editMode = !editMode"
+            >
+              {{ editMode ? 'Done Editing' : 'Edit Layout' }}
+            </UButton>
+
+            <UDropdownMenu :items="floorMenuItems" :content="{ align: 'end' }">
+              <UButton
+                type="button"
+                size="sm"
+                color="neutral"
+                variant="outline"
+                icon="iconoven:floor-plan"
+                trailing-icon="i-lucide-chevron-down"
+                class="relative stable-hover-hitbox"
+                :disabled="busy"
+              >
+                Floor Plans
+                <span v-if="deletedFloors.length" class="ml-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-primary">
+                  {{ deletedFloors.length }}
+                </span>
               </UButton>
-              <template #body>
-                <div class="ap-trash-head shrink-0 px-4 pb-3 pt-3">
-                  <p class="flex items-center gap-2 text-sm font-semibold text-highlighted">Recoverable plans<span v-if="deletedFloors.length" class="rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-bold leading-none tabular-nums text-primary ring-1 ring-inset ring-primary/30">{{ deletedFloors.length }}</span></p>
-                  <p class="mt-0.5 text-[11px] leading-snug text-muted">Deleting only hides a plan. Restore puts its markers back exactly where they were.</p>
-                  <button type="button" class="ap-trash-close" aria-label="Close" @click="showDeleted = false">
-                    <UIcon name="i-lucide-x" class="size-3.5" />
-                  </button>
-                </div>
-                <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-                  <div v-if="!deletedFloors.length" class="ap-trash-empty">
-                    <span class="ap-trash-empty-icon"><UIcon name="i-lucide-archive-restore" class="size-5" /></span>
-                    <p class="mt-3 text-sm font-semibold text-highlighted">Nothing to recover</p>
-                    <p class="mt-1 text-[11px] leading-snug text-muted">Plans you delete or detach will wait here.</p>
-                  </div>
-                  <template v-else>
-                    <div v-for="group in deletedGroups" :key="group.key" class="mt-1 first:mt-0">
-                      <p class="ap-trash-group">{{ group.label }}<span class="tabular-nums">{{ group.items.length }}</span></p>
-                      <div v-for="(item, idx) in group.items" :key="item.id" class="ap-trash-row" :class="{ 'is-leaving': restoringId === item.id }" :style="{ '--i': idx }">
-                        <span class="ap-trash-glyph" :class="item.detached ? 'is-detached' : ''">
-                          <UIcon :name="item.detached ? 'i-lucide-unplug' : 'iconoven:floor-plan'" class="size-4" />
-                        </span>
-                        <div class="min-w-0 flex-1">
-                          <p class="truncate text-xs font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
-                          <p class="mt-0.5 truncate text-[10px] leading-tight text-muted">
-                            <template v-if="item.detached">{{ item.accessPointCount ? `${item.accessPointCount} AP hidden here` : 'Still on Network Rack' }}</template>
-                            <template v-else>{{ item.accessPointCount }} AP · {{ deletedLabel(item.deletedAt) }}</template>
-                          </p>
-                        </div>
-                        <UButton type="button" size="2xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw" class="ap-trash-restore"
-                          :loading="restoringId === item.id" :disabled="restoringId !== null"
-                          @click="restoreFloor(item.id, item.name)">Restore</UButton>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </template>
-            </USlideover>
+            </UDropdownMenu>
           </div>
         </div>
 
         <p v-if="error" role="alert" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm text-error">{{ error }}</p>
+
         <div v-if="loading" class="flex items-center justify-center py-10 text-sm text-muted">
           <RegisterLoading label="Loading floor plans..." />
         </div>
+
         <UCard v-else-if="!floors.length" :ui="{ body: 'p-10 text-center' }">
           <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary"><UIcon name="i-lucide-wifi" class="size-7" /></div>
           <h3 class="mt-4 font-semibold text-highlighted">No floor plans yet</h3>
           <p class="mt-1 text-sm text-muted">{{ isAdmin ? 'Upload a plan to start mapping access points.' : 'An administrator can add the first floor plan.' }}</p>
+          <div v-if="isAdmin" class="mt-5">
+            <UButton type="button" size="sm" icon="iconoven:floor-plan" @click="openUpload()">Upload First Floor Plan</UButton>
+          </div>
         </UCard>
+
         <template v-else>
-          <UCard :ui="{ body: 'relative flex min-h-0 flex-1 flex-col p-2 sm:p-3' }" class="flex min-h-0 min-w-0 flex-1 flex-col">
-            <!-- Same corner action as Network Rack: UButton's base class forces position: relative,
-                 so the anchor is this wrapper. Solid accent + dark halo stays readable on a white plan. -->
-            <div v-if="isAdmin && floor" class="absolute right-3 top-3 z-20">
-              <UButton type="button" size="sm" icon="i-lucide-image-up" variant="solid" color="primary"
-                class="ap-map-update-action record-add-hover stable-hover-hitbox shadow-lg shadow-black/30 ring-1 ring-black/10"
-                :disabled="busy" :title="`Update map - ${floor.name}`" @click="openReplace(floor)">Update map</UButton>
+          <UCard
+            :ui="{ body: 'relative flex min-h-0 flex-1 flex-col p-2 sm:p-3' }"
+            class="flex min-h-0 min-w-0 flex-1 flex-col transition-shadow"
+            :class="editMode ? 'ring-2 ring-primary/40' : ''"
+          >
+            <!-- Floating Edit Toolbar (Hanya muncul saat Edit Layout Mode aktif) -->
+            <Transition
+              enter-active-class="transition duration-200 ease-out"
+              enter-from-class="-translate-y-2 opacity-0"
+              enter-to-class="translate-y-0 opacity-100"
+              leave-active-class="transition duration-150 ease-in"
+              leave-from-class="translate-y-0 opacity-100"
+              leave-to-class="-translate-y-2 opacity-0"
+            >
+              <div
+                v-if="isAdmin && editMode && floor"
+                class="absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-xl border border-primary/30 bg-default/95 px-3 py-1.5 shadow-xl shadow-black/25 backdrop-blur-md"
+              >
+                <span class="hidden items-center gap-1.5 text-xs font-medium text-muted sm:flex">
+                  <UIcon name="i-lucide-mouse-pointer-click" class="size-3.5 text-primary" />
+                  Click plan to add · Drag to move
+                </span>
+                <div class="hidden h-4 w-px bg-default sm:block" />
+                <UButton
+                  type="button"
+                  size="xs"
+                  color="primary"
+                  icon="bi:router"
+                  class="ap-ap-add-action record-add-hover stable-hover-hitbox"
+                  :disabled="busy"
+                  @click="openAdd()"
+                >
+                  Add AP
+                </UButton>
+                <UButton
+                  type="button"
+                  size="xs"
+                  color="neutral"
+                  variant="soft"
+                  icon="i-lucide-image-up"
+                  class="stable-hover-hitbox"
+                  :disabled="busy"
+                  @click="openReplace(floor)"
+                >
+                  Replace Image
+                </UButton>
+              </div>
+            </Transition>
+
+            <!-- Legenda Ringkas di Pojok Kiri Bawah Peta (View & Edit Mode) -->
+            <div v-if="floor && imageUrl" class="pointer-events-none absolute bottom-4 left-4 z-10 flex items-center gap-3 rounded-lg border border-default/80 bg-default/85 px-2.5 py-1.5 text-[11px] font-medium text-muted shadow-sm backdrop-blur-sm">
+              <span class="flex items-center gap-1.5">
+                <span class="size-2.5 rounded-full bg-primary ring-2 ring-white/80" />
+                Primary
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="size-2.5 rotate-45 rounded-[2px] bg-amber-400 ring-1 ring-white/80" />
+                BCP
+              </span>
             </div>
+
             <div v-if="floor && imageUrl" ref="mapStageEl" class="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-                <div ref="mapEl" :style="mapFitStyle" class="relative shrink-0 overflow-hidden rounded-lg border border-default bg-elevated" :class="isAdmin ? 'cursor-crosshair' : ''" @click="placeOnMap">
+              <div
+                ref="mapEl"
+                :style="mapFitStyle"
+                class="relative shrink-0 overflow-hidden rounded-lg border border-default bg-elevated"
+                :class="editMode ? 'cursor-crosshair' : 'cursor-default'"
+                @click="placeOnMap"
+              >
                 <img :src="imageUrl" :alt="`Floor plan: ${floor.name}`" draggable="false" decoding="async" class="block h-full w-full select-none" @load="onMapImageLoad" />
-                <button v-for="point in floor.accessPoints" :key="point.id" type="button"
+                <button
+                  v-for="point in floor.accessPoints"
+                  :key="point.id"
+                  type="button"
                   class="ap-marker absolute grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center border-2 transition-[box-shadow] focus-visible:outline-2 sm:size-9"
-                  :class="[point.apType === 'bcp' ? 'rounded-full border-transparent bg-transparent outline-amber-400' : 'rounded-full border-white bg-primary text-white shadow-md outline-primary', point.apType !== 'bcp' && (selectedId === point.id ? 'ring-4 ring-primary/40' : 'hover:ring-4 hover:ring-primary/30'), isAdmin ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-pointer']"
-                  :style="{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }" :aria-label="`${point.apType === 'bcp' ? 'BCP' : 'Primary'} access point ${point.hostname}, ${point.ipAddress}${point.position ? `, ${point.position}` : ''}`"
-                  :title="point.apType === 'bcp' ? `BCP · ${point.hostname}` : point.hostname" @click.stop="openDetails(point)" @pointerdown.stop="pointerDown($event, point)" @pointermove="pointerMove($event, point)" @pointerup="pointerUp($event, point)" @pointercancel="pointerUp($event, point, true)">
+                  :class="[
+                    point.apType === 'bcp' ? 'rounded-full border-transparent bg-transparent outline-amber-400' : 'rounded-full border-white bg-primary text-white shadow-md outline-primary',
+                    point.apType !== 'bcp' && (selectedId === point.id ? 'ring-4 ring-primary/40' : 'hover:ring-4 hover:ring-primary/30'),
+                    editMode ? 'cursor-grab active:cursor-grabbing touch-none ring-2 ring-dashed ring-white/60' : 'cursor-pointer'
+                  ]"
+                  :style="{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }"
+                  :aria-label="`${point.apType === 'bcp' ? 'BCP' : 'Primary'} access point ${point.hostname}, ${point.ipAddress}${point.position ? `, ${point.position}` : ''}`"
+                  :title="editMode ? `Drag to move · ${point.hostname}` : (point.apType === 'bcp' ? `BCP · ${point.hostname}` : point.hostname)"
+                  @click.stop="openDetails(point)"
+                  @pointerdown.stop="pointerDown($event, point)"
+                  @pointermove="pointerMove($event, point)"
+                  @pointerup="pointerUp($event, point)"
+                  @pointercancel="pointerUp($event, point, true)"
+                >
                   <template v-if="point.apType === 'bcp'">
                     <span class="ap-bcp-orbit pointer-events-none absolute -inset-[5px] rounded-full" aria-hidden="true" />
                     <span class="ap-bcp-core pointer-events-none absolute inset-1 rotate-45 rounded-[5px] border-2 border-white bg-amber-400" aria-hidden="true" />
@@ -755,30 +859,75 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                     </svg>
                   </template>
                   <template v-else>
-                  <span class="ap-marker-ping absolute -inset-1 rounded-full border-2" aria-hidden="true" />
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="relative z-10 size-4 pointer-events-none">
-                    <path class="ap-wifi-outer" d="M2 8.8a15 15 0 0 1 20 0" />
-                    <path class="ap-wifi-mid" d="M5 12a10 10 0 0 1 14 0" />
-                    <path class="ap-wifi-inner" d="M8.5 15.2a5 5 0 0 1 7 0" />
-                    <circle cx="12" cy="19" r="1" fill="currentColor" stroke="none" />
-                  </svg>
+                    <span class="ap-marker-ping absolute -inset-1 rounded-full border-2" aria-hidden="true" />
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="relative z-10 size-4 pointer-events-none">
+                      <path class="ap-wifi-outer" d="M2 8.8a15 15 0 0 1 20 0" />
+                      <path class="ap-wifi-mid" d="M5 12a10 10 0 0 1 14 0" />
+                      <path class="ap-wifi-inner" d="M8.5 15.2a5 5 0 0 1 7 0" />
+                      <circle cx="12" cy="19" r="1" fill="currentColor" stroke="none" />
+                    </svg>
                   </template>
                 </button>
-                </div>
               </div>
-              <div v-else class="flex min-h-0 flex-1 items-center justify-center p-3 text-sm text-muted">
-                <RegisterLoading label="Loading floor-plan image..." />
-              </div>
+            </div>
+            <div v-else class="flex min-h-0 flex-1 items-center justify-center p-3 text-sm text-muted">
+              <RegisterLoading label="Loading floor-plan image..." />
+            </div>
           </UCard>
         </template>
       </div>
 
+      <!-- Deleted Floor Plans Slideover -->
+      <USlideover v-if="isAdmin" v-model:open="showDeleted" side="right" :overlay="true" :close="false"
+        :ui="{ content: 'ap-trash-panel bottom-auto h-auto max-h-[calc(100vh-24px)] fixed right-3 top-3 w-[360px] max-w-[calc(100vw-24px)] rounded-xl ring ring-default shadow-2xl', body: 'p-0 flex flex-col min-h-0' }">
+        <template #body>
+          <div class="ap-trash-head shrink-0 px-4 pb-3 pt-3">
+            <p class="flex items-center gap-2 text-sm font-semibold text-highlighted">
+              Recoverable plans
+              <span v-if="deletedFloors.length" class="rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-bold leading-none tabular-nums text-primary ring-1 ring-inset ring-primary/30">{{ deletedFloors.length }}</span>
+            </p>
+            <p class="mt-0.5 text-[11px] leading-snug text-muted">Deleting only hides a plan. Restore puts its markers back exactly where they were.</p>
+            <button type="button" class="ap-trash-close" aria-label="Close" @click="showDeleted = false">
+              <UIcon name="i-lucide-x" class="size-3.5" />
+            </button>
+          </div>
+          <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            <div v-if="!deletedFloors.length" class="ap-trash-empty">
+              <span class="ap-trash-empty-icon"><UIcon name="i-lucide-archive-restore" class="size-5" /></span>
+              <p class="mt-3 text-sm font-semibold text-highlighted">Nothing to recover</p>
+              <p class="mt-1 text-[11px] leading-snug text-muted">Plans you delete or detach will wait here.</p>
+            </div>
+            <template v-else>
+              <div v-for="group in deletedGroups" :key="group.key" class="mt-1 first:mt-0">
+                <p class="ap-trash-group">{{ group.label }}<span class="tabular-nums">{{ group.items.length }}</span></p>
+                <div v-for="(item, idx) in group.items" :key="item.id" class="ap-trash-row" :class="{ 'is-leaving': restoringId === item.id }" :style="{ '--i': idx }">
+                  <span class="ap-trash-glyph" :class="item.detached ? 'is-detached' : ''">
+                    <UIcon :name="item.detached ? 'i-lucide-unplug' : 'iconoven:floor-plan'" class="size-4" />
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-xs font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
+                    <p class="mt-0.5 truncate text-[10px] leading-tight text-muted">
+                      <template v-if="item.detached">{{ item.accessPointCount ? `${item.accessPointCount} AP hidden here` : 'Still on Network Rack' }}</template>
+                      <template v-else>{{ item.accessPointCount }} AP · {{ deletedLabel(item.deletedAt) }}</template>
+                    </p>
+                  </div>
+                  <UButton type="button" size="2xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw" class="ap-trash-restore"
+                    :loading="restoringId === item.id" :disabled="restoringId !== null"
+                    @click="restoreFloor(item.id, item.name)">Restore</UButton>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+      </USlideover>
+
+      <!-- Upload / Replace Modal -->
       <UModal v-if="isAdmin" v-model:open="showUpload" :title="replacingId === null ? 'Add floor plan' : 'Update floor plan'" :description="replacingId === null ? 'Upload an image and give this map a clear name.' : 'Replace the map image — the markers stay where they are.'" :dismissible="!busy" :close="!busy" :ui="{ content: 'max-w-lg ap-upload-modal network-modal-glow', header: 'relative z-10', body: 'relative z-10 p-4 sm:p-5' }">
         <template #body>
           <form class="space-y-4" @submit.prevent="createFloor">
             <div class="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-muted">
               <span class="ap-modal-icon grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" :class="{ 'ap-modal-icon-active': showUpload }"><UIcon :name="replacingId === null ? 'i-lucide-upload' : 'i-lucide-image-up'" class="ap-upload-glyph size-5" /></span>
-              <p v-if="replacingId === null">Set floor name and floor layout, then place access points directly on the plan.</p>
+              <p v-if="replacingId === null">Set floor name and floor layout, then switch to Edit Layout to place access points.</p>
               <p v-else>Markers keep their relative positions. If the new drawing is cropped differently, drag them into place afterwards.</p>
             </div>
             <div><label for="floor-name" class="mb-1.5 block text-sm font-medium text-highlighted">Floor name</label><UInput id="floor-name" v-model="uploadName" placeholder="e.g. Building A · Level 2" class="w-full" :disabled="busy" maxlength="120" /></div>
@@ -806,6 +955,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
         </template>
       </UModal>
 
+      <!-- Add / Edit AP Modal -->
       <UModal v-if="isAdmin" v-model:open="showEditor" :title="editingId === null ? 'Add access point' : 'Edit access point'" :description="editingId === null ? 'Place a network device on this floor plan.' : 'Update this device’s network details.'" :dismissible="!busy" :close="!busy" :ui="{ content: 'max-w-lg network-modal-glow', body: 'p-4 sm:p-5' }">
         <template #body>
           <form class="space-y-4" @submit.prevent="savePoint">
@@ -829,11 +979,6 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                 </label>
               </div>
             </fieldset>
-            <!-- 2x2: Brand/Model + Hostname on the first row, IP address + Position on the second.
-                 Brand/Model leads because it is the pair that identifies the unit, and the suggestion
-                 list means an existing spelling is one keystroke away instead of retyped by hand.
-                 id on the wrapper, not on SuggestInput: that component keeps its <input> inside its own
-                 root, so `#ap-brand input` is how the caret gets claimed on open. -->
             <div class="grid items-start gap-4 sm:grid-cols-2">
               <div id="ap-brand">
                 <label class="mb-1.5 block text-sm font-medium text-highlighted">Brand/Model</label>
@@ -850,7 +995,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
               <div><label for="ap-ip" class="mb-1.5 block text-sm font-medium text-highlighted">IP address</label><UInput id="ap-ip" v-model="draft.ipAddress" class="w-full" maxlength="45" placeholder="e.g. 192.168.1.10" :disabled="busy" /></div>
               <div><label for="ap-position" class="mb-1.5 block text-sm font-medium text-highlighted">Position / location</label><UInput id="ap-position" v-model="draft.position" class="w-full" maxlength="200" placeholder="e.g. North corridor ceiling" :disabled="busy" /></div>
             </div>
-            <p class="text-xs text-muted">You can drag the marker on the plan to adjust its position later.</p>
+            <p class="text-xs text-muted">You can drag the marker on the plan while in Edit Layout mode to adjust its position.</p>
             <p role="alert" class="min-h-5 text-sm text-error">{{ editorError }}</p>
             <div class="flex justify-end gap-2 border-t border-default pt-4">
               <UButton type="button" color="red" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showEditor = false">Cancel</UButton>
@@ -860,13 +1005,13 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
         </template>
       </UModal>
 
+      <!-- AP Details Modal -->
       <UModal v-model:open="showDetails" title="Access point details" description="Selected marker on this floor plan." :dismissible="!busy" :close="!busy" :ui="{ content: 'max-w-md network-modal-glow', body: 'p-4 sm:p-5' }">
         <template #body>
           <div v-if="selectedPoint" class="space-y-4">
             <div class="flex items-center gap-3">
               <span v-if="selectedPoint.apType === 'bcp'" class="relative grid size-12 shrink-0 place-items-center rounded-xl bg-amber-400/10 ring-1 ring-inset ring-amber-400/25"><span class="absolute inset-2 rotate-45 rounded-[6px] border-2 border-white bg-amber-400" /><span class="relative text-[10px] font-black text-slate-950">BCP</span></span>
               <span v-else class="ap-modal-icon grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20" :class="{ 'ap-modal-icon-active': showDetails }">
-                <!-- Same progressive Wi-Fi as the map marker: dot -> 1 bar -> 2 -> 3 -> back to the dot. -->
                 <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path class="ap-wifi-outer" d="M2 8.8a15 15 0 0 1 20 0" />
                   <path class="ap-wifi-mid" d="M5 12a10 10 0 0 1 14 0" />
@@ -912,7 +1057,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
         </template>
       </UModal>
 
-      <!-- Delete access point: same shape as the plan confirmation, so the two deletions read alike. -->
+      <!-- Delete AP Modal -->
       <UModal v-model:open="showDeletePoint" :dismissible="!deletingPoint" :close="!deletingPoint" :ui="{ content: 'max-w-md network-modal-glow' }">
         <template #content>
           <div class="ap-delete-plan ap-delete-ap overflow-hidden rounded-xl">
@@ -948,7 +1093,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
         </template>
       </UModal>
 
-      <!-- Delete floor plan: names the plan, counts what goes with it, and says what survives. -->
+      <!-- Delete Floor Plan Modal -->
       <UModal v-model:open="showDeletePlan" :dismissible="!deletingPlan" :close="!deletingPlan" :ui="{ content: 'max-w-md network-modal-glow' }">
         <template #content>
           <div class="ap-delete-plan overflow-hidden rounded-xl">
@@ -980,14 +1125,11 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
           </div>
         </template>
       </UModal>
-
     </template>
   </UDashboardPanel>
 </template>
 
 <style scoped>
-/* UButton ignores Tailwind shadow utilities, so the floating map action carries its own. */
-.ap-map-update-action { box-shadow: 0 6px 16px rgb(0 0 0 / 0.35), 0 1px 0 rgb(255 255 255 / 0.18) inset; }
 /* The dialog lands as one piece: head, rows, footer rise in sequence. */
 .ap-delete-head, .ap-delete-rows, .ap-delete-footer { animation: ap-delete-rise 320ms cubic-bezier(.22, 1, .36, 1) backwards; }
 .ap-delete-rows { animation-delay: 60ms; }
@@ -1068,45 +1210,37 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
   .ap-file-trigger, .ap-file-trigger :deep(.ap-choose-icon) { transition: none; transform: none !important; }
 }
 
-/* Distinct glyph motions for the two map actions; the buttons keep their fixed hitboxes. */
-@keyframes ap-floor-lift {
-  0%, 100% { transform: translate3d(0px, 0px, 0px) rotate(0deg); }
-  45% { transform: translate3d(0px, -3px, 0px) rotate(-8deg); }
-  75% { transform: translate3d(0px, -1px, 0px) rotate(3deg); }
-}
 @keyframes ap-router-wake {
   0%, 100% { transform: scale(1) rotate(0deg); }
   40% { transform: scale(1.15) rotate(-6deg); }
   70% { transform: scale(1.08) rotate(4deg); }
 }
-.ap-floor-add-action.record-add-hover:not(:disabled):focus-visible :deep([data-slot='leadingIcon']) { animation: ap-floor-lift 650ms ease-in-out; }
 .ap-ap-add-action.record-add-hover:not(:disabled):focus-visible :deep([data-slot='leadingIcon']) { animation: ap-router-wake 650ms ease-in-out; }
 @media (hover: hover) and (pointer: fine) {
-  .ap-floor-add-action.record-add-hover:not(:disabled):hover :deep([data-slot='leadingIcon']) { animation: ap-floor-lift 650ms ease-in-out; }
   .ap-ap-add-action.record-add-hover:not(:disabled):hover :deep([data-slot='leadingIcon']) { animation: ap-router-wake 650ms ease-in-out; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ap-floor-add-action :deep([data-slot='leadingIcon']), .ap-ap-add-action :deep([data-slot='leadingIcon']) { animation: none !important; }
+  .ap-ap-add-action :deep([data-slot='leadingIcon']) { animation: none !important; }
 }
 
 /* Only actions on this map opt in; keep button hitboxes fixed during hover. */
 /* Equal side tracks align the floor-card strip with the centred map image, not the space between controls. */
 @media (min-width: 1280px) {
   /* Fits three 176px cards plus the arrow that says another floor is waiting. */
-  .ap-header-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 588px) minmax(0, 1fr); }
+  .ap-header-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px) minmax(0, 1fr); }
   .ap-header-actions { grid-column: 3; }
 }
 /* Centre the floor cards when they fit; overflow falls back to start so every card stays reachable. */
 .ap-floor-list { justify-content: safe center; scrollbar-width: none; cursor: grab; }
 /* No scrollbar: the strip is panned by dragging it. */
 .ap-floor-list.ap-floor-dragging { cursor: grabbing; scroll-behavior: auto; user-select: none; }
-.ap-floor-strip { display: flex; width: 100%; min-width: 0; align-items: center; gap: 4px; }
+.ap-floor-strip { display: flex; min-width: 0; align-items: center; gap: 4px; }
 /* A small chevron that only exists while another floor is off-screen. */
 .ap-floor-nav {
   display: grid;
   flex: none;
   place-items: center;
-  width: 20px;
+  width: 22px;
   height: 32px;
   border-radius: 6px;
   border: 1px solid var(--ui-border);
@@ -1200,11 +1334,6 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
   .ap-trash-row.is-leaving { transform: none; }
 }
 .ap-floor-tab { transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
-.ap-plan-delete {
-  color: var(--ui-text-muted);
-  transition: color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
-}
-.ap-plan-delete:focus-visible { color: var(--ui-error); outline: 2px solid var(--ui-error); outline-offset: 1px; }
 .ap-close-action :deep([data-slot='leadingIcon']) { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
 .ap-marker > svg:not(.ap-bcp-wifi) { transition: transform 200ms ease-out; }
 .ap-modal-icon-active { animation: ap-icon-arrive 420ms cubic-bezier(.2,.8,.2,1) both; }
@@ -1214,26 +1343,13 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
 }
 @media (hover: hover) and (pointer: fine) {
   .ap-floor-tab:hover { box-shadow: 0 3px 10px color-mix(in srgb, var(--ui-primary) 14%, transparent); }
-  /* HIRO: "animasikan tombol delete card ... ketika di hover" - hover-only motion, no permanent
-     colour: lift + error ring + the household trash nudge. */
-  .ap-plan-delete:not(:disabled):not([aria-disabled='true']):hover {
-    color: var(--ui-error);
-    background-color: color-mix(in srgb, var(--ui-error) 14%, transparent);
-    transform: translateY(-1px) scale(1.1);
-    /* No ring/border on hover - HIRO: "hilangkan bordernya". Only the soft drop glow stays. */
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--ui-error) 26%, transparent);
-  }
-  .ap-plan-delete:not(:disabled):not([aria-disabled='true']):hover :deep([data-slot='leadingIcon']) {
-    animation: record-delete-nudge 520ms ease-out;
-  }
   .ap-close-action:not(:disabled):hover :deep([data-slot='leadingIcon']) { transform: scale(1.14) rotate(12deg); }
   .ap-marker:hover:not(:active) > svg:not(.ap-bcp-wifi) { transform: scale(1.12); }
 }
 .ap-marker:focus-visible > svg:not(.ap-bcp-wifi) { transform: scale(1.12); }
 .ap-stable-action.record-delete-hover:not(:disabled):not([aria-disabled='true']):is(:hover, :focus-visible) { transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .ap-floor-tab, .ap-plan-delete, .ap-close-action :deep([data-slot='leadingIcon']), .ap-marker > svg { transition: none; transform: none !important; }
-  .ap-plan-delete :deep([data-slot='leadingIcon']) { animation: none !important; }
+  .ap-floor-tab, .ap-close-action :deep([data-slot='leadingIcon']), .ap-marker > svg { transition: none; transform: none !important; }
   .ap-modal-icon-active { animation: none; }
 }
 
