@@ -381,7 +381,7 @@ const deletedGroups = computed(() => ([
 async function restoreFloor(id: number, name?: string) {
   restoringId.value = id
   try {
-    const res = await apiRestoreNetworkFloor(id)
+    const res = await apiRestoreNetworkFloor(id, 'ap')
     const points = res.accessPoints ?? 0
     deletedFloors.value = deletedFloors.value.filter(f => f.id !== id)
     await refresh(id)
@@ -440,15 +440,11 @@ const deletingPlan = ref(false)
 const deletePlanDialog = computed(() => {
   const plan = deletePlan.value
   if (!plan) return { description: '', rows: [] as { label: string; value: string }[] }
-  const shared = plan.scope === 'both'
   return {
-    description: shared
-      ? 'This removes the plan from Access Point together with every marker on it. The Network Rack page keeps the same plan and its racks.'
-      : 'The plan and every access point marker on it are removed together. Undo is on the confirmation, or restore it later from Deleted.',
+    description: 'The plan and every access point marker on it are removed together. Undo is on the confirmation, or restore it later from Deleted.',
     rows: [
       { label: 'Floor plan', value: plan.name },
-      { label: 'Access points', value: String(plan.accessPointCount) },
-      ...(shared ? [{ label: 'Still on', value: 'Network Rack' }] : [])
+      { label: 'Access points', value: String(plan.accessPointCount) }
     ]
   }
 })
@@ -462,7 +458,7 @@ async function confirmDeleteFloor() {
   if (!plan) return
   deletingPlan.value = true; busy.value = true; error.value = ''
   try {
-    await apiDeleteNetworkFloor(plan.id, 'ap')
+    await apiDeleteNetworkFloor(plan.id)
     floorImages.delete(plan.id)
     if (activeId.value === plan.id) activeId.value = null
     showDeletePlan.value = false

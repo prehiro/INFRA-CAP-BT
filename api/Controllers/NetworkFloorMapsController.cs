@@ -20,15 +20,16 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     private string Username => User.Identity?.Name ?? "unknown";
 
     /// <summary>
-    /// The two network pages keep their own plans. A plan created on one page is not listed on the
-    /// other; legacy plans stored as "both" show on both until one side deletes them.
+    /// The two network pages keep completely separate plans (HIRO, 2026-11-16; the last shared
+    /// "both" rows were split into one row per page on 2026-12-08). A plan created on one page is
+    /// never listed on the other.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? scope, CancellationToken ct)
     {
         var query = db.NetworkFloorMaps.AsNoTracking().Where(x => !x.IsDeleted);
         if (ScopeFilter(scope) is { } wanted)
-            query = query.Where(x => x.Scope == wanted || x.Scope == "both");
+            query = query.Where(x => x.Scope == wanted);
         // One row per plan, already carrying how many access points of each type sit on it. The split is
         // projected here rather than in the browser because it is the question the dashboard card asks
         // ("how many main, how many BCP") and the alternative is one request per floor plan. A BCP unit is
@@ -74,12 +75,11 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     [HttpGet("deleted")]
     public async Task<IActionResult> Deleted([FromQuery] string? scope, CancellationToken ct)
     {
-        // Two ways a plan leaves a page: it is deleted outright, or a shared ("both") plan is detached
-        // from this page and now belongs to the other one. Both are recoverable here - a plan that is
-        // merely detached is not in the list at all, which is how it used to look "gone" with no way back.
+        // Two ways a plan shows up here: it was deleted (from either page), or it simply lives on
+        // the other page ("detached") - from here it can be brought over, or permanently deleted.
         var wanted = ScopeFilter(scope);
         var query = db.NetworkFloorMaps.AsNoTracking()
-            .Where(x => x.IsDeleted || (wanted != null && x.Scope != "both" && x.Scope != wanted));
+            .Where(x => x.IsDeleted || (wanted != null && x.Scope != wanted));
 
         var rows = await query.OrderByDescending(x => x.DeletedAt ?? x.CreatedAt)
             .Select(x => new
@@ -98,15 +98,18 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// <summary>Puts a deleted plan - and the markers that went with it - back on its page.</summary>
     [HttpPost("{id:int}/restore")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> Restore(int id, CancellationToken ct)
+    public async Task<IActionResult> Restore(int id, [FromQuery] string? scope, CancellationToken ct)
     {
         var floor = await db.NetworkFloorMaps.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (floor is null) return NotFound();
-        if (!floor.IsDeleted && floor.Scope == "both") return Ok(new { restored = false, reason = "not deleted" });
-
+        var wanted = ScopeFilter(scope);
+        if (!floor.IsDeleted && wanted is not null && floor.Scope == wanted)
+            return Ok(new { restored = false, reason = "already on this page" });
+        // A live plan belonging to the other page moves here; a deleted plan keeps its own scope
+        // and returns to its own page whichever panel restored it.
+        if (!floor.IsDeleted && wanted is not null) floor.Scope = wanted;
         floor.IsDeleted = false;
         floor.DeletedAt = null;
-        floor.Scope = "both"; // a detached plan goes back to both pages, where it started
         var points = await db.NetworkAccessPoints.Where(p => p.FloorMapId == id && p.IsDeleted).ToListAsync(ct);
         foreach (var p in points)
         {
@@ -191,7 +194,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         var contentType = ImageType(bytes);
         if (contentType is null) return BadRequest(new { message = "Only PNG, JPEG or WebP floor-plan images are supported." });
         var cacheGeneration = imageCache.Generation;
-        var floor = new NetworkFloorMap { Name = name, ImageBytes = bytes, ImageContentType = contentType, Scope = ScopeFilter(scope) ?? "both" };
+        var floor = new NetworkFloorMap { Name = name, ImageBytes = bytes, ImageContentType = contentType, Scope = ScopeFilter(scope) ?? "ap" };
         db.NetworkFloorMaps.Add(floor);
         await db.SaveChangesAsync(ct);
         // The uploaded bytes are already here; avoid a needless SQL round-trip on first view.
@@ -243,31 +246,15 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         return Ok(new { floor.Id, floor.Name, floor.CreatedAt, AccessPointCount = accessPointCount });
     }
 
-    /// <summary>
-    /// Deleting from a page removes the plan from THAT page only. A shared ("both") plan keeps
-    /// serving the other page: it is detached from the caller's scope and only the caller's own
-    /// contents (markers or racks) are dropped. The row itself goes away once nothing claims it.
-    /// </summary>
+    /// <summary>Deleting hides the plan and its markers (soft delete) so Restore can bring them
+    /// back. Plans are per-page - a plan is never listed on the other page, so there is nothing
+    /// to detach.</summary>
     [HttpDelete("{id:int}")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> Delete(int id, [FromQuery] string? scope, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var floor = await db.NetworkFloorMaps.FindAsync([id], ct);
         if (floor is null) return NotFound();
-
-        var callerScope = ScopeFilter(scope);
-        if (callerScope is not null && floor.Scope == "both")
-        {
-            // Detaching from one page must not destroy what the other page still shows, and it must be
-            // reversible too: the contents are hidden, not deleted.
-            floor.Scope = callerScope == "ap" ? "rack" : "ap";
-            if (callerScope == "rack")
-                db.NetworkRacks.RemoveRange(db.NetworkRacks.Where(r => r.FloorMapId == id));
-            else
-                SoftDeletePoints(id);
-            await db.SaveChangesAsync(ct);
-            return NoContent();
-        }
 
         // Read what the plan holds BEFORE the markers are hidden - the summary filters on IsDeleted,
         // so asking afterwards would report an empty plan.

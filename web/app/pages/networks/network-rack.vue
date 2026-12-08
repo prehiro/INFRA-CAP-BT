@@ -228,9 +228,7 @@ const deleteDialog = computed(() => {
   }
   return {
     title: 'Delete this floor plan?',
-    description: req.plan.scope === 'both'
-      ? 'This removes the plan from Network Rack together with every rack and switch on it. The Access Point page keeps the same plan and its markers.'
-      : 'The plan, every rack mapped on it and every switch inside those racks are removed together. This cannot be undone from the UI.',
+    description: 'The plan, every rack mapped on it and every switch inside those racks are removed together. This cannot be undone from the UI.',
     action: 'Delete floor plan',
     rows: [
       { label: 'Floor plan', value: req.plan.name },
@@ -361,7 +359,7 @@ function deleteFloor(item: FloorMapSummary) {
 async function performDeleteFloor(item: FloorMapSummary) {
   busy.value = true; error.value = ''
   try {
-    await apiDeleteNetworkFloor(item.id, 'rack')
+    await apiDeleteNetworkFloor(item.id)
     floorImages.delete(item.id)
     if (activeFloorId.value === item.id) activeFloorId.value = null
     await refresh()

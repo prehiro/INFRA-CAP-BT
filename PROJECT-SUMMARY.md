@@ -9909,3 +9909,29 @@ VERIFIED browser: hover toggle (translateY -1 + ap-edit-scribble); purge "ZZ Pur
 (toast "Floor plan permanently deleted · ZZ Purge Test · 1 access point", baris hilang);
 purge "ZZ Purge Rack" (memegang 1 rack) ditolak dengan toast pesan 409 dari server. Kedua plan tes
 sudah dibersihkan dari DB. Build API+web rc=0, 0 error.
+
+### Floor plan AP dan Network Rack dipisah total - tidak ada lagi scope 'both' (2026-12-08)
+
+HIRO: "page access point ini floor plan nya terkoneksi dengan page network rack? sepertinya dulu
+sudah pernah saya perintahkan agar tidak saling terhubung" -> "gas, semua data masih dummy dari
+saya dan belum deploy ke prod jadi aman".
+
+**Data (backup dulu ke scratch/backup-both-plans.json):** 3 plan legacy scope='both' dipecah
+jadi dua baris per plan dalam satu transaksi: BUILDING 1 -> ap#61 (5 AP) + rack#62 (4 rack);
+BUILDING 2 -> ap#63 (0 AP) + rack#64 (6 rack); Cccccc -> ap#65 + rack#66 (keduanya kosong).
+Gambar disalin ke kedua baris; AP pindah ke baris ap, rack ke baris rack; baris asli dihapus.
+
+**Kode - semua semantik 'both' dibuang:**
+- List: filter `Scope == wanted` saja (tidak ada lagi OR both).
+- Deleted: detached = plan hidup milik halaman lain (`Scope != wanted`).
+- Restore: terima `?scope=`; plan hidup milik halaman lain pindah scope ke pemanggil (attach);
+  plan terhapus mempertahankan scopenya sendiri (kembali ke halamannya).
+- Delete: cabang detach dihapus; delete = soft-delete biasa. Parameter scope dibuang dari
+  controller, helper useApi, dan kedua call site.
+- Create: fallback scope `?? "both"` -> `?? "ap"` (kedua halaman selalu mengirim scope).
+- Frontend: dialog hapus plan di kedua halaman kehilangan cabang "shared"/baris "Still on".
+
+VERIFIED: API ?scope=ap -> BUILDING 1 (4 AP hidup), 2, Cccccc tanpa rack; ?scope=rack ->
+BUILDING 1 (4 rack), 2 (6 rack), Cccccc tanpa AP; deleted?scope=ap memuat plan terhapus +
+ketiga versi rack sebagai detached. Browser: tab AP = BUILDING 1/2/Cccccc versi ap; halaman
+rack menampilkan ketiga versi rack; 0 ERROR di dev log. Build API+web rc=0.

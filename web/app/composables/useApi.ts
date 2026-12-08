@@ -96,15 +96,15 @@ export const apiListDeletedFloors = (scope?: FloorScope) =>
   request<DeletedFloorSummary[]>(`/network/floor-maps/deleted${scope ? `?scope=${scope}` : ''}`)
 
 /** Puts a deleted plan - and the markers that went with it - back on its page. */
-export const apiRestoreNetworkFloor = (id: number) =>
-  request<{ restored: boolean, accessPoints?: number }>(`/network/floor-maps/${id}/restore`, { method: 'POST' })
+export const apiRestoreNetworkFloor = (id: number, scope: FloorScope) =>
+  request<{ restored: boolean, accessPoints?: number }>(`/network/floor-maps/${id}/restore?scope=${scope}`, { method: 'POST' })
 
 /** Removes a plan for good - no restore afterwards. Refused (409) while the plan still holds racks. */
 export const apiPermanentDeleteNetworkFloor = (id: number) =>
   request<void>(`/network/floor-maps/${id}/permanent`, { method: 'DELETE' })
 
-export const apiDeleteNetworkFloor = (id: number, scope?: FloorScope) =>
-  request<void>(`/network/floor-maps/${id}${scope ? `?scope=${scope}` : ''}`, { method: 'DELETE' })
+export const apiDeleteNetworkFloor = (id: number) =>
+  request<void>(`/network/floor-maps/${id}`, { method: 'DELETE' })
 export type AccessPointValue = { value: string, count: number }
 
 /** Every Brand/Model already in the register, most used first - the add dialog's suggestion pool. */
