@@ -9970,3 +9970,33 @@ CATATAN: uji restore pertama kemarin ternyata mengenai binary API lama (apibuild
 PID 20940) yang belum mati - Restore lama menyetel scope='both'. Sudah diperbaiki: proses
 ditulis ulang dari apibuild-rackui (PID 21548) dan jalur restore diuji ulang dengan binary
 yang benar (scope tetap 'rack').
+
+### Sub-page baru: SATO Printer register di bawah UPS (2026-12-08)
+
+HIRO: "buat 1 sub-page device ledger bernama SATO Printer urutan nya dibawah page ups. page ini
+berisikan Sato printer ledger, datanya seperti ini IMG_20261207_160417.jpg".
+
+**Sumber data:** foto ledger Excel HIRO, kolom Model | SN | Location | PIC, 16 printer.
+Diverifikasi dua kali (baca penuh + crop zoom baris packing) supaya model/SN tidak salah baca:
+CL4NX 305dpi x9, CL4NX Plus 305dpi x4, CT4-LX 203dpi x2, CL4NX 203dpi x1.
+
+**Backend (meniru register UPS persis):**
+- Domain SatoPrinter (Model, SerialNumber unik, Location, Pic, CreatedAt) + DbSet di AppDbContext
+- SatoPrintersController (api/sato-printers): list/get/create/update/delete, admin untuk tulis,
+  validasi panjang + duplikat S/N ditolak dengan pesan ramah, audit sato_printer_create/update/delete
+- Migrasi AddSatoPrinters (tabel) + SeedSatoPrinterRegister (16 baris dari foto, guard
+  IF NOT EXISTS seperti SeedUpsRegister) - sudah diterapkan ke DB dev
+
+**Frontend (meniru device/ups.vue):**
+- pages/device/satoprinter.vue: tabel No/Model/SN/Location/PIC/Actions, search, footer hitungan;
+  form modal 2x2 dengan SuggestInput untuk Model/Location/PIC (ejaan dari register sendiri);
+  modal details + delete berjenjang sama seperti UPS; ikon judul SatoPrinterIcon.vue baru
+  (glyph printer stroke + animasi garis print)
+- Sidebar: entri "SATO Printer" (i-lucide-printer) tepat di bawah UPS, grup Device Ledger
+- Bundle ikon offline: tambah 'lucide:printer' eksplisit ke nuxt.config (pelajaran pencil-ruler),
+  dev direstart via restart-dev.ps1 -WebOnly
+
+VERIFIED: API GET /api/sato-printers = 16 baris persis foto; browser menampilkan 16 baris +
+ikon sidebar render (mask SVG); tambah ZZTEST01 lewat UI berhasil (17 baris); POST duplikat S/N
+ditolak 400 "already registered"; hapus ZZ lewat modal UI kembali ke 16. Build API+web rc=0,
+0 ERROR. API dev kini dari scratch/apibuild-sato (PID 20712).

@@ -232,3 +232,14 @@ export interface UpsUnit {
 }
 
 export type UpsInput = Omit<UpsUnit, 'id' | 'createdAt'>
+
+export interface SatoPrinter {
+  id: number
+  model: string
+  serialNumber: string
+  location: string
+  pic: string
+  createdAt: string
+}
+
+export type SatoPrinterInput = Omit<SatoPrinter, 'id' | 'createdAt'>

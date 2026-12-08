@@ -22,6 +22,10 @@ public static class AuditActions
     public const string UpsCreate = "ups_create";
     public const string UpsUpdate = "ups_update";
     public const string UpsDelete = "ups_delete";
+    // The SATO printer register is its own table like the UPS register, so its events are their own class.
+    public const string PrinterCreate = "sato_printer_create";
+    public const string PrinterUpdate = "sato_printer_update";
+    public const string PrinterDelete = "sato_printer_delete";
     // Floor plans and their markers. Deleting is a soft delete, so these entries are the record of
     // what a plan held at the moment it was taken off the page.
     public const string FloorDelete = "ap_floor_delete";

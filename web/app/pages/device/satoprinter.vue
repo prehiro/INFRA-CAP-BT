@@ -1,0 +1,527 @@
+<script setup lang="ts">
+import type { SatoPrinterInput, SatoPrinter } from '~/types'
+
+/**
+ * SATO printer register: model, serial, where the printer stands and who is in charge of it.
+ *
+ * Transcribed from the sheet HIRO pointed at (reff/IMG_20261207_160417.jpg) - Model | SN |
+ * Location | PIC, 16 units. Same register shape as the UPS page: a standalone table, admin-only
+ * writes, duplicate serials refused by the API.
+ */
+const { isAdmin } = useAuth()
+const toast = useToast()
+
+const printers = ref<SatoPrinter[]>([])
+const loading = ref(true)
+const busy = ref(false)
+const loadError = ref('')
+const query = ref('')
+
+const showEditor = ref(false)
+const editingId = ref<number | null>(null)
+const formError = ref('')
+const draft = reactive<SatoPrinterInput>({ model: '', serialNumber: '', location: '', pic: '' })
+
+/**
+ * Model, Location and PIC are typed by hand today, and the register already holds the usual
+ * spellings - so all three get the same SuggestInput treatment the UPS form gives Brand/Model:
+ * pick an existing spelling instead of retyping it.
+ */
+function valueSuggestions(values: string[]) {
+  const counts = new Map<string, number>()
+  for (const v of values) {
+    const t = v.trim()
+    if (t) counts.set(t, (counts.get(t) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([value, n]) => ({
+      value,
+      label: value,
+      meta: n === 1 ? 'used once' : `used ${n} times`,
+      hint: 'Selected from existing records'
+    }))
+}
+
+const modelSuggestions = computed(() => valueSuggestions(printers.value.map(p => p.model)))
+const locationSuggestions = computed(() => valueSuggestions(printers.value.map(p => p.location)))
+const picSuggestions = computed(() => valueSuggestions(printers.value.map(p => p.pic)))
+
+const showDelete = ref(false)
+const deleteTarget = ref<SatoPrinter | null>(null)
+
+const showView = ref(false)
+const viewTarget = ref<SatoPrinter | null>(null)
+
+/** "08 Dec 2026, 15:00" - the register's registration stamp, read-only in the details dialog. */
+function formatStamp(value: string): string {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return '-'
+  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+const visible = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return printers.value
+  return printers.value.filter((p) =>
+    [p.model, p.serialNumber, p.location, p.pic].some((v) => (v || '').toLowerCase().includes(q))
+  )
+})
+
+function message(e: unknown): string {
+  const m = (e as { data?: { message?: string } })?.data?.message
+  return m || (e as Error)?.message || 'Something went wrong.'
+}
+
+async function load() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    printers.value = await apiListSatoPrinters()
+  } catch (e) {
+    loadError.value = message(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+function openAdd() {
+  if (!isAdmin.value) return
+  editingId.value = null
+  Object.assign(draft, { model: '', serialNumber: '', location: '', pic: '' })
+  formError.value = ''
+  showEditor.value = true
+}
+
+function openEdit(printer: SatoPrinter) {
+  if (!isAdmin.value) return
+  editingId.value = printer.id
+  Object.assign(draft, {
+    model: printer.model,
+    serialNumber: printer.serialNumber,
+    location: printer.location,
+    pic: printer.pic
+  })
+  formError.value = ''
+  showEditor.value = true
+}
+
+async function save() {
+  if (!isAdmin.value || busy.value) return
+  if (!draft.model.trim()) { formError.value = 'Model is required.'; return }
+  if (!draft.serialNumber.trim()) { formError.value = 'Serial number is required.'; return }
+  if (!draft.location.trim()) { formError.value = 'Location is required.'; return }
+  if (!draft.pic.trim()) { formError.value = 'PIC is required.'; return }
+
+  busy.value = true
+  formError.value = ''
+  try {
+    const payload: SatoPrinterInput = {
+      model: draft.model.trim(),
+      serialNumber: draft.serialNumber.trim(),
+      location: draft.location.trim(),
+      pic: draft.pic.trim()
+    }
+    if (editingId.value === null) {
+      const saved = await apiCreateSatoPrinter(payload)
+      printers.value.push(saved)
+      toast.add({ title: 'Printer added', color: 'primary' })
+    } else {
+      const saved = await apiUpdateSatoPrinter(editingId.value, payload)
+      const idx = printers.value.findIndex((p) => p.id === editingId.value)
+      if (idx >= 0) printers.value[idx] = saved
+      toast.add({ title: 'Printer updated', color: 'primary' })
+    }
+    showEditor.value = false
+  } catch (e) {
+    // The API refuses a duplicate serial; show its sentence instead of inventing one.
+    formError.value = message(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+function openView(printer: SatoPrinter) {
+  viewTarget.value = printer
+  showView.value = true
+}
+
+function askDelete(printer: SatoPrinter) {
+  if (!isAdmin.value) return
+  deleteTarget.value = printer
+  showDelete.value = true
+}
+
+async function confirmDelete() {
+  const printer = deleteTarget.value
+  if (!printer || busy.value) return
+  busy.value = true
+  try {
+    await apiDeleteSatoPrinter(printer.id)
+    printers.value = printers.value.filter((p) => p.id !== printer.id)
+    showDelete.value = false
+    deleteTarget.value = null
+    toast.add({ title: 'Printer deleted', color: 'primary' })
+  } catch (e) {
+    toast.add({ title: 'Could not delete printer', description: message(e), color: 'error' })
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <UDashboardPanel :ui="{ body: 'p-6' }">
+    <template #header><PageHeader title="SATO Printer" /></template>
+
+    <template #body>
+      <div class="space-y-6">
+        <!-- Register header: same shape as the other Device Ledger sheets (title mark left, actions right). -->
+        <div class="anim-fade-up rounded-lg border border-default bg-elevated p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              <!-- title-boot: shared boot sequence (plate spring + ring ping + scanline) and the
+                   .pl-title-glyph wrapper that carries the ignition, so the icon below keeps its own
+                   3.6s pc-add-tilt sway. Defined once in assets/css/main.css. -->
+              <span class="title-boot grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20" aria-hidden="true">
+                <RecordAddIcon size="lg" random-halo>
+                  <span class="pl-title-glyph">
+                    <SatoPrinterIcon class="pc-add-tilt size-8" />
+                  </span>
+                </RecordAddIcon>
+              </span>
+              <div class="min-w-0">
+                <h1 class="text-lg font-bold tracking-wide">SATO Printer Register</h1>
+                <p class="text-xs text-muted">
+                  SATO label printers
+                  <span v-if="!loading"> · {{ printers.length }} printer{{ printers.length === 1 ? '' : 's' }}</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <UInput v-model="query" icon="i-lucide-search" placeholder="Search model, S/N, location, PIC..." class="w-72" :ui="{ base: 'h-9' }">
+                <template v-if="query" #trailing>
+                  <UButton color="neutral" variant="link" icon="i-lucide-x" size="xs" aria-label="Clear search" @click="query = ''" />
+                </template>
+              </UInput>
+
+              <UButton
+                v-if="isAdmin"
+                color="primary"
+                label="Add printer" class="record-add-hover stable-hover-hitbox"
+                @click="openAdd"
+              >
+                <template #leading><ChannelAddIcon /></template>
+              </UButton>
+            </div>
+          </div>
+        </div>
+
+        <UAlert v-if="loadError" color="error" variant="soft" icon="i-lucide-triangle-alert" :title="loadError" />
+
+        <div class="anim-fade-up overflow-hidden rounded-xl border border-default bg-elevated">
+          <div class="max-h-[70vh] overflow-y-auto overflow-x-auto">
+            <table class="w-full min-w-[880px] border-collapse text-sm">
+              <thead class="sticky top-0 z-10 bg-elevated">
+                <tr class="border-b border-default text-[11px] uppercase tracking-wider text-muted">
+                  <th class="w-16 px-3 py-2.5 text-left font-semibold">No</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Model</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">SN</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Location</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">PIC</th>
+                  <th class="w-28 px-3 py-2.5 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(printer, index) in visible"
+                  :key="printer.id"
+                  class="border-b border-default/60 transition-colors last:border-0 hover:bg-primary/5"
+                >
+                  <td class="px-3 py-2.5 tabular-nums text-muted">{{ index + 1 }}</td>
+                  <td class="px-3 py-2.5 font-medium text-highlighted">{{ printer.model }}</td>
+                  <td class="px-3 py-2.5 font-mono text-xs text-default">{{ printer.serialNumber }}</td>
+                  <td class="px-3 py-2.5 text-default">{{ printer.location }}</td>
+                  <td class="px-3 py-2.5 text-default">{{ printer.pic }}</td>
+                  <td class="px-3 py-1.5">
+                    <div class="flex justify-end gap-1">
+                      <!-- Native xs ghost buttons, the same construction (and icon animations) as the UPS
+                           row actions: three reactive vendor buttons per row is wasted work. -->
+                      <button
+                        type="button"
+                        data-slot="base"
+                        class="inline-flex items-center rounded-md p-1 text-xs font-medium text-primary outline-primary/30 transition-colors hover:bg-primary/10 active:bg-primary/10 focus-visible:outline-3 sato-eye-hover"
+                        :aria-label="`View details for printer ${printer.serialNumber}`"
+                        title="View details"
+                        @click="openView(printer)"
+                      >
+                        <span class="sato-eye">
+                          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path class="sato-eye-outline" d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+                            <circle class="sato-eye-iris" cx="12" cy="12" r="2.5" />
+                          </svg>
+                        </span>
+                      </button>
+                      <button v-if="isAdmin"
+                        type="button"
+                        data-slot="base"
+                        class="inline-flex items-center rounded-md p-1 text-xs font-medium text-default transition-colors hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 disabled:cursor-not-allowed disabled:opacity-75 pencil-hover"
+                        :aria-label="`Edit printer ${printer.serialNumber}`"
+                        title="Edit"
+                        :disabled="busy"
+                        @click="openEdit(printer)"
+                      >
+                        <PencilIcon class="size-4" data-slot="leadingIcon" />
+                      </button>
+                      <button
+                        v-if="isAdmin"
+                        type="button"
+                        data-slot="base"
+                        class="inline-flex items-center rounded-md p-1 text-xs font-medium text-error transition-colors hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:cursor-not-allowed disabled:opacity-75 trash-bin-hover"
+                        :aria-label="`Delete printer ${printer.serialNumber}`"
+                        title="Delete"
+                        :disabled="busy"
+                        @click="askDelete(printer)"
+                      >
+                        <TrashBinIcon class="size-4" data-slot="leadingIcon" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr v-if="loading">
+                  <td :colspan="6" class="px-3 py-12 text-center text-sm text-muted">Loading SATO printer register…</td>
+                </tr>
+                <tr v-else-if="!visible.length">
+                  <td :colspan="6" class="px-3 py-12 text-center text-sm text-muted">
+                    {{ query ? `No printer matches "${query}".` : 'No printers registered yet.' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div v-if="!loading && visible.length" class="flex items-center justify-between gap-3 border-t border-default bg-default/30 px-4 py-2.5 text-xs text-muted">
+            <span>{{ visible.length }} {{ visible.length === 1 ? 'printer' : 'printers' }}</span>
+            <span class="tabular-nums">Showing {{ visible.length }} of {{ printers.length }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------------- add / edit ---------------- -->
+      <UModal v-if="isAdmin" v-model:open="showEditor" :dismissible="!busy" :close="!busy" :ui="{ content: 'w-full max-w-2xl network-modal-glow' }">
+        <template #content>
+          <div class="flex flex-col">
+            <div class="flex items-center gap-3 border-b border-default px-5 py-4">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+                <RecordAddIcon :name="editingId !== null ? 'i-lucide-pencil' : 'channel-add'" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <h2 class="text-sm font-semibold leading-tight">{{ editingId !== null ? 'Edit printer' : 'New printer' }}</h2>
+                <p class="text-xs text-muted">
+                  {{ editingId !== null ? 'Changes are written to the register immediately.' : 'Add a SATO printer to the register.' }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Close printer form"
+                :disabled="busy"
+                @click="showEditor = false"
+              >
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </div>
+
+            <form @submit.prevent="save">
+              <div class="space-y-5 px-5 pb-4 pt-4">
+                <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  <UIcon name="i-lucide-printer" class="size-3.5" />
+                  Printer details
+                </p>
+                <!-- 2x2 rather than one full-width row each: Model, S/N, Location and PIC are short
+                     values, so pairing them keeps the dialog two rows of inputs instead of four.
+                     Model, Location and PIC are pickers from the register's own spellings. -->
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class="mb-1.5 block text-sm font-medium text-highlighted">Model</label>
+                    <SuggestInput
+                      v-model="draft.model"
+                      :suggestions="modelSuggestions"
+                      placeholder="e.g. CL4NX 305dpi"
+                      header="Model already in the register"
+                      header-bottom-gap
+                    />
+                  </div>
+                  <!-- h-9 to match SuggestInput's own height: the two rows of the grid have to line up,
+                       and a 4px difference between them reads as sloppy rather than as a style. -->
+                  <fieldset :disabled="busy">
+                    <legend class="mb-1.5 text-sm font-medium text-highlighted">S/N</legend>
+                    <UInput v-model="draft.serialNumber" class="w-full" maxlength="60" placeholder="e.g. CH101611" :ui="{ base: 'h-9' }" :disabled="busy" />
+                  </fieldset>
+                  <div>
+                    <label class="mb-1.5 block text-sm font-medium text-highlighted">Location</label>
+                    <SuggestInput
+                      v-model="draft.location"
+                      :suggestions="locationSuggestions"
+                      placeholder="e.g. Packing Line 1 PC 3"
+                      header="Location already in the register"
+                      header-bottom-gap
+                    />
+                  </div>
+                  <div>
+                    <label class="mb-1.5 block text-sm font-medium text-highlighted">PIC</label>
+                    <SuggestInput
+                      v-model="draft.pic"
+                      :suggestions="picSuggestions"
+                      placeholder="e.g. Tria"
+                      header="PIC already in the register"
+                      header-bottom-gap
+                    />
+                  </div>
+                </div>
+
+                <!-- Reserved, so a validation message never makes the dialog grow. -->
+                <p role="alert" class="min-h-5 text-xs text-error">{{ formError }}</p>
+              </div>
+
+              <div class="flex items-center justify-end gap-2 border-t border-default px-5 py-3">
+                <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" :disabled="busy" @click="showEditor = false" />
+                <UButton
+                  color="primary"
+                  :class="editingId !== null ? 'record-save-hover' : 'channel-add-hover'"
+                  :label="editingId !== null ? 'Save changes' : 'Add printer'"
+                  :loading="busy"
+                  @click="save"
+                >
+                  <template #leading>
+                    <SaveIcon v-if="editingId !== null" />
+                    <ChannelAddIcon v-else />
+                  </template>
+                </UButton>
+              </div>
+            </form>
+          </div>
+        </template>
+      </UModal>
+
+      <!-- ---------------- read-only details ---------------- -->
+      <UModal v-model:open="showView" :ui="{ content: 'w-full max-w-lg network-modal-glow' }">
+        <template #content>
+          <div v-if="viewTarget" class="flex flex-col">
+            <div class="flex items-center gap-3 border-b border-default px-5 py-4">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+                <SatoPrinterIcon class="size-5" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <h2 class="text-sm font-semibold leading-tight">{{ viewTarget.model }}</h2>
+                <p class="text-xs text-muted">S/N {{ viewTarget.serialNumber }} · Printer details</p>
+              </div>
+              <button
+                type="button"
+                class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error"
+                aria-label="Close printer details"
+                @click="showView = false"
+              >
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </div>
+
+            <div class="px-5 pb-5 pt-4">
+              <p class="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <UIcon name="i-lucide-printer" class="size-3.5" />
+                Printer details
+              </p>
+              <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg bg-elevated/60 p-3 text-xs ring-1 ring-inset ring-default">
+                <dt class="text-muted">Model</dt>
+                <dd class="truncate font-medium">{{ viewTarget.model }}</dd>
+                <dt class="text-muted">S/N</dt>
+                <dd class="truncate font-mono tabular-nums">{{ viewTarget.serialNumber }}</dd>
+                <dt class="text-muted">Location</dt>
+                <dd class="truncate">{{ viewTarget.location }}</dd>
+                <dt class="text-muted">PIC</dt>
+                <dd class="truncate">{{ viewTarget.pic }}</dd>
+                <dt class="text-muted">Registered</dt>
+                <dd class="truncate tabular-nums">{{ formatStamp(viewTarget.createdAt) }}</dd>
+              </dl>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 border-t border-default px-5 py-3">
+              <UButton color="neutral" variant="ghost" label="Close" @click="showView = false" />
+            </div>
+          </div>
+        </template>
+      </UModal>
+
+      <!-- ---------------- delete ---------------- -->
+      <UModal v-if="isAdmin" v-model:open="showDelete" :dismissible="!busy" :close="!busy" :ui="{ content: 'max-w-md' }">
+        <template #content>
+          <!-- Same construction as the other Device Ledger delete dialogs: a clipping wrapper, a danger
+               wash bleeding in from the corner, the row identity on a raised box above it, footer band. -->
+          <div class="overflow-hidden rounded-xl">
+            <div class="relative overflow-hidden px-5 pb-5 pt-5">
+              <div aria-hidden="true" class="pointer-events-none absolute -right-16 -top-24 size-48 rounded-full bg-error/20 blur-3xl" />
+              <div class="relative flex items-start gap-3">
+                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-error/10 text-error ring-1 ring-inset ring-error/25">
+                  <UIcon name="i-lucide-trash-2" class="size-5" />
+                </span>
+                <div class="min-w-0">
+                  <h2 class="text-sm font-semibold">Delete this printer?</h2>
+                  <p class="mt-1 text-xs text-muted">
+                    The printer disappears from the register. This cannot be undone from the UI.
+                  </p>
+                </div>
+              </div>
+
+              <dl v-if="deleteTarget" class="relative mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg bg-elevated/60 p-3 text-xs ring-1 ring-inset ring-default">
+                <dt class="text-muted">Model</dt>
+                <dd class="truncate font-medium">{{ deleteTarget.model }}</dd>
+                <dt class="text-muted">S/N</dt>
+                <dd class="truncate font-mono tabular-nums">{{ deleteTarget.serialNumber }}</dd>
+                <dt class="text-muted">Location</dt>
+                <dd class="truncate">{{ deleteTarget.location }}</dd>
+                <dt class="text-muted">PIC</dt>
+                <dd class="truncate">{{ deleteTarget.pic }}</dd>
+              </dl>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 bg-elevated/40 px-5 py-4">
+              <UButton color="neutral" variant="ghost" label="Cancel" :disabled="busy" @click="showDelete = false" />
+              <UButton color="error" class="record-delete-hover trash-bin-hover" label="Delete printer" :loading="busy" @click="confirmDelete">
+                <template #leading>
+                  <TrashBinIcon class="size-5" data-slot="leadingIcon" />
+                </template>
+              </UButton>
+            </div>
+          </div>
+        </template>
+      </UModal>
+    </template>
+  </UDashboardPanel>
+</template>
+
+<style scoped>
+/* The eye glances sideways on hover — the same family as the UPS register's view action, kept on the
+   iris only so the button itself stays flat (HIRO rejects hover motion on the button chrome). */
+.sato-eye { display: inline-flex; }
+.sato-eye-iris {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sato-eye-hover:not(:disabled):hover .sato-eye-iris {
+    animation: sato-eye-glance 820ms cubic-bezier(0.33, 1, 0.68, 1);
+  }
+}
+@keyframes sato-eye-glance {
+  0%, 100% { transform: translateX(0); }
+  38% { transform: translateX(1.7px); }
+  72% { transform: translateX(-1.7px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sato-eye-hover .sato-eye-iris { animation: none !important; }
+}
+</style>

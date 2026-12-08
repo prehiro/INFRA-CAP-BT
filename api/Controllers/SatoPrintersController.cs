@@ -1,0 +1,162 @@
+using Api.Data;
+using Api.Domain;
+using Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Api.Controllers;
+
+public record SatoPrinterInput(string? Model, string? SerialNumber, string? Location, string? Pic);
+
+/// <summary>The SATO printer register: list, add, edit, delete.</summary>
+[ApiController]
+[Route("api/sato-printers")]
+[Authorize]
+public class SatoPrintersController(AppDbContext db, AuditService audit) : ControllerBase
+{
+    // Same claim the record endpoints log under; kept local so this controller stays self-contained.
+    private string Username => User.Identity?.Name ?? "unknown";
+
+    private const int MaxModelLength = 120;
+    private const int MaxSerialLength = 60;
+    private const int MaxLocationLength = 160;
+    private const int MaxPicLength = 80;
+
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken ct)
+    {
+        var printers = await db.SatoPrinters
+            .AsNoTracking()
+            .OrderBy(x => x.Id)
+            .Select(x => new { x.Id, x.Model, x.SerialNumber, x.Location, x.Pic, x.CreatedAt })
+            .ToListAsync(ct);
+        return Ok(printers);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get(int id, CancellationToken ct)
+    {
+        var printer = await db.SatoPrinters.AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(x => new { x.Id, x.Model, x.SerialNumber, x.Location, x.Pic, x.CreatedAt })
+            .SingleOrDefaultAsync(ct);
+        return printer is null ? NotFound() : Ok(printer);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Create(SatoPrinterInput input, CancellationToken ct)
+    {
+        var error = await Validate(input, null, ct);
+        if (error is not null) return BadRequest(new { message = error });
+
+        var printer = new SatoPrinter
+        {
+            Model = input.Model!.Trim(),
+            SerialNumber = input.SerialNumber!.Trim(),
+            Location = input.Location!.Trim(),
+            Pic = input.Pic!.Trim()
+        };
+        db.SatoPrinters.Add(printer);
+        await db.SaveChangesAsync(ct);
+        // The register is a standalone table with a hard delete, so the trail carries the printer's
+        // identity in the entry itself - after a delete there is no row left to read it from.
+        await audit.LogAsync(
+            AuditActions.PrinterCreate, "SATO printer",
+            $"Added SATO printer {printer.Model} (S/N {printer.SerialNumber}) to the register",
+            username: Username, targetId: printer.Id.ToString(), details: Identity(printer));
+        return CreatedAtAction(nameof(Get), new { id = printer.Id }, ToDto(printer));
+    }
+
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Update(int id, SatoPrinterInput input, CancellationToken ct)
+    {
+        var printer = await db.SatoPrinters.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (printer is null) return NotFound(new { message = "SATO printer not found." });
+
+        var error = await Validate(input, id, ct);
+        if (error is not null) return BadRequest(new { message = error });
+
+        var before = Identity(printer);
+        printer.Model = input.Model!.Trim();
+        printer.SerialNumber = input.SerialNumber!.Trim();
+        printer.Location = input.Location!.Trim();
+        printer.Pic = input.Pic!.Trim();
+        await db.SaveChangesAsync(ct);
+
+        var after = Identity(printer);
+        // Only the fields that actually moved, same rule as the record log: the form posts the
+        // whole printer, so "every field" would make every edit look like a rewrite.
+        var changed = after
+            .Where(kv => !Equals(before.GetValueOrDefault(kv.Key), kv.Value))
+            .Select(kv => kv.Key)
+            .ToArray();
+        await audit.LogAsync(
+            AuditActions.PrinterUpdate, "SATO printer",
+            $"Updated SATO printer {printer.Model} (S/N {printer.SerialNumber}) in the register",
+            username: Username, targetId: printer.Id.ToString(),
+            details: new { serialNumber = printer.SerialNumber, model = printer.Model, location = printer.Location, pic = printer.Pic, changed });
+        return Ok(ToDto(printer));
+    }
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var printer = await db.SatoPrinters.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (printer is null) return NotFound(new { message = "SATO printer not found." });
+        var identity = Identity(printer);
+        db.SatoPrinters.Remove(printer);
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(
+            AuditActions.PrinterDelete, "SATO printer",
+            $"Removed SATO printer {printer.Model} (S/N {printer.SerialNumber}) from the register",
+            username: Username, targetId: id.ToString(), details: identity);
+        return NoContent();
+    }
+
+    private async Task<string?> Validate(SatoPrinterInput input, int? editingId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.Model)) return "Model is required.";
+        if (input.Model.Trim().Length > MaxModelLength) return $"Model is too long (maximum {MaxModelLength} characters).";
+
+        if (string.IsNullOrWhiteSpace(input.SerialNumber)) return "Serial number is required.";
+        if (input.SerialNumber.Trim().Length > MaxSerialLength) return $"Serial number is too long (maximum {MaxSerialLength} characters).";
+
+        if (string.IsNullOrWhiteSpace(input.Location)) return "Location is required.";
+        if (input.Location.Trim().Length > MaxLocationLength) return $"Location is too long (maximum {MaxLocationLength} characters).";
+
+        if (string.IsNullOrWhiteSpace(input.Pic)) return "PIC is required.";
+        if (input.Pic.Trim().Length > MaxPicLength) return $"PIC is too long (maximum {MaxPicLength} characters).";
+
+        // The serial is the sheet's natural key: two rows for one printer would let an edit silently
+        // fork the register, so a duplicate is a friendly refusal rather than a database error.
+        var serial = input.SerialNumber.Trim();
+        var duplicate = await db.SatoPrinters.AnyAsync(x => x.SerialNumber == serial && x.Id != (editingId ?? 0), ct);
+        if (duplicate) return $"Serial number \"{serial}\" is already registered.";
+
+        return null;
+    }
+
+    /// <summary>The printer's identity as a name/value bag: what the register row said, kept in the
+    /// entry so a deleted printer is still identifiable after its row is gone.</summary>
+    private static Dictionary<string, string?> Identity(SatoPrinter x) => new()
+    {
+        ["model"] = x.Model,
+        ["serialNumber"] = x.SerialNumber,
+        ["location"] = x.Location,
+        ["pic"] = x.Pic
+    };
+
+    private static object ToDto(SatoPrinter x) => new
+    {
+        x.Id,
+        x.Model,
+        x.SerialNumber,
+        x.Location,
+        x.Pic,
+        x.CreatedAt
+    };
+}

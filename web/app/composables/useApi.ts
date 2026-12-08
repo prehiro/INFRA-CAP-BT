@@ -2,7 +2,7 @@ import type {
   AuditPage, EntityMeta, FieldMeta, LoginResponse, MetricsSnapshot, RecordPage, RecordRow, User,
   FloorMapSummary, FloorMapDetail, AccessPoint, AccessPointInput,
   NetworkRackSummary, NetworkRackDetail, NetworkRackInput, NetworkSwitch, NetworkSwitchInput,
-  UpsUnit, UpsInput, AuditRecordDto
+  UpsUnit, UpsInput, SatoPrinter, SatoPrinterInput, AuditRecordDto
 } from '~/types'
 
 /**
@@ -212,3 +212,8 @@ export const apiListUps = () => request<UpsUnit[]>('/ups')
 export const apiCreateUps = (unit: UpsInput) => request<UpsUnit>('/ups', { method: 'POST', body: unit })
 export const apiUpdateUps = (id: number, unit: UpsInput) => request<UpsUnit>(`/ups/${id}`, { method: 'PUT', body: unit })
 export const apiDeleteUps = (id: number) => request<void>(`/ups/${id}`, { method: 'DELETE' })
+
+export const apiListSatoPrinters = () => request<SatoPrinter[]>('/sato-printers')
+export const apiCreateSatoPrinter = (printer: SatoPrinterInput) => request<SatoPrinter>('/sato-printers', { method: 'POST', body: printer })
+export const apiUpdateSatoPrinter = (id: number, printer: SatoPrinterInput) => request<SatoPrinter>(`/sato-printers/${id}`, { method: 'PUT', body: printer })
+export const apiDeleteSatoPrinter = (id: number) => request<void>(`/sato-printers/${id}`, { method: 'DELETE' })

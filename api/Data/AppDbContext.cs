@@ -20,6 +20,7 @@ public class AppDbContext : DbContext
     public DbSet<NetworkRack> NetworkRacks => Set<NetworkRack>();
     public DbSet<NetworkSwitch> NetworkSwitches => Set<NetworkSwitch>();
     public DbSet<UpsUnit> UpsUnits => Set<UpsUnit>();
+    public DbSet<SatoPrinter> SatoPrinters => Set<SatoPrinter>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
