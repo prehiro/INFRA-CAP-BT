@@ -287,6 +287,34 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         return NoContent();
     }
 
+    /// <summary>Permanently removes a plan and its markers - there is no restore after this. A plan
+    /// that still holds racks is refused: those racks are the Network Rack page's, and deleting them
+    /// from here would take a live page down with it.</summary>
+    [HttpDelete("{id:int}/permanent")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> PermanentDelete(int id, CancellationToken ct)
+    {
+        var floor = await db.NetworkFloorMaps.FindAsync([id], ct);
+        if (floor is null) return NotFound();
+
+        var racks = await db.NetworkRacks.CountAsync(r => r.FloorMapId == id, ct);
+        if (racks > 0)
+            return Conflict(new { message = $"This plan still holds {racks} rack{(racks == 1 ? "" : "s")}. Remove them from the Network Rack page before deleting this plan permanently." });
+
+        var held = PointSummary(id);
+        var points = await db.NetworkAccessPoints.CountAsync(p => p.FloorMapId == id, ct);
+        db.NetworkAccessPoints.RemoveRange(db.NetworkAccessPoints.Where(p => p.FloorMapId == id));
+        db.NetworkFloorMaps.Remove(floor);
+        await db.SaveChangesAsync(ct);
+        imageCache.Remove(id);
+        await audit.LogAsync(
+            AuditActions.FloorPurge, "Floor plan",
+            $"Permanently deleted floor plan {floor.Name} with {points} access point{(points == 1 ? "" : "s")}",
+            username: Username, targetId: id.ToString(),
+            details: new { name = floor.Name, scope = floor.Scope, accessPoints = held });
+        return NoContent();
+    }
+
     /// <summary>Every Brand/Model the register has ever used, most used first.</summary>
     /// <remarks>
     /// The add dialog offers these as suggestions so the same access point is not spelled three ways.

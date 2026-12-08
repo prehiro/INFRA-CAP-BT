@@ -394,6 +394,48 @@ async function restoreFloor(id: number, name?: string) {
   } catch (e) { notify({ title: 'Could not restore', description: message(e), color: 'error', icon: 'i-lucide-triangle-alert' }) }
   finally { restoringId.value = null }
 }
+// Permanent delete: the one irreversible action on this page, so it gets its own confirmation and
+// the row dims while the request flies. The server refuses while the plan still holds racks.
+const purgePlan = ref<DeletedFloorSummary | null>(null)
+const showPurge = ref(false)
+const purging = ref(false)
+const purgingId = ref<number | null>(null)
+const purgeDialog = computed(() => {
+  const plan = purgePlan.value
+  if (!plan) return { description: '', rows: [] as { label: string; value: string }[] }
+  return {
+    description: plan.detached
+      ? 'This plan lives on the Network Rack page. Deleting it permanently here removes it there too, and there is no way back.'
+      : 'This plan and its markers are removed for good. Restore cannot bring this back.',
+    rows: [
+      { label: 'Floor plan', value: plan.name },
+      { label: 'Access points', value: String(plan.accessPointCount) },
+      { label: 'Status', value: plan.detached ? 'On Network Rack' : `Deleted ${deletedLabel(plan.deletedAt ?? '')}` }
+    ]
+  }
+})
+function askPurge(item: DeletedFloorSummary) {
+  if (!isAdmin.value || busy.value || purgingId.value !== null) return
+  purgePlan.value = item
+  showPurge.value = true
+}
+async function confirmPurge() {
+  if (!isAdmin.value || !purgePlan.value || purging.value) return
+  const plan = purgePlan.value
+  purging.value = true; purgingId.value = plan.id
+  try {
+    await apiPermanentDeleteNetworkFloor(plan.id)
+    deletedFloors.value = deletedFloors.value.filter(f => f.id !== plan.id)
+    purgePlan.value = null; showPurge.value = false
+    notify({
+      icon: 'i-lucide-trash-2',
+      color: 'neutral',
+      title: 'Floor plan permanently deleted',
+      description: [plan.name, `${plan.accessPointCount} access point${plan.accessPointCount === 1 ? '' : 's'}`].filter(Boolean).join(' \u00b7 ')
+    })
+  } catch (e) { notify({ title: 'Could not delete permanently', description: message(e), color: 'error', icon: 'i-lucide-triangle-alert' }) }
+  finally { purging.value = false; purgingId.value = null }
+}
 const deletingPlan = ref(false)
 const deletePlanDialog = computed(() => {
   const plan = deletePlan.value
@@ -717,8 +759,8 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
               size="sm"
               :color="editMode ? 'primary' : 'neutral'"
               :variant="editMode ? 'solid' : 'soft'"
-              :icon="editMode ? 'i-lucide-check' : 'i-lucide-sliders-horizontal'"
-              class="stable-hover-hitbox"
+              :icon="editMode ? 'i-lucide-check' : 'i-lucide-pencil-ruler'"
+              class="ap-edit-toggle stable-hover-hitbox"
               :disabled="busy || !floor"
               @click="editMode = !editMode"
             >
@@ -902,7 +944,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             <template v-else>
               <div v-for="group in deletedGroups" :key="group.key" class="mt-1 first:mt-0">
                 <p class="ap-trash-group">{{ group.label }}<span class="tabular-nums">{{ group.items.length }}</span></p>
-                <div v-for="(item, idx) in group.items" :key="item.id" class="ap-trash-row" :class="{ 'is-leaving': restoringId === item.id }" :style="{ '--i': idx }">
+                <div v-for="(item, idx) in group.items" :key="item.id" class="ap-trash-row" :class="{ 'is-leaving': restoringId === item.id || purgingId === item.id }" :style="{ '--i': idx }">
                   <span class="ap-trash-glyph" :class="item.detached ? 'is-detached' : ''">
                     <UIcon :name="item.detached ? 'i-lucide-unplug' : 'iconoven:floor-plan'" class="size-4" />
                   </span>
@@ -913,6 +955,10 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                       <template v-else>{{ item.accessPointCount }} AP · {{ deletedLabel(item.deletedAt) }}</template>
                     </p>
                   </div>
+                  <UButton type="button" size="2xs" color="error" variant="ghost" icon="i-lucide-trash-2" class="ap-trash-purge"
+                    aria-label="Delete permanently" title="Delete permanently"
+                    :disabled="restoringId !== null || purgingId !== null"
+                    @click="askPurge(item)" />
                   <UButton type="button" size="2xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw" class="ap-trash-restore"
                     :loading="restoringId === item.id" :disabled="restoringId !== null"
                     @click="restoreFloor(item.id, item.name)">Restore</UButton>
@@ -924,6 +970,39 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
       </USlideover>
 
       <!-- Upload / Replace Modal -->
+      <!-- Permanent delete: no Undo on this one, by design - the confirmation says so out loud. -->
+      <UModal v-if="isAdmin" v-model:open="showPurge" :dismissible="!purging" :close="!purging" :ui="{ content: 'max-w-md network-modal-glow' }">
+        <template #content>
+          <div class="ap-delete-plan overflow-hidden rounded-xl">
+            <div class="relative overflow-hidden px-5 pb-5 pt-5">
+              <div class="ap-delete-head relative flex items-start gap-3">
+                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-error/10 text-error ring-1 ring-inset ring-error/25">
+                  <UIcon name="i-lucide-trash-2" class="ap-delete-glyph size-5" />
+                </span>
+                <div class="min-w-0">
+                  <h2 class="text-sm font-semibold text-highlighted">Delete this plan permanently?</h2>
+                  <p class="mt-1 text-xs leading-relaxed text-muted">{{ purgeDialog.description }}</p>
+                </div>
+              </div>
+              <dl class="ap-delete-rows relative mt-4 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg bg-elevated/60 p-3 text-xs ring-1 ring-inset ring-default">
+                <template v-for="row in purgeDialog.rows" :key="row.label">
+                  <dt class="text-muted">{{ row.label }}</dt>
+                  <dd class="truncate font-medium text-highlighted">{{ row.value }}</dd>
+                </template>
+              </dl>
+            </div>
+            <div class="ap-delete-footer flex items-center justify-end gap-2 bg-elevated/40 px-5 py-4">
+              <UButton type="button" color="neutral" variant="ghost" label="Cancel" :disabled="purging" @click="showPurge = false; purgePlan = null" />
+              <UButton type="button" color="error" class="record-delete-hover" label="Delete permanently" :loading="purging" :disabled="purging" @click="confirmPurge">
+                <template #leading>
+                  <TrashBinIcon class="size-5" data-slot="leadingIcon" />
+                </template>
+              </UButton>
+            </div>
+          </div>
+        </template>
+      </UModal>
+
       <UModal v-if="isAdmin" v-model:open="showUpload" :title="replacingId === null ? 'Add floor plan' : 'Update floor plan'" :description="replacingId === null ? 'Upload an image and give this map a clear name.' : 'Replace the map image — the markers stay where they are.'" :dismissible="!busy" :close="!busy" :ui="{ content: 'max-w-lg ap-upload-modal network-modal-glow', header: 'relative z-10', body: 'relative z-10 p-4 sm:p-5' }">
         <template #body>
           <form class="space-y-4" @submit.prevent="createFloor">
@@ -1336,6 +1415,25 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
   .ap-trash-row.is-leaving { transform: none; }
 }
 .ap-floor-tab { transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
+/* Edit Layout toggle: pencil-ruler does a small scribble and the button lifts a hair on hover.
+   Hover-only, like every other glyph motion here; the hitbox never moves. */
+.ap-edit-toggle { transition: transform 180ms cubic-bezier(.22, 1, .36, 1), box-shadow 180ms ease; }
+@media (hover: hover) {
+  .ap-edit-toggle:not(:disabled):hover { transform: translateY(-1px); }
+  .ap-edit-toggle:not(:disabled):hover :deep([data-slot='leadingIcon']) { animation: ap-edit-scribble 560ms ease-in-out; }
+}
+@keyframes ap-edit-scribble {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-11deg) translateY(-1px); }
+  62% { transform: rotate(5deg); }
+}
+.ap-trash-purge { transition: transform 160ms ease, background-color 160ms ease; }
+.ap-trash-purge:hover:not(:disabled) { transform: scale(1.14); }
+@media (prefers-reduced-motion: reduce) {
+  .ap-edit-toggle, .ap-trash-purge { transition: none; }
+  .ap-edit-toggle:not(:disabled):hover, .ap-trash-purge:hover:not(:disabled) { transform: none; }
+  .ap-edit-toggle :deep([data-slot='leadingIcon']) { animation: none !important; }
+}
 .ap-close-action :deep([data-slot='leadingIcon']) { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
 .ap-marker > svg:not(.ap-bcp-wifi) { transition: transform 200ms ease-out; }
 .ap-modal-icon-active { animation: ap-icon-arrive 420ms cubic-bezier(.2,.8,.2,1) both; }

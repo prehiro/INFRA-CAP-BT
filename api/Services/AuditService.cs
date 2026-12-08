@@ -26,6 +26,7 @@ public static class AuditActions
     // what a plan held at the moment it was taken off the page.
     public const string FloorDelete = "ap_floor_delete";
     public const string FloorRestore = "ap_floor_restore";
+    public const string FloorPurge = "ap_floor_purge";
     public const string PointAdd = "ap_point_add";
     public const string PointUpdate = "ap_point_update";
     public const string PointDelete = "ap_point_delete";

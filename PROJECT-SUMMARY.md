@@ -9881,3 +9881,31 @@ HIRO menghapus access-point-rev.vue sendiri (route /access-point-rev hilang) lal
   Default-ON-untuk-admin dari commit sebelumnya dicabut.
 - VERIFIED: load halaman -> tidak ada badge Editing, toggle terbaca "Edit Layout", klik peta tidak
   membuka dialog; setelah toggle, klik peta membuka editor seperti biasa. Build rc=0, 0 ERROR.
+
+### Animasi hover Edit Layout + permanent delete plan (2026-12-08)
+
+HIRO: "animasikan hover tombol edit layout dan beri icon yang sesuai. lalu pada deleted plan
+tambah tombol delete untuk permanent delete".
+
+**1. Toggle Edit Layout**
+- Ikon View: `sliders-horizontal` (tidak jelas) -> `pencil-ruler`; Done Editing tetap `check`.
+- Hover (media hover:hover): tombol naik 1px, ikon pencil melakukan scribble (rotate -11deg -> 5deg,
+  560ms). Reduced-motion mematikan keduanya.
+- JEBOLAN KETAHUAN: `lucide:pencil-ruler` ada di koleksi tapi TIDAK masuk client bundle -> span kosong
+  (mask 'none'). Fix: tambah `'lucide:pencil-ruler'` ke daftar eksplisit clientBundle di nuxt.config.ts,
+  restart dev via restart-dev.ps1 -WebOnly (bundle 330->331 ikon). VERIFIED mask data-URI + animasi jalan.
+
+**2. Permanent delete di panel Deleted**
+- Backend baru: `DELETE /api/network/floor-maps/{id}/permanent` (Admin). Hard-delete plan + semua AP,
+  audit `ap_floor_purge`. DITOLAK 409 bila plan masih memegang rack (pesan jelas), supaya plan
+  Network Rack tidak ikut roboh dari halaman AP.
+- Frontend: tombol trash merah di tiap baris Deleted (di samping Restore) -> modal konfirmasi
+  "Delete this plan permanently?" (tanpa Undo, copy berbeda untuk detached vs deleted) ->
+  baris meredup saat request (is-leaving) -> hilang dari list + toast; error 409 tampil sebagai toast
+  dan modal tetap terbuka.
+- API dev direstart dari build isolasi baru `scratch/apibuild-purge` (folder lama terkunci MSB3027).
+
+VERIFIED browser: hover toggle (translateY -1 + ap-edit-scribble); purge "ZZ Purge Test" sukses
+(toast "Floor plan permanently deleted · ZZ Purge Test · 1 access point", baris hilang);
+purge "ZZ Purge Rack" (memegang 1 rack) ditolak dengan toast pesan 409 dari server. Kedua plan tes
+sudah dibersihkan dari DB. Build API+web rc=0, 0 error.

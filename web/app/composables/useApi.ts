@@ -99,6 +99,10 @@ export const apiListDeletedFloors = (scope?: FloorScope) =>
 export const apiRestoreNetworkFloor = (id: number) =>
   request<{ restored: boolean, accessPoints?: number }>(`/network/floor-maps/${id}/restore`, { method: 'POST' })
 
+/** Removes a plan for good - no restore afterwards. Refused (409) while the plan still holds racks. */
+export const apiPermanentDeleteNetworkFloor = (id: number) =>
+  request<void>(`/network/floor-maps/${id}/permanent`, { method: 'DELETE' })
+
 export const apiDeleteNetworkFloor = (id: number, scope?: FloorScope) =>
   request<void>(`/network/floor-maps/${id}${scope ? `?scope=${scope}` : ''}`, { method: 'DELETE' })
 export type AccessPointValue = { value: string, count: number }
