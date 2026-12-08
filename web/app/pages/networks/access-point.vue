@@ -12,10 +12,12 @@ const selectedId = ref<number | null>(null)
 const loading = ref(true)
 const busy = ref(false)
 const error = ref('')
-// View vs Edit Layout: placing/dragging markers only happens in edit mode. An admin lands in edit
-// mode (today's behaviour); the toggle is the way to inspect the plan without moving anything.
+// View vs Edit Layout: placing/dragging markers only happens in edit mode, and the page opens in
+// View (HIRO, 2026-12-08: default saja view) - click Edit Layout to start placing or dragging.
 const editMode = ref(false)
-watch(isAdmin, (admin) => { editMode.value = admin }, { immediate: true })
+watch(isAdmin, (admin) => {
+  if (!admin) editMode.value = false
+})
 const uploadName = ref('')
 const uploadFile = ref<File | null>(null)
 const uploadInput = ref<HTMLInputElement | null>(null)
@@ -674,7 +676,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             </span>
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <h2 class="truncate text-base font-bold tracking-wide text-highlighted">BTCAP Map</h2>
+                <h2 class="truncate text-base font-bold tracking-wide text-highlighted">BTCAP AP Map</h2>
                 <UBadge v-if="editMode" color="amber" variant="soft" size="xs" class="font-semibold">Editing</UBadge>
               </div>
               <p class="truncate text-xs text-muted">

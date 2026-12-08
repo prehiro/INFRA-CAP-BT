@@ -9871,3 +9871,13 @@ Build rc=0, 0 ERROR. Commit hanya access-point.vue + PROJECT-SUMMARY.
 CATATAN: `access-point-rev.vue` masih untracked di pages/ — Nuxt menjadikannya route hidup
 /networks/access-point-rev. Sebaiknya dipindah keluar pages/ atau dihapus sekarang karena sudah
 diimplementasikan; tidak ikut di-commit.
+
+### Default mode halaman Access Point = View (2026-12-08)
+
+HIRO menghapus access-point-rev.vue sendiri (route /access-point-rev hilang) lalu minta:
+"tolong untuk mode nya default view saja".
+
+- `editMode` sekarang mulai false untuk semua orang; watch hanya memaksa false untuk non-admin.
+  Default-ON-untuk-admin dari commit sebelumnya dicabut.
+- VERIFIED: load halaman -> tidak ada badge Editing, toggle terbaca "Edit Layout", klik peta tidak
+  membuka dialog; setelah toggle, klik peta membuka editor seperti biasa. Build rc=0, 0 ERROR.
