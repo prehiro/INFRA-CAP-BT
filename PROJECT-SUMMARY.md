@@ -9795,3 +9795,29 @@ HIRO: "loading/timer bar toast sesuaikan dengan warna accent".
   asli HIRO (Ap001, AP002, Bwerr, Wwww, Fffffffff). Semua sudah di-restore; dua baris sampah yang ikut
   ter-restore oleh blanket UPDATE (Werwer id=33 & id=46, terbukti dari audit memang dihapus HIRO)
   sudah di-delete ulang. Marker tes ZZAP-BAR1 sudah dihapus permanen.
+
+### Sidebar Deleted dipoles + API dev basi ketahuan (2026-12-08)
+
+HIRO: "sidebar ketika tombol delete di klik, tolong perbaiki ui/ux nya yang keren".
+
+**TEMUAN PENTING:** endpoint `GET /api/network/floor-maps/deleted` mengembalikan 404 di dev.
+Route ada di source (`NetworkFloorMapsController.cs:74`), tapi Api.dll yang jalan di :5099
+adalah build **2026-12-04 21:44**, sedangkan controller terakhir diubah **2026-12-07 19:54**.
+Artinya panel Deleted di dev diam-diam selalu kosong ("Nothing to recover") sejak perubahan
+7 Des — persis yang HIRO keluhkan sebagai UX jelek. Fix: `dotnet build -o scratch/apibuild-trash`,
+kill PID lama (3520), jalankan Api.dll baru di :5099 (PID 21912). Endpoint langsung 200 dan
+mengembalikan 3 item (1 deleted + 2 detached).
+
+**Polish sidebar Deleted** (scoped ke kelas `.ap-trash-*`, tidak menyentuh halaman lain):
+- Baris masuk bergiliran (stagger `calc(70ms + var(--i)*55ms)`, `--i` per grup dari v-for index)
+- Header dapat garis accent yang menggambar dirinya sendiri (`::after` scaleX), chip jumlah item
+- Hover baris: bar accent 3px muncul di kiri (scaleY), glyph tile terangkat + ring accent
+- Tombol Restore dapat ikon rotate-ccw, hover lift + shadow, active press
+- Baris yang sedang direstore meredup/mengecil (`.is-leaving` dari `restoringId`)
+- Tombol close berputar 90deg saat hover; empty-state icon melayang pelan
+- Semua animasi dimatikan di `prefers-reduced-motion`
+
+VERIFIED (browser 1600x1000): delays 0.07s/0.125s antar baris, opacity settle ke 1; hover glyph
+matrix scale 1.07 translateY -1 + inset ring accent, ::before bar matrix scaleY 1 warna accent;
+Restore pada plan tes "ZZ Trash Test" → baris hilang dari panel, toast "Floor plan restored".
+Plan+AP tes sudah dihapus permanen dari DB. Build rc=0, 0 ERROR.

@@ -680,7 +680,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
               </UButton>
               <template #body>
                 <div class="ap-trash-head shrink-0 px-4 pb-3 pt-3">
-                  <p class="text-sm font-semibold text-highlighted">Recoverable plans</p>
+                  <p class="flex items-center gap-2 text-sm font-semibold text-highlighted">Recoverable plans<span v-if="deletedFloors.length" class="rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-bold leading-none tabular-nums text-primary ring-1 ring-inset ring-primary/30">{{ deletedFloors.length }}</span></p>
                   <p class="mt-0.5 text-[11px] leading-snug text-muted">Deleting only hides a plan. Restore puts its markers back exactly where they were.</p>
                   <button type="button" class="ap-trash-close" aria-label="Close" @click="showDeleted = false">
                     <UIcon name="i-lucide-x" class="size-3.5" />
@@ -695,7 +695,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                   <template v-else>
                     <div v-for="group in deletedGroups" :key="group.key" class="mt-1 first:mt-0">
                       <p class="ap-trash-group">{{ group.label }}<span class="tabular-nums">{{ group.items.length }}</span></p>
-                      <div v-for="item in group.items" :key="item.id" class="ap-trash-row">
+                      <div v-for="(item, idx) in group.items" :key="item.id" class="ap-trash-row" :class="{ 'is-leaving': restoringId === item.id }" :style="{ '--i': idx }">
                         <span class="ap-trash-glyph" :class="item.detached ? 'is-detached' : ''">
                           <UIcon :name="item.detached ? 'i-lucide-unplug' : 'iconoven:floor-plan'" class="size-4" />
                         </span>
@@ -706,7 +706,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                             <template v-else>{{ item.accessPointCount }} AP · {{ deletedLabel(item.deletedAt) }}</template>
                           </p>
                         </div>
-                        <UButton type="button" size="2xs" color="primary" variant="soft"
+                        <UButton type="button" size="2xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw" class="ap-trash-restore"
                           :loading="restoringId === item.id" :disabled="restoringId !== null"
                           @click="restoreFloor(item.id, item.name)">Restore</UButton>
                       </div>
@@ -1150,6 +1150,54 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
 .ap-trash-empty-icon {
   display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
   color: var(--ui-text-dimmed); background: var(--ui-bg-elevated);
+}
+/* Panel chrome: rows rise in one by one, the head underlines itself with the accent, and a row
+   being restored dims as it leaves. All scoped to this slideover's own classes. */
+.ap-trash-head::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+  background: linear-gradient(90deg, var(--ui-primary), transparent 72%);
+  transform-origin: left; animation: ap-trash-line 520ms cubic-bezier(.22, 1, .36, 1) 80ms backwards;
+}
+.ap-trash-row {
+  position: relative;
+  animation: ap-trash-row-in 380ms cubic-bezier(.22, 1, .36, 1) backwards;
+  animation-delay: calc(70ms + var(--i, 0) * 55ms);
+  transition: background-color 160ms ease, opacity 240ms ease, transform 240ms cubic-bezier(.22, 1, .36, 1);
+}
+.ap-trash-row::before {
+  content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 3px;
+  background: var(--ui-primary); transform: scaleY(0); transform-origin: center;
+  transition: transform 200ms cubic-bezier(.22, 1, .36, 1);
+}
+.ap-trash-row:hover::before { transform: scaleY(1); }
+.ap-trash-row.is-leaving { opacity: .4; transform: scale(.965); filter: saturate(.35); }
+.ap-trash-glyph { transition: transform 200ms cubic-bezier(.22, 1, .36, 1), color 200ms ease, box-shadow 200ms ease; }
+.ap-trash-row:hover .ap-trash-glyph {
+  transform: translateY(-1px) scale(1.07); color: var(--ui-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-primary) 45%, transparent), 0 4px 10px rgb(0 0 0 / .18);
+}
+.ap-trash-restore { transition: transform 180ms cubic-bezier(.22, 1, .36, 1), box-shadow 180ms ease; }
+.ap-trash-restore:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgb(0 0 0 / .22); }
+.ap-trash-restore:active:not(:disabled) { transform: translateY(0) scale(.97); }
+.ap-trash-close svg { transition: transform 260ms cubic-bezier(.22, 1, .36, 1); }
+.ap-trash-close:hover svg { transform: rotate(90deg); }
+.ap-trash-empty-icon { animation: ap-trash-float 3.4s ease-in-out infinite; }
+@keyframes ap-trash-row-in {
+  from { opacity: 0; transform: translate3d(10px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ap-trash-line {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@keyframes ap-trash-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ap-trash-head::after, .ap-trash-row, .ap-trash-empty-icon { animation: none; }
+  .ap-trash-row, .ap-trash-glyph, .ap-trash-restore, .ap-trash-close svg, .ap-trash-row::before { transition: none; }
+  .ap-trash-row.is-leaving { transform: none; }
 }
 .ap-floor-tab { transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
 .ap-plan-delete {
