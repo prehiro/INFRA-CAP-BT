@@ -9935,3 +9935,38 @@ VERIFIED: API ?scope=ap -> BUILDING 1 (4 AP hidup), 2, Cccccc tanpa rack; ?scope
 BUILDING 1 (4 rack), 2 (6 rack), Cccccc tanpa AP; deleted?scope=ap memuat plan terhapus +
 ketiga versi rack sebagai detached. Browser: tab AP = BUILDING 1/2/Cccccc versi ap; halaman
 rack menampilkan ketiga versi rack; 0 ERROR di dev log. Build API+web rc=0.
+
+### UI halaman Network Rack disamakan dengan Access Point + panel per halaman (2026-12-08)
+
+HIRO: "buat fully terpisah dong page AP map dan network rack map" -> klarifikasi:
+"implement style ui AP ke network map juga pastikan fungsi berjalan".
+
+**Halaman rack sekarang memakai kerangka AP persis:**
+- Command bar 3 zona: brand (glyph rack dipertahankan, menyusut ke tile 40px) + badge Editing +
+  subtitle per mode | pill floor switcher bernomor dengan chip jumlah rack (trash per-tab DIHAPUS) |
+  toggle Edit Layout (pencil-ruler + animasi scribble) + dropdown Floor Plans
+  (Add new / Replace map image / Deleted plans (N) / Delete plan aktif)
+- Resource lama di header (Add Rack, Add floor plan) pindah: Add floor plan ke dropdown,
+  Add Rack ke floating edit toolbar (chip Add Rack + Replace Image, hanya saat edit mode)
+- Empty state dapat tombol Upload First Floor Plan; card peta ber-ring accent saat edit mode;
+  cursor peta/marker mengikuti mode; drag & klik-tambah rack hanya di Edit Layout (default View)
+
+**Panel Deleted kini per halaman, benar-benar terpisah:**
+- Halaman rack PUNYA panel Deleted sendiri (sebelumnya tidak ada - plan rack terhapus hanya bisa
+  dipulihkan dari panel AP): grup Deleted berisi plan rack terhapus saja, Restore + permanent
+  delete (tetap ditolak 409 bila masih memegang rack). DTO Deleted ditambah rackCount.
+- Panel AP: grup "Detached from this page" dan semua cabang detached DIHAPUS; hanya plan ap
+  terhapus yang tampil. Server tetap menghitung detached, frontend menyaring scope sendiri.
+
+VERIFIED browser dengan API baru yang benar-benar jalan (apibuild-rackui):
+- Rack: toggle "Edit Layout", dropdown, 0 trash per-tab, tab pill "01 BUILDING 1 4" dst;
+  View mengunci klik peta; Edit -> badge + toolbar muncul, klik peta membuka editor Add Rack
+- Panel rack menampilkan "ZZ Rack Deleted2 · 1 rack · <tanggal>"; Restore -> tab muncul,
+  scope API tetap 'rack', tidak muncul di list ap
+- Panel AP hanya berisi Dddddddddddddddd + Asdf (grup DELETED 2), tanpa plan rack
+- Kedua plan tes ZZ dibersihkan dari DB (0 ZZ tersisa, 0 scope 'both')
+
+CATATAN: uji restore pertama kemarin ternyata mengenai binary API lama (apibuild-purge,
+PID 20940) yang belum mati - Restore lama menyetel scope='both'. Sudah diperbaiki: proses
+ditulis ulang dari apibuild-rackui (PID 21548) dan jalur restore diuji ulang dengan binary
+yang benar (scope tetap 'rack').

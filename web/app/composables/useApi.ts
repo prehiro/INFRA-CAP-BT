@@ -89,6 +89,7 @@ export type DeletedFloorSummary = {
   /** True when the plan still exists but belongs to the other page (a shared plan, detached). */
   detached?: boolean
   accessPointCount: number
+  rackCount?: number
 }
 
 /** Plans taken off the page, kept so a delete can be undone. */

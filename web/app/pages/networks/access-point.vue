@@ -367,15 +367,13 @@ function deletedLabel(iso: string): string {
 
 async function loadDeleted() {
   if (!isAdmin.value) { deletedFloors.value = []; return }
-  // Scoped to this page: a shared plan detached from AP has to show up here, not only plans
-  // deleted outright.
-  try { deletedFloors.value = await apiListDeletedFloors('ap') }
+  // This page only: the other page's plans are filtered out - the two pages are fully separate.
+  try { deletedFloors.value = (await apiListDeletedFloors('ap')).filter(f => f.scope === 'ap') }
   catch { deletedFloors.value = [] }
 }
 
 const deletedGroups = computed(() => ([
-  { key: 'deleted', label: 'Deleted', items: deletedFloors.value.filter(f => !f.detached) },
-  { key: 'detached', label: 'Detached from this page', items: deletedFloors.value.filter(f => f.detached) }
+  { key: 'deleted', label: 'Deleted', items: deletedFloors.value }
 ] as { key: string; label: string; items: DeletedFloorSummary[] }[]).filter(g => g.items.length))
 
 async function restoreFloor(id: number, name?: string) {
@@ -404,13 +402,11 @@ const purgeDialog = computed(() => {
   const plan = purgePlan.value
   if (!plan) return { description: '', rows: [] as { label: string; value: string }[] }
   return {
-    description: plan.detached
-      ? 'This plan lives on the Network Rack page. Deleting it permanently here removes it there too, and there is no way back.'
-      : 'This plan and its markers are removed for good. Restore cannot bring this back.',
+    description: 'This plan and its markers are removed for good. Restore cannot bring this back.',
     rows: [
       { label: 'Floor plan', value: plan.name },
       { label: 'Access points', value: String(plan.accessPointCount) },
-      { label: 'Status', value: plan.detached ? 'On Network Rack' : `Deleted ${deletedLabel(plan.deletedAt ?? '')}` }
+      { label: 'Status', value: `Deleted ${deletedLabel(plan.deletedAt ?? '')}` }
     ]
   }
 })
@@ -941,14 +937,13 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
               <div v-for="group in deletedGroups" :key="group.key" class="mt-1 first:mt-0">
                 <p class="ap-trash-group">{{ group.label }}<span class="tabular-nums">{{ group.items.length }}</span></p>
                 <div v-for="(item, idx) in group.items" :key="item.id" class="ap-trash-row" :class="{ 'is-leaving': restoringId === item.id || purgingId === item.id }" :style="{ '--i': idx }">
-                  <span class="ap-trash-glyph" :class="item.detached ? 'is-detached' : ''">
-                    <UIcon :name="item.detached ? 'i-lucide-unplug' : 'iconoven:floor-plan'" class="size-4" />
+                  <span class="ap-trash-glyph">
+                    <UIcon name="iconoven:floor-plan" class="size-4" />
                   </span>
                   <div class="min-w-0 flex-1">
                     <p class="truncate text-xs font-semibold text-highlighted" :title="item.name">{{ item.name }}</p>
                     <p class="mt-0.5 truncate text-[10px] leading-tight text-muted">
-                      <template v-if="item.detached">{{ item.accessPointCount ? `${item.accessPointCount} AP hidden here` : 'Still on Network Rack' }}</template>
-                      <template v-else>{{ item.accessPointCount }} AP · {{ deletedLabel(item.deletedAt) }}</template>
+                      {{ item.accessPointCount }} AP · {{ deletedLabel(item.deletedAt ?? '') }}
                     </p>
                   </div>
                   <UButton type="button" size="2xs" color="error" variant="ghost" icon="i-lucide-trash-2" class="ap-trash-purge"
@@ -1356,7 +1351,6 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
   background: color-mix(in srgb, var(--ui-bg-elevated) 90%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-border) 80%, transparent);
 }
-.ap-trash-glyph.is-detached { color: #fbbf24; background: color-mix(in srgb, #fbbf24 12%, transparent); }
 .ap-trash-empty { display: grid; place-items: center; padding: 34px 16px; text-align: center; }
 .ap-trash-empty-icon {
   display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;

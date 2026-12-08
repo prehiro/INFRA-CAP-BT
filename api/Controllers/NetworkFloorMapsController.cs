@@ -89,7 +89,8 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
                 x.DeletedAt,
                 x.Scope,
                 Detached = !x.IsDeleted,
-                AccessPointCount = x.AccessPoints.Count(a => a.IsDeleted)
+                AccessPointCount = x.AccessPoints.Count(a => a.IsDeleted),
+                RackCount = db.NetworkRacks.Count(r => r.FloorMapId == x.Id)
             })
             .ToListAsync(ct);
         return Ok(rows);
