@@ -132,8 +132,8 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
                 model = printer.Model,
                 location = printer.Location,
                 pic = printer.Pic,
-                lastMaintenanceDate = printer.LastMaintenanceDate?.ToString("o"),
-                nextMaintenanceDate = printer.NextMaintenanceDate?.ToString("o"),
+                lastMaintenanceDate = Stamp(printer.LastMaintenanceDate),
+                nextMaintenanceDate = Stamp(printer.NextMaintenanceDate),
                 maintenanceChecklistJson = printer.MaintenanceChecklistJson,
                 maintenanceTasksDone = CountMaintenanceTasks(printer.MaintenanceChecklistJson),
                 changed
@@ -197,6 +197,18 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         return null;
     }
 
+    // datetime2 has no zone, so a date re-read from the DB comes back Unspecified while the same
+    // instant straight from a request is Utc ("o" then differs by the host offset - the audit
+    // dialog showed one maintenance at 22:31 and the rename after it at 15:31). Everything this
+    // register stores originates as a browser ISO instant, so Unspecified is read as UTC.
+    private static string? Stamp(DateTime? d)
+    {
+        if (d == null) return null;
+        var v = d.Value;
+        if (v.Kind == DateTimeKind.Unspecified) v = DateTime.SpecifyKind(v, DateTimeKind.Utc);
+        return v.ToString("o");
+    }
+
     /// <summary>The printer's identity as a name/value bag: what the register row said, kept in the
     /// entry so a deleted printer is still identifiable after its row is gone.</summary>
     private static Dictionary<string, string?> Identity(SatoPrinter x) => new()
@@ -205,8 +217,8 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         ["serialNumber"] = x.SerialNumber,
         ["location"] = x.Location,
         ["pic"] = x.Pic,
-        ["lastMaintenanceDate"] = x.LastMaintenanceDate?.ToString("o"),
-        ["nextMaintenanceDate"] = x.NextMaintenanceDate?.ToString("o"),
+        ["lastMaintenanceDate"] = Stamp(x.LastMaintenanceDate),
+        ["nextMaintenanceDate"] = Stamp(x.NextMaintenanceDate),
         ["maintenanceChecklistJson"] = x.MaintenanceChecklistJson
     };
 

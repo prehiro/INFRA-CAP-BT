@@ -10189,3 +10189,26 @@ VERIFIED live di kedua page: computed color header rgb(0,220,130) = aksen theme 
 UPS; UPS SN asc/desc membalik urutan dengan aria-sort berubah, Brand asc menaruh APC pertama,
 Asset type asc menaruh Fixed Asset pertama; screenshot mengonfirmasi label header hijau
 dengan caret sort aktif di kolom Asset Type.
+
+### Simulasi UI lengkap Sato Printer + pemeriksaan Log Audit (2026-12-10 lanjut)
+
+HIRO: "simulasikan add,delete,rename,update maintenance sato printer, saya mau cek hasil log
+audit". Dilakukan lewat UI sungguhan (bukan tembak API) pada printer simulasi
+SIMTEST2026A: Add printer via form -> centang task 1&3 via klik label -> Complete Maintenance
+-> Edit lokasi menjadi "Simulasi Audit Renamed" -> Save changes -> Delete + konfirmasi.
+Log Audit (search SIMTEST2026A) menghasilkan tepat 4 entry urut terbaru-dulu:
+Printer removed ("Removed SATO printer ... from the register"), Printer updated rename
+("Updated ... in the register"), Printer updated maintenance ("Recorded maintenance for ..."),
+Printer added. Dialog detail keempatnya dibuka dan terbaca benar: kartu Sato dengan badge
+ADDED/UPDATED/MAINTENANCE RECORDED/REMOVED; entry maintenance menandai CHANGED hanya pada
+Last/Next Maintenance + Checklist Tasks (2 of 6); entry rename menandai CHANGED hanya pada
+Location dengan nilai maintenance tetap tampil utuh (edit biasa tidak menyentuh checklist);
+entry removed memuat identitas lengkap terakhir + footnote bahwa entry adalah satu-satunya
+sisa record. Printer simulasi terhapus dari register (kembali 16), entry auditnya tetap ada
+untuk diperiksa HIRO.
+Temuan dari simulasi: tanggal maintenance yang sama tampil 22:31 di entry maintenance tapi
+15:31 di entry rename/remove - sebabnya kind DateTime beda (Utc dari request vs Unspecified
+dari datetime2 setelah roundtrip DB; format "o" jadi selisih offset host). Diperbaiki dengan
+helper Stamp() di SatoPrintersController (Unspecified dibaca sebagai UTC) dipakai Identity +
+details update; diverifikasi via API: entry maintenance dan entry edit berikutnya kini sama
+persis "2026-12-10T15:31:15.0000000Z". Entry historis yang sudah tertulis tidak berubah.
