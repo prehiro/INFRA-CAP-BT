@@ -10162,3 +10162,17 @@ membuka dialog berisi pill Maintained 2/6, "Overdue by 360 days", progressbar ar
 bg-error, checklist 2 of 6; klik Record maintenance membuka modal checklist dengan task 1&3
 tercentang restored (ditutup tanpa save); printer maintained biasa (DE102997ss) menampilkan
 "Due in 182 days" + 0%. Temp dihapus, register kembali 16.
+
+### Sort header tabel Sato Printer (2026-12-10 lanjut)
+
+HIRO: "aplikasikan fitur sort pada header table". Mengikuti pola PC Ledger persis: klik
+header toggle asc/desc, panah lucide aktif di kolom terpilih, state sortKey/sortDir
+(default No asc = urutan register seperti dimuat), aria-sort di th aktif. Kolom yang bisa
+disort: No (indeks urutan asli), Model, SN, Location, PIC (localeCompare base+numeric),
+Maintenance Status (grup Maintained dulu lalu last-maintenance tertua dulu; desc membalik
+total). Actions tidak ikut. Sort diterapkan di computed visible sehingga export Excel ikut
+urutan yang terlihat.
+VERIFIED di browser sungguhan: SN asc/desc membalik urutan serial dengan benar + aria-sort
+berubah + maskImage ikon panah ter-render (data URL, offline aman); Location asc alfabetis;
+Status asc menaruh satu-satunya Maintained (DE102997ss) di paling atas; klik No mengembalikan
+urutan awal persis.

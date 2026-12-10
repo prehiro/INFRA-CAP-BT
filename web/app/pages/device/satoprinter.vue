@@ -17,6 +17,10 @@ const busy = ref(false)
 const exporting = ref(false)
 const loadError = ref('')
 const query = ref('')
+// Header sort, same pattern as PC Ledger: default "No" asc = register order as loaded.
+type SatoSortKey = 'no' | 'model' | 'serialNumber' | 'location' | 'pic' | 'status'
+const sortKey = ref<SatoSortKey>('no')
+const sortDir = ref<'asc' | 'desc'>('asc')
 
 const showEditor = ref(false)
 const editingId = ref<number | null>(null)
@@ -172,12 +176,37 @@ function formatStamp(value: string): string {
   return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+function toggleSort(key: SatoSortKey) {
+  if (sortKey.value === key) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  else { sortKey.value = key; sortDir.value = 'asc' }
+}
+
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return printers.value
-  return printers.value.filter((p) =>
-    [p.model, p.serialNumber, p.location, p.pic].some((v) => (v || '').toLowerCase().includes(q))
-  )
+  const list = !q
+    ? [...printers.value]
+    : printers.value.filter((p) =>
+        [p.model, p.serialNumber, p.location, p.pic].some((v) => (v || '').toLowerCase().includes(q))
+      )
+  const key = sortKey.value
+  const dir = sortDir.value === 'asc' ? 1 : -1
+  const order = new Map(printers.value.map((p, i) => [p.id, i]))
+  const text = (a: SatoPrinter, b: SatoPrinter, k: 'model' | 'serialNumber' | 'location' | 'pic') =>
+    String(a[k] ?? '').localeCompare(String(b[k] ?? ''), undefined, { sensitivity: 'base', numeric: true }) * dir
+  return list.sort((a, b) => {
+    if (key === 'no') return ((order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)) * dir
+    if (key === 'status') {
+      // Maintained group first (asc), oldest last-maintenance first inside it - the stalest
+      // maintained printer is the one worth seeing at the top. Desc reverses the whole order.
+      const group = (isMaintained(a) ? 0 : 1) - (isMaintained(b) ? 0 : 1)
+      if (group !== 0) return group * dir
+      const ta = a.lastMaintenanceDate ? new Date(a.lastMaintenanceDate).getTime() : 0
+      const tb = b.lastMaintenanceDate ? new Date(b.lastMaintenanceDate).getTime() : 0
+      if (ta !== tb) return (ta - tb) * dir
+      return text(a, b, 'serialNumber')
+    }
+    return text(a, b, key)
+  })
 })
 
 function message(e: unknown): string {
@@ -528,12 +557,24 @@ onMounted(load)
             <table class="w-full min-w-[880px] border-collapse text-sm">
               <thead class="sticky top-0 z-10 bg-elevated">
                 <tr class="border-b border-default text-[11px] uppercase tracking-wider text-muted">
-                  <th class="w-16 px-3 py-2.5 text-left font-semibold">No</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">Model</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">SN</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">Location</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">PIC</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">Maintenance Status</th>
+                  <th class="w-16 cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'no' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('no')">
+                    <span class="inline-flex min-w-0 items-center gap-1">No<UIcon v-if="sortKey === 'no'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'model' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('model')">
+                    <span class="inline-flex min-w-0 items-center gap-1">Model<UIcon v-if="sortKey === 'model'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'serialNumber' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('serialNumber')">
+                    <span class="inline-flex min-w-0 items-center gap-1">SN<UIcon v-if="sortKey === 'serialNumber'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'location' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('location')">
+                    <span class="inline-flex min-w-0 items-center gap-1">Location<UIcon v-if="sortKey === 'location'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'pic' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('pic')">
+                    <span class="inline-flex min-w-0 items-center gap-1">PIC<UIcon v-if="sortKey === 'pic'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('status')">
+                    <span class="inline-flex min-w-0 items-center gap-1">Maintenance Status<UIcon v-if="sortKey === 'status'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
                   <th class="w-28 px-3 py-2.5 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
