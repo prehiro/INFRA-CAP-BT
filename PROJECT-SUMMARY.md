@@ -10073,3 +10073,18 @@ juga, dan JSON checklist divalidasi harus array (invalid -> 400). Toast simpan m
 VERIFIED API printer temp (dihapus lagi, register 16): [1,3]+tanggal -> Maintained; edit biasa
 mempertahankan centangan; "notjson" -> 400; "[]"+tanggal -> json [] dan kedua tanggal null ->
 Not Maintained. Modul Vue 200 berisi pill + isMaintained, log Vite 0 error compiler.
+
+### Animasi modal + tombol maintenance (2026-12-10 lanjut)
+
+HIRO: "animasikan modal dan tombolnya yang keren". Semua page-local di satoprinter.vue
+(scoped style, tidak menyentuh halaman lain): entrance modal fade+rise+scale 340ms dengan
+glyph header pop (460ms spring), baris checklist masuk stagger 45ms/baris, hover glyph tombol
+checklist baris membesar+mirring dan tombol kalender terangkat (motion hanya di glyph, chrome
+tombol tetap flat seperti pola sato-eye), ikon X modal berputar 90deg saat hover, tombol
+simpan modal memakai record-save-hover global (sheen + ikon confirm) dengan SaveIcon.
+Semua dimatikan untuk prefers-reduced-motion.
+VERIFIED di browser sungguhan (login via vault, Page.bringToFront): getAnimations subtree
+modal = 8 animasi (entrance+glyph+6 row), modal 397px scroll==client (footer tidak terpotong,
+klaim clipping di screenshot = tepi viewport harness 764x429), hover mouse asli pada X ->
+computed transform rotate(90deg); screenshot: 6/6 task tercentang restored, pill status
+terlihat di tabel).

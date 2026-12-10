@@ -362,7 +362,7 @@ onMounted(load)
                         v-if="printer.lastMaintenanceDate"
                         type="button"
                         data-slot="base"
-                        class="inline-flex items-center rounded-md p-1 text-xs font-medium text-muted outline-primary/30 transition-colors hover:bg-primary/10 hover:text-primary active:bg-primary/10 focus-visible:outline-3"
+                        class="sato-cal-btn inline-flex items-center rounded-md p-1 text-xs font-medium text-muted outline-primary/30 transition-colors hover:bg-primary/10 hover:text-primary active:bg-primary/10 focus-visible:outline-3"
                         :aria-label="`Maintenance details for printer ${printer.serialNumber}`"
                         :title="`Last maintenance: ${formatDate(printer.lastMaintenanceDate)}`"
                         @click="openMaintenanceDetails(printer)"
@@ -557,9 +557,9 @@ onMounted(load)
       <!-- ---------------- maintenance checklist ---------------- -->
       <UModal v-model:open="showMaintenanceChecklist" :ui="{ content: 'w-full max-w-lg network-modal-glow' }">
         <template #content>
-          <div v-if="maintenanceTarget" class="flex flex-col">
+          <div v-if="maintenanceTarget" class="sato-maint-modal-in flex flex-col">
             <div class="flex items-center gap-3 border-b border-default px-5 py-4">
-              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+              <span class="sato-maint-glyph grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z" />
                   <path d="M14 2v6h6" />
@@ -574,7 +574,7 @@ onMounted(load)
               </div>
               <button
                 type="button"
-                class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error"
+                class="sato-close-btn grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error"
                 aria-label="Close maintenance checklist"
                 @click="showMaintenanceChecklist = false"
               >
@@ -589,9 +589,14 @@ onMounted(load)
               </div>
 
               <div class="space-y-3">
-                <div v-for="task in maintenanceChecklist" :key="task.id" class="flex items-center gap-3">
+                <div
+                  v-for="(task, taskIndex) in maintenanceChecklist"
+                  :key="task.id"
+                  class="sato-maint-row flex items-center gap-3"
+                  :style="{ animationDelay: `${taskIndex * 45}ms` }"
+                >
                   <UCheckbox v-model="task.completed" :disabled="!isAdmin" />
-                  <span :class="task.completed ? 'text-muted line-through' : 'text-default'">{{ task.description }}</span>
+                  <span class="transition-colors duration-200" :class="task.completed ? 'text-muted line-through' : 'text-default'">{{ task.description }}</span>
                 </div>
               </div>
 
@@ -603,10 +608,15 @@ onMounted(load)
                 <UButton
                   color="primary"
                   variant="solid"
+                  class="record-save-hover"
                   :label="maintenanceTarget.lastMaintenanceDate ? 'Update Maintenance' : 'Complete Maintenance'"
                   :disabled="!isAdmin"
                   @click="saveMaintenanceChecklist"
-                />
+                >
+                  <template #leading>
+                    <SaveIcon />
+                  </template>
+                </UButton>
               </div>
             </div>
           </div>
@@ -616,9 +626,9 @@ onMounted(load)
       <!-- ---------------- maintenance details ---------------- -->
       <UModal v-model:open="showMaintenanceDetails" :ui="{ content: 'w-full max-w-md network-modal-glow' }">
         <template #content>
-          <div v-if="maintenanceTarget" class="flex flex-col">
+          <div v-if="maintenanceTarget" class="sato-maint-modal-in flex flex-col">
             <div class="flex items-center gap-3 border-b border-default px-5 py-4">
-              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+              <span class="sato-maint-glyph grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z" />
                   <path d="M14 2v6h6" />
@@ -633,7 +643,7 @@ onMounted(load)
               </div>
               <button
                 type="button"
-                class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error"
+                class="sato-close-btn grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error"
                 aria-label="Close maintenance details"
                 @click="showMaintenanceDetails = false"
               >
@@ -768,5 +778,54 @@ onMounted(load)
 }
 @media (prefers-reduced-motion: reduce) {
   .sato-eye-hover .sato-eye-iris { animation: none !important; }
+
+}
+
+/* Maintenance modal + buttons (page-local; the save button reuses the app-wide
+   record-save-hover sheen, everything here is scoped to this page's maintenance UI). */
+.sato-maint-modal-in {
+  animation: sato-maint-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sato-maint-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.sato-maint-glyph {
+  animation: sato-maint-glyph-pop 460ms 70ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes sato-maint-glyph-pop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.sato-maint-row {
+  animation: sato-maint-row-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sato-maint-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.maintenance-check-hover svg {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.sato-cal-btn svg {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.sato-close-btn svg {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .maintenance-check-hover:hover svg { transform: scale(1.18) rotate(-4deg); }
+  .sato-cal-btn:hover svg { transform: translateY(-1.5px); }
+  .sato-close-btn:hover svg { transform: rotate(90deg); }
+}
+.maintenance-check-hover:active svg { transform: scale(0.92); }
+@media (prefers-reduced-motion: reduce) {
+  .sato-maint-modal-in,
+  .sato-maint-glyph,
+  .sato-maint-row { animation: none !important; }
+  .maintenance-check-hover svg,
+  .sato-cal-btn svg,
+  .sato-close-btn svg { transition: none !important; }
 }
 </style>
