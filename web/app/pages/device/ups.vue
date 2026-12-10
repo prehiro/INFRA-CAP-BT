@@ -16,6 +16,10 @@ const loading = ref(true)
 const busy = ref(false)
 const loadError = ref('')
 const query = ref('')
+// Header sort, same pattern as PC Ledger / Sato Printer: default "No" asc = register order as loaded.
+type UpsSortKey = 'no' | 'brand' | 'model' | 'serialNumber' | 'location' | 'assetType'
+const sortKey = ref<UpsSortKey>('no')
+const sortDir = ref<'asc' | 'desc'>('asc')
 
 const showEditor = ref(false)
 const editingId = ref<number | null>(null)
@@ -102,12 +106,25 @@ function formatStamp(value: string): string {
   return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+function toggleSort(key: UpsSortKey) {
+  if (sortKey.value === key) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  else { sortKey.value = key; sortDir.value = 'asc' }
+}
+
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return units.value
-  return units.value.filter((u) =>
-    [u.brand, u.model, u.serialNumber, u.location, u.assetType].some((v) => (v || '').toLowerCase().includes(q))
-  )
+  const list = !q
+    ? [...units.value]
+    : units.value.filter((u) =>
+        [u.brand, u.model, u.serialNumber, u.location, u.assetType].some((v) => (v || '').toLowerCase().includes(q))
+      )
+  const key = sortKey.value
+  const dir = sortDir.value === 'asc' ? 1 : -1
+  const order = new Map(units.value.map((u, i) => [u.id, i]))
+  return list.sort((a, b) => {
+    if (key === 'no') return ((order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)) * dir
+    return String(a[key] ?? '').localeCompare(String(b[key] ?? ''), undefined, { sensitivity: 'base', numeric: true }) * dir
+  })
 })
 
 const serialCount = computed(() => new Set(units.value.map((u) => u.serialNumber)).size)
@@ -274,15 +291,27 @@ onMounted(load)
           <div class="max-h-[70vh] overflow-y-auto overflow-x-auto">
             <table class="w-full min-w-[880px] border-collapse text-sm">
               <thead class="sticky top-0 z-10 bg-elevated">
-                <tr class="border-b border-default text-[11px] uppercase tracking-wider text-muted">
-                  <th class="w-16 px-3 py-2.5 text-left font-semibold">No</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">Brand</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">Model</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">SN</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">Location</th>
+                <tr class="border-b border-default text-[11px] uppercase tracking-wider text-primary">
+                  <th class="w-16 cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'no' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('no')">
+                    <span class="inline-flex min-w-0 items-center gap-1">No<UIcon v-if="sortKey === 'no'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'brand' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('brand')">
+                    <span class="inline-flex min-w-0 items-center gap-1">Brand<UIcon v-if="sortKey === 'brand'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'model' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('model')">
+                    <span class="inline-flex min-w-0 items-center gap-1">Model<UIcon v-if="sortKey === 'model'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'serialNumber' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('serialNumber')">
+                    <span class="inline-flex min-w-0 items-center gap-1">SN<UIcon v-if="sortKey === 'serialNumber'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'location' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('location')">
+                    <span class="inline-flex min-w-0 items-center gap-1">Location<UIcon v-if="sortKey === 'location'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
                   <!-- Sized, not wrapping: the badge is the widest thing in the row and a two-line
                        "Non Fixed Asset" would make every row taller to fit one value. -->
-                  <th class="w-32 px-3 py-2.5 text-left font-semibold">Asset type</th>
+                  <th class="w-32 cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'assetType' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('assetType')">
+                    <span class="inline-flex min-w-0 items-center gap-1">Asset type<UIcon v-if="sortKey === 'assetType'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
                   <th class="w-28 px-3 py-2.5 text-right font-semibold">Actions</th>
                 </tr>
               </thead>

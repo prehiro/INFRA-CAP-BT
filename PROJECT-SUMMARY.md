@@ -10176,3 +10176,16 @@ VERIFIED di browser sungguhan: SN asc/desc membalik urutan serial dengan benar +
 berubah + maskImage ikon panah ter-render (data URL, offline aman); Location asc alfabetis;
 Status asc menaruh satu-satunya Maintained (DE102997ss) di paling atas; klik No mengembalikan
 urutan awal persis.
+
+### Header aksen + sort di tabel UPS (2026-12-10 lanjut)
+
+HIRO: "sesuaikan dengan warna aksen. begitujuga header ups aplikasikan sort". Header Sato:
+tr thead text-muted -> text-primary mengikuti keputusan final PC Ledger (semua header memakai
+--ui-primary, kolom tersort ditandai panah saja). Perlakuan yang sama diterapkan ke UPS:
+state sortKey/sortDir + toggleSort (pola PC Ledger/Sato), kolom No/Brand/Model/SN/Location/
+Asset type bisa disort (localeCompare base+numeric, No = urutan register), header UPS ikut
+text-primary. Actions di kedua page tetap bukan kolom sort.
+VERIFIED live di kedua page: computed color header rgb(0,220,130) = aksen theme di Sato dan
+UPS; UPS SN asc/desc membalik urutan dengan aria-sort berubah, Brand asc menaruh APC pertama,
+Asset type asc menaruh Fixed Asset pertama; screenshot mengonfirmasi label header hijau
+dengan caret sort aktif di kolom Asset Type.

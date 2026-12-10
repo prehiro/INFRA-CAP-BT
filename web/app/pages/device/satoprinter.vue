@@ -556,7 +556,7 @@ onMounted(load)
           <div class="max-h-[70vh] overflow-y-auto overflow-x-auto">
             <table class="w-full min-w-[880px] border-collapse text-sm">
               <thead class="sticky top-0 z-10 bg-elevated">
-                <tr class="border-b border-default text-[11px] uppercase tracking-wider text-muted">
+                <tr class="border-b border-default text-[11px] uppercase tracking-wider text-primary">
                   <th class="w-16 cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'no' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('no')">
                     <span class="inline-flex min-w-0 items-center gap-1">No<UIcon v-if="sortKey === 'no'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
                   </th>
