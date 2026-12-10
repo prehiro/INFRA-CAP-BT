@@ -10108,3 +10108,27 @@ VERIFIED: API printer temp - recorded (tasksDone 2, changed berisi 3 kunci maint
 edit biasa (changed hanya location), cleared (tasksDone 0) - lalu dihapus, entry auditnya
 tetap ada sebagai bahan demo; browser sungguhan: chip "Printer updated" memfilter, dialog
 entry Recorded maintenance menampilkan kartu lengkap dengan badge dan tag CHANGED benar.
+
+### Export Excel Sato Printer (2026-12-10 lanjut)
+
+HIRO: "buat fitur export excel, design yang keren dan kreatif ui/ux nya". Halaman Sato Printer
+belum punya export sama sekali (PC Ledger/Factory PC/CCTV/Handover sudah punya, pola tombol
+soft "Excel" + ToolbarStrokeIcon + loading). Ditambahkan tombol Excel di toolbar yang sama
+(visible untuk semua role yang bisa melihat page, sebelum Add printer), mengexport daftar
+YANG TERLIHAT (visible = hasil search, nama file + suffix _filtered bila sedang filter).
+Sheet design (ExcelJS dynamic import, mengikuti bahasa visual register lain): title band
+gelap SATO PRINTER REGISTER, baris konteks (tanggal export, jumlah, filter aktif), summary
+strip rich-text berwarna Maintained/Not maintained/Overdue, header uppercase freeze pane +
+autoFilter, baris banded dengan border tipis, sel status ditint seperti pill di layar,
+Tasks Done N/6, tanggal Excel asli (dd-mmm-yyyy, bisa di-sort), daftar task selesai dieja
+per printer, penanda amber khusus di Next Maintenance bila overdue, footer total, print
+setup landscape A4 fit-to-width + footer halaman. Toast "Export ready" seperti register lain.
+VERIFIED live: klik tombol di browser -> toast "16 printers written"; file di Downloads
+dibedah (sharedStrings/sheet XML): title, summary, header, autoFilter, freeze ySplit=4,
+landscape terbukti. Bug nyata tertangkap tes pertama: sheetProperties.pageSetUpPr undefined
+-> fitToPage dipindah ke objek pageSetup. Jalur maintained/overdue/cleared dibuktikan dengan
+2 printer temp (overdue [1,3] -> Maintained 2/6 + task names + style amber beda; cleared ->
+Not Maintained 0/6 "None — checklist cleared"), lalu temp dihapus.
+Catatan data: saat pengerjaan, register berubah oleh aksi HIRO sendiri di UI (audit trail:
+CH101611 terhapus 19:11, S/N 3434343 dibuat 19:38) sehingga export pertama membaca
+Maintained 0 - file setia pada data visible saat diklik, bukan bug exporter.

@@ -14,6 +14,7 @@ const toast = useToast()
 const printers = ref<SatoPrinter[]>([])
 const loading = ref(true)
 const busy = ref(false)
+const exporting = ref(false)
 const loadError = ref('')
 const query = ref('')
 
@@ -259,6 +260,184 @@ async function confirmDelete() {
   }
 }
 
+/**
+ * Export the register AS SEEN (search filter applied) as a print-ready sheet: dark title band,
+ * a summary strip that counts maintained / not maintained / overdue at a glance, frozen +
+ * filterable header, banded rows, status cells tinted like the on-screen pill, real Excel
+ * dates, and the completed checklist spelled out per printer. "Overdue" (next maintenance
+ * already passed) is the one fact the table only shows implicitly, so its Next Maintenance
+ * cell gets an amber mark. ExcelJS loads on click only, same as the other registers.
+ */
+async function exportExcel() {
+  const data = visible.value
+  if (!data.length) {
+    toast.add({
+      title: 'Nothing to export',
+      description: query.value.trim() ? `No printers match "${query.value.trim()}".` : 'The register is empty.',
+      icon: 'i-lucide-info',
+      color: 'warning'
+    })
+    return
+  }
+  exporting.value = true
+  try {
+    const ExcelJS = (await import('exceljs')).default ?? (await import('exceljs'))
+    const wb = new (ExcelJS as any).Workbook()
+    wb.creator = 'INFRA-CAP'
+    wb.created = new Date()
+
+    const today = new Date()
+    const isOverdue = (p: SatoPrinter) => isMaintained(p) && !!p.nextMaintenanceDate && new Date(p.nextMaintenanceDate) < today
+    const maintainedCount = data.filter(isMaintained).length
+    const overdueCount = data.filter(isOverdue).length
+
+    const ws = wb.addWorksheet('Sato Printers', { views: [{ state: 'frozen', ySplit: 4 }] })
+    ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    ws.pageMargins = { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
+    ws.oddFooter = { center: { text: 'INFRA-CAP · Sato Printer Register · Page &P of &N', size: 9 } }
+    ws.printTitlesRow = '1:4'
+    const WIDTHS = [6, 18, 16, 22, 20, 17, 12, 15, 15, 46]
+    WIDTHS.forEach((w: number, i: number) => { ws.getColumn(i + 1).width = w })
+
+    const line = { style: 'thin', color: { argb: 'FFD0D7DE' } }
+    const border = { top: line, left: line, bottom: line, right: line }
+    const darkFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF233D4D' } }
+    const lightFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF3F6' } }
+    const bandFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F6F8' } }
+
+    // --- title band + context lines ---
+    ws.mergeCells(1, 1, 1, WIDTHS.length)
+    const title = ws.getCell(1, 1)
+    title.value = 'SATO PRINTER REGISTER'
+    title.font = { bold: true, size: 15, color: { argb: 'FFFFFFFF' } }
+    title.fill = darkFill
+    title.alignment = { vertical: 'middle', indent: 1 }
+    ws.getRow(1).height = 28
+
+    ws.mergeCells(2, 1, 2, WIDTHS.length)
+    const sub = ws.getCell(2, 1)
+    const day = today.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    sub.value = `INFRA-CAP · Exported ${day} · ${data.length} printer${data.length === 1 ? '' : 's'}${query.value.trim() ? ` · Filtered by "${query.value.trim()}"` : ''}`
+    sub.font = { size: 10, italic: true, color: { argb: 'FF5B6B7A' } }
+    sub.fill = lightFill
+    sub.alignment = { vertical: 'middle', indent: 1 }
+    ws.getRow(2).height = 19
+
+    ws.mergeCells(3, 1, 3, WIDTHS.length)
+    const sum = ws.getCell(3, 1)
+    sum.value = {
+      richText: [
+        { font: { bold: true, color: { argb: 'FF0B7A43' } }, text: `Maintained: ${maintainedCount}    ` },
+        { font: { bold: true, color: { argb: 'FFB42318' } }, text: `Not maintained: ${data.length - maintainedCount}    ` },
+        { font: { bold: true, color: { argb: 'FFB54708' } }, text: `Overdue: ${overdueCount}` }
+      ]
+    }
+    sum.fill = lightFill
+    sum.alignment = { vertical: 'middle', indent: 1 }
+    ws.getRow(3).height = 19
+
+    // --- header (row 4) ---
+    const headers = ['No', 'Model', 'Serial Number', 'Location', 'PIC', 'Maintenance Status', 'Tasks Done', 'Last Maintenance', 'Next Maintenance', 'Completed Tasks']
+    headers.forEach((h, i) => {
+      const c = ws.getCell(4, i + 1)
+      c.value = h.toUpperCase()
+      c.font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } }
+      c.fill = darkFill
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+      c.border = border
+    })
+    ws.getRow(4).height = 32
+    ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: headers.length } }
+
+    // --- data (row 5+) ---
+    data.forEach((p, i) => {
+      const r = 5 + i
+      ws.getRow(r).height = 30
+      const doneIds = maintenanceDoneIds(p)
+      const doneTasks = maintenanceChecklist.value.filter(t => doneIds.includes(t.id))
+      const maintained = isMaintained(p)
+      const band = i % 2 === 1 ? bandFill : undefined
+      const set = (col: number, value: unknown) => {
+        const c = ws.getCell(r, col)
+        c.value = value as any
+        c.border = border
+        c.font = { size: 11 }
+        if (band) c.fill = band
+        return c
+      }
+
+      set(1, i + 1).alignment = { horizontal: 'center', vertical: 'middle' }
+      set(2, p.model).font = { size: 11, bold: true }
+      set(3, p.serialNumber)
+      set(4, p.location).alignment = { vertical: 'middle', wrapText: true }
+      set(5, p.pic).alignment = { vertical: 'middle', wrapText: true }
+
+      const status = set(6, maintained ? 'Maintained' : 'Not Maintained')
+      status.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+      status.font = { size: 11, bold: true, color: { argb: maintained ? 'FF0B7A43' : 'FFB42318' } }
+      status.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: maintained ? 'FFD9F2E3' : 'FFFDE3E3' } }
+
+      set(7, p.maintenanceChecklistJson != null ? `${doneIds.length}/6` : '—').alignment = { horizontal: 'center', vertical: 'middle' }
+
+      const dateCell = (col: number, iso: string | null) => {
+        const c = set(col, iso ? new Date(iso) : '—')
+        if (iso) c.numFmt = 'dd-mmm-yyyy'
+        else c.font = { size: 11, color: { argb: 'FF5B6B7A' } }
+        c.alignment = { horizontal: 'center', vertical: 'middle' }
+        return c
+      }
+      dateCell(8, p.lastMaintenanceDate)
+      const next = dateCell(9, p.nextMaintenanceDate)
+      if (isOverdue(p)) {
+        next.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE8C2' } }
+        next.font = { size: 11, bold: true, color: { argb: 'FFB54708' } }
+      }
+
+      const tasks = set(10, p.maintenanceChecklistJson == null
+        ? 'Not recorded'
+        : doneTasks.length
+          ? doneTasks.map(t => t.description).join('; ')
+          : 'None — checklist cleared')
+      tasks.alignment = { vertical: 'middle', wrapText: true }
+    })
+
+    // --- footer totals ---
+    const footRow = 5 + data.length
+    ws.mergeCells(footRow, 1, footRow, WIDTHS.length)
+    const foot = ws.getCell(footRow, 1)
+    foot.value = `Total: ${data.length} printer${data.length === 1 ? '' : 's'} · Maintained ${maintainedCount} · Not maintained ${data.length - maintainedCount} · Overdue ${overdueCount}`
+    foot.font = { bold: true, size: 11, color: { argb: 'FF233D4D' } }
+    foot.fill = lightFill
+    foot.alignment = { vertical: 'middle', indent: 1 }
+    foot.border = border
+    ws.getRow(footRow).height = 22
+
+    const buf = await wb.xlsx.writeBuffer()
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const url = URL.createObjectURL(blob)
+    const stamp = new Date().toISOString().slice(0, 10)
+    const suffix = query.value.trim() ? '_filtered' : ''
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `sato-printer-register_${stamp}${suffix}.xlsx`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+    toast.add({
+      title: 'Export ready',
+      description: `${data.length} printer${data.length === 1 ? '' : 's'} written to sato-printer-register_${stamp}${suffix}.xlsx`,
+      icon: 'i-lucide-file-spreadsheet',
+      color: 'primary'
+    })
+  } catch (e) {
+    console.error('[sato-printer export]', e)
+    toast.add({ title: 'Export failed', description: String((e as Error)?.message ?? e), icon: 'i-lucide-triangle-alert', color: 'error' })
+  } finally {
+    exporting.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -297,6 +476,17 @@ onMounted(load)
                   <UButton color="neutral" variant="link" icon="i-lucide-x" size="xs" aria-label="Clear search" @click="query = ''" />
                 </template>
               </UInput>
+
+              <UButton
+                color="soft"
+                label="Excel"
+                :loading="exporting"
+                :disabled="loading || !printers.length"
+                class="toolbar-line-hover toolbar-line-hover--excel"
+                @click="exportExcel"
+              >
+                <template #leading><ToolbarStrokeIcon :name="exporting ? 'loading' : 'excel'" /></template>
+              </UButton>
 
               <UButton
                 v-if="isAdmin"
