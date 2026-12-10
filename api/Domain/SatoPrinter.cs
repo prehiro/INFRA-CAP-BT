@@ -21,5 +21,11 @@ public class SatoPrinter
     /// <summary>Person in charge of the printer, as written on the sheet ("Tria", "Mey / Fandi").</summary>
     public string Pic { get; set; } = string.Empty;
 
+    /// <summary>Date of last maintenance, or null if never maintained.</summary>
+    public DateTime? LastMaintenanceDate { get; set; }
+
+    /// <summary>Date of next scheduled maintenance (6 months after last maintenance).</summary>
+    public DateTime? NextMaintenanceDate { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

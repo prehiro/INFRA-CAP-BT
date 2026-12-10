@@ -22,6 +22,13 @@ const editingId = ref<number | null>(null)
 const formError = ref('')
 const draft = reactive<SatoPrinterInput>({ model: '', serialNumber: '', location: '', pic: '' })
 
+const showDelete = ref(false)
+const deleteTarget = ref<SatoPrinter | null>(null)
+
+const showView = ref(false)
+const viewTarget = ref<SatoPrinter | null>(null)
+
+
 /**
  * Model, Location and PIC are typed by hand today, and the register already holds the usual
  * spellings - so all three get the same SuggestInput treatment the UPS form gives Brand/Model:
@@ -47,11 +54,67 @@ const modelSuggestions = computed(() => valueSuggestions(printers.value.map(p =>
 const locationSuggestions = computed(() => valueSuggestions(printers.value.map(p => p.location)))
 const picSuggestions = computed(() => valueSuggestions(printers.value.map(p => p.pic)))
 
-const showDelete = ref(false)
-const deleteTarget = ref<SatoPrinter | null>(null)
+const showMaintenanceChecklist = ref(false)
+const maintenanceTarget = ref<SatoPrinter | null>(null)
+const showMaintenanceDetails = ref(false)
+const maintenanceChecklist = ref([
+  { id: 1, description: 'Clean printer head', completed: false },
+  { id: 2, description: 'Check label media', completed: false },
+  { id: 3, description: 'Inspect cables and connections', completed: false },
+  { id: 4, description: 'Test print functionality', completed: false },
+  { id: 5, description: 'Update firmware if needed', completed: false },
+  { id: 6, description: 'Check for error messages', completed: false },
+])
 
-const showView = ref(false)
-const viewTarget = ref<SatoPrinter | null>(null)
+function openMaintenanceChecklist(printer: SatoPrinter) {
+  maintenanceTarget.value = printer
+  maintenanceChecklist.value.forEach(task => { task.completed = false })
+  showMaintenanceChecklist.value = true
+}
+
+function openMaintenanceDetails(printer: SatoPrinter) {
+  maintenanceTarget.value = printer
+  showMaintenanceDetails.value = true
+}
+
+function formatDate(dateString: string | null): string {
+  if (!dateString) return '-'
+  const d = new Date(dateString)
+  if (Number.isNaN(d.getTime())) return '-'
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+async function saveMaintenanceChecklist() {
+  if (!maintenanceTarget.value || !isAdmin.value) return
+  
+  const printerId = maintenanceTarget.value.id
+  const today = new Date()
+  const nextMaintenance = new Date(today)
+  nextMaintenance.setMonth(today.getMonth() + 6) // 6 months from now
+  
+  // Update the printer with maintenance dates
+  try {
+    const updatedPrinter = await apiUpdateSatoPrinter(printerId, {
+      model: maintenanceTarget.value.model,
+      serialNumber: maintenanceTarget.value.serialNumber,
+      location: maintenanceTarget.value.location,
+      pic: maintenanceTarget.value.pic,
+      lastMaintenanceDate: today.toISOString(),
+      nextMaintenanceDate: nextMaintenance.toISOString()
+    })
+    
+    // Update the local array
+    const index = printers.value.findIndex(p => p.id === printerId)
+    if (index >= 0) {
+      printers.value[index] = updatedPrinter
+    }
+    
+    toast.add({ title: 'Maintenance completed', color: 'primary' })
+    showMaintenanceChecklist.value = false
+  } catch (e) {
+    toast.add({ title: 'Failed to save maintenance', description: message(e), color: 'error' })
+  }
+}
 
 /** "08 Dec 2026, 15:00" - the register's registration stamp, read-only in the details dialog. */
 function formatStamp(value: string): string {
@@ -232,6 +295,7 @@ onMounted(load)
                   <th class="px-3 py-2.5 text-left font-semibold">SN</th>
                   <th class="px-3 py-2.5 text-left font-semibold">Location</th>
                   <th class="px-3 py-2.5 text-left font-semibold">PIC</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Maintenance Status</th>
                   <th class="w-28 px-3 py-2.5 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
@@ -246,6 +310,22 @@ onMounted(load)
                   <td class="px-3 py-2.5 font-mono text-xs text-default">{{ printer.serialNumber }}</td>
                   <td class="px-3 py-2.5 text-default">{{ printer.location }}</td>
                   <td class="px-3 py-2.5 text-default">{{ printer.pic }}</td>
+                  <td class="px-3 py-2.5 text-sm">
+                    <div class="flex items-center gap-2">
+                      <span :class="printer.lastMaintenanceDate ? 'text-green-500' : 'text-red-500'">
+                        {{ printer.lastMaintenanceDate ? 'Maintained' : 'Not Maintained' }}
+                      </span>
+                      <UButton
+                        v-if="printer.lastMaintenanceDate"
+                        size="2xs"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-lucide-calendar"
+                        :title="`Last maintenance: ${formatDate(printer.lastMaintenanceDate)}`"
+                        @click="openMaintenanceDetails(printer)"
+                      />
+                    </div>
+                  </td>
                   <td class="px-3 py-1.5">
                     <div class="flex justify-end gap-1">
                       <!-- Native xs ghost buttons, the same construction (and icon animations) as the UPS
@@ -287,6 +367,22 @@ onMounted(load)
                         @click="askDelete(printer)"
                       >
                         <TrashBinIcon class="size-4" data-slot="leadingIcon" />
+                      </button>
+                      <button
+                        type="button"
+                        data-slot="base"
+                        class="inline-flex items-center rounded-md p-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10 active:bg-primary/10 focus-visible:outline-3 maintenance-check-hover"
+                        :aria-label="`Maintenance checklist for ${printer.serialNumber}`"
+                        title="Maintenance Checklist"
+                        @click="openMaintenanceChecklist(printer)"
+                      >
+                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z" />
+                          <path d="M14 2v6h6" />
+                          <path d="M16 13H8" />
+                          <path d="M16 17H8" />
+                          <path d="M10 9H9" />
+                        </svg>
                       </button>
                     </div>
                   </td>
@@ -404,6 +500,105 @@ onMounted(load)
                 </UButton>
               </div>
             </form>
+          </div>
+        </template>
+      </UModal>
+
+      <!-- ---------------- maintenance checklist ---------------- -->
+      <UModal v-model:open="showMaintenanceChecklist" :ui="{ content: 'w-full max-w-lg network-modal-glow' }">
+        <template #content>
+          <div v-if="maintenanceTarget" class="flex flex-col">
+            <div class="flex items-center gap-3 border-b border-default px-5 py-4">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z" />
+                  <path d="M14 2v6h6" />
+                  <path d="M16 13H8" />
+                  <path d="M16 17H8" />
+                  <path d="M10 9H9" />
+                </svg>
+              </span>
+              <div class="min-w-0 flex-1">
+                <h2 class="text-sm font-semibold leading-tight">Maintenance Checklist</h2>
+                <p class="text-xs text-muted">{{ maintenanceTarget.model }} · {{ maintenanceTarget.serialNumber }}</p>
+              </div>
+              <button
+                type="button"
+                class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error"
+                aria-label="Close maintenance checklist"
+                @click="showMaintenanceChecklist = false"
+              >
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </div>
+
+            <div class="px-5 pb-4 pt-4">
+              <div class="mb-4 flex items-center justify-between">
+                <h3 class="text-sm font-medium">Maintenance Tasks</h3>
+                <span class="text-xs text-muted">{{ maintenanceChecklist.length }} tasks</span>
+              </div>
+
+              <div class="space-y-3">
+                <div v-for="task in maintenanceChecklist" :key="task.id" class="flex items-center gap-3">
+                  <UCheckbox v-model="task.completed" :disabled="!isAdmin" />
+                  <span :class="task.completed ? 'text-muted line-through' : 'text-default'">{{ task.description }}</span>
+                </div>
+              </div>
+
+              <div class="mt-6 flex items-center justify-between">
+                <div class="text-xs text-muted">
+                  <span v-if="maintenanceTarget.lastMaintenanceDate">Last maintenance: {{ formatDate(maintenanceTarget.lastMaintenanceDate) }}</span>
+                  <span v-else class="text-red-500">No maintenance recorded yet</span>
+                </div>
+                <UButton
+                  color="primary"
+                  variant="solid"
+                  :label="maintenanceTarget.lastMaintenanceDate ? 'Update Maintenance' : 'Complete Maintenance'"
+                  :disabled="!isAdmin"
+                  @click="saveMaintenanceChecklist"
+                />
+              </div>
+            </div>
+          </div>
+        </template>
+      </UModal>
+
+      <!-- ---------------- maintenance details ---------------- -->
+      <UModal v-model:open="showMaintenanceDetails" :ui="{ content: 'w-full max-w-md network-modal-glow' }">
+        <template #content>
+          <div v-if="maintenanceTarget" class="flex flex-col">
+            <div class="flex items-center gap-3 border-b border-default px-5 py-4">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z" />
+                  <path d="M14 2v6h6" />
+                  <path d="M16 13H8" />
+                  <path d="M16 17H8" />
+                  <path d="M10 9H9" />
+                </svg>
+              </span>
+              <div class="min-w-0 flex-1">
+                <h2 class="text-sm font-semibold leading-tight">Maintenance Details</h2>
+                <p class="text-xs text-muted">{{ maintenanceTarget.model }} · {{ maintenanceTarget.serialNumber }}</p>
+              </div>
+              <button
+                type="button"
+                class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-error/10 hover:text-error focus-visible:outline-2 focus-visible:outline-error"
+                aria-label="Close maintenance details"
+                @click="showMaintenanceDetails = false"
+              >
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </div>
+
+            <div class="px-5 pb-5 pt-4">
+              <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg bg-elevated/60 p-3 text-xs ring-1 ring-inset ring-default">
+                <dt class="text-muted">Last Maintenance</dt>
+                <dd class="truncate">{{ maintenanceTarget.lastMaintenanceDate ? formatDate(maintenanceTarget.lastMaintenanceDate) : 'Not recorded yet' }}</dd>
+                <dt class="text-muted">Next Maintenance</dt>
+                <dd class="truncate">{{ maintenanceTarget.nextMaintenanceDate ? formatDate(maintenanceTarget.nextMaintenanceDate) : 'Not scheduled' }}</dd>
+              </dl>
+            </div>
           </div>
         </template>
       </UModal>

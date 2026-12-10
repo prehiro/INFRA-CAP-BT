@@ -239,7 +239,12 @@ export interface SatoPrinter {
   serialNumber: string
   location: string
   pic: string
+  lastMaintenanceDate: string | null
+  nextMaintenanceDate: string | null
   createdAt: string
 }
 
-export type SatoPrinterInput = Omit<SatoPrinter, 'id' | 'createdAt'>
+export type SatoPrinterInput = Omit<SatoPrinter, 'id' | 'createdAt' | 'lastMaintenanceDate' | 'nextMaintenanceDate'> & {
+  lastMaintenanceDate?: string | null
+  nextMaintenanceDate?: string | null
+}

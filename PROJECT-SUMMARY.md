@@ -10010,3 +10010,30 @@ ternyata `<style>` polos (bukan scoped), jadi selector :deep()/:global() tidak d
 menjadi CSS invalid yang dibuang diam-diam - selector polos lewat kelas unik yang benar.
 
 VERIFIED browser: SATO Printer 17x17, PC Ledger/Factory PC/UPS tetap 20x20.
+
+### Sato Printer maintenance checklist diperbaiki (2026-12-10)
+
+Sesi sebelumnya meninggalkan page 500: blok maintenance ter-inject 3x ke satoprinter.vue
+(`showMaintenanceChecklist` declared 2x, open/saveMaintenanceChecklist dobel function-vs-const)
+sambil menghapus deklarasi asli showView/viewTarget/showDelete/deleteTarget.
+Root cause di web/dev-server.err: "[vue/compiler-sfc] Identifier 'showMaintenanceChecklist'
+has already been declared".
+
+Perbaikan:
+- Tinggalkan SATU blok maintenance (yang typed, pakai apiUpdateSatoPrinter dari useApi);
+  kembalikan deklarasi showView/showDelete yang terhapus; reset checklist saat modal dibuka.
+- Controller: List/Get/ToDto sekarang memproyeksikan Last/NextMaintenanceDate (sebelumnya tidak
+  pernah terkirim ke frontend, status selalu "Not Maintained"); Update hanya menimpa tanggal
+  kalau dikirim (form edit biasa tidak mengirimnya, tidak lagi meng-null-kan riwayat).
+- Types: SatoPrinterInput dibuat dengan last/nextMaintenanceDate OPSIONAL.
+- Migrasi hand-made dibuang (Designer-nya dari model lama yang salah total: AccessPoint/FloorMap/
+  Switch, snapshot tidak ter-update) dan di-regenerate pakai `dotnet ef migrations add
+  AddMaintenanceColumnsToSatoPrinters` (20261210102350): snapshot hanya +6 baris.
+- File backup satoprinter.vue.backup(.temp) dihapus.
+
+VERIFIED: modul satoprinter.vue ter-transform HTTP 200 dari Vite dev (127KB, berisi kode
+maintenance), 0 error vue/compiler-sfc di dev-server.err fresh; Nuxt :3000 menjawab 200.
+BELUM verified end-to-end: SQL dev 192.168.4.3:1433 tidak terjangkau sejak ~17:20
+(Test-NetConnection TCP+ping False), jadi migrasi BELUM ter-apply ke DB dan API belum direstart
+dengan binary baru. Begitu SQL hidup: jalankan restart-dev.ps1 (tanpa -WebOnly) - API start akan
+menjalan MigrateAsync dan menerapkan kolomnya, lalu tes checklist dari UI.
