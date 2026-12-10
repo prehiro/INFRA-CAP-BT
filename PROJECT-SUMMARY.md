@@ -10033,7 +10033,12 @@ Perbaikan:
 
 VERIFIED: modul satoprinter.vue ter-transform HTTP 200 dari Vite dev (127KB, berisi kode
 maintenance), 0 error vue/compiler-sfc di dev-server.err fresh; Nuxt :3000 menjawab 200.
-BELUM verified end-to-end: SQL dev 192.168.4.3:1433 tidak terjangkau sejak ~17:20
-(Test-NetConnection TCP+ping False), jadi migrasi BELUM ter-apply ke DB dan API belum direstart
-dengan binary baru. Begitu SQL hidup: jalankan restart-dev.ps1 (tanpa -WebOnly) - API start akan
-menjalan MigrateAsync dan menerapkan kolomnya, lalu tes checklist dari UI.
+UPDATE (2026-12-10 lanjut): SQL ternyata hidup; yang putus adalah routing PC ini - dua default
+gateway (WiFi 10.71.103.220 metric 45 menang atas LAN rumah 192.168.2.1 metric 281) membuat
+traffic ke 192.168.4.3 salah belok lewat WiFi. Dipasang host-route persisten-sampai-reboot
+192.168.4.3/32 via 192.168.2.1 (UAC, dipilih HIRO) dan SQL :1433 langsung tembus.
+`dotnet ef database update` menerapkan 20261210102350_AddMaintenanceColumnsToSatoPrinters;
+restart stack penuh bersih (API ready, page 200, proxy 401). VERIFIED end-to-end via API dengan
+printer temp ZZTESTMAINT01 (lalu dihapus, register kembali 16): PUT checklist menyimpan
+last/next (2026-12-10 -> 2027-06-10), edit biasa TANPA tanggal mempertahankan keduanya di GET,
+List memuat field maintenance, modul Vue ter-transform 200, 0 error compiler di log fresh.
