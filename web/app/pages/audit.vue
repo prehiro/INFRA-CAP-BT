@@ -51,6 +51,10 @@ const ACTIONS = [
   { value: 'ups_create', label: 'UPS added', icon: 'i-lucide-battery-charging', tone: 'text-primary' },
   { value: 'ups_update', label: 'UPS updated', icon: 'i-lucide-battery-charging', tone: 'text-info' },
   { value: 'ups_delete', label: 'UPS removed', icon: 'i-lucide-battery-charging', tone: 'text-error' },
+  // The SATO printer register is its own table too - same family treatment as UPS.
+  { value: 'sato_printer_create', label: 'Printer added', icon: 'i-lucide-printer', tone: 'text-primary' },
+  { value: 'sato_printer_update', label: 'Printer updated', icon: 'i-lucide-printer', tone: 'text-info' },
+  { value: 'sato_printer_delete', label: 'Printer removed', icon: 'i-lucide-printer', tone: 'text-error' },
   // Floor plans and their markers. A delete is reversible, so the pair reads as remove/restore.
   { value: 'ap_floor_delete', label: 'Floor plan deleted', icon: 'i-lucide-trash-2', tone: 'text-error' },
   { value: 'ap_floor_restore', label: 'Floor plan restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
@@ -242,6 +246,76 @@ const upsUnit = computed(() => {
     }
   } catch {
     return null
+  }
+})
+
+/**
+ * A SATO printer entry's card, same pattern as UPS: the register is standalone with a hard
+ * delete, so model/serial/PIC/location live in the entry. Maintenance is part of that identity
+ * since the checklist flow landed on the update endpoint - an entry whose maintenance keys moved
+ * is a maintenance recording, and the card says so instead of reading like a plain edit.
+ * Entries written before maintenance was tracked simply lack those keys and fall back to the
+ * identity rows.
+ */
+const SATO_PRINTER_ACTIONS = ['sato_printer_create', 'sato_printer_update', 'sato_printer_delete']
+const isSatoPrinterAction = computed(() => SATO_PRINTER_ACTIONS.includes(detailTarget.value?.action ?? ''))
+
+const satoUnit = computed(() => {
+  const raw = detailTarget.value?.detailsJson
+  if (!raw) return null
+  try {
+    const d = JSON.parse(raw)
+    if (!d || typeof d !== 'object') return null
+    const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '')
+    const changed = Array.isArray(d.changed) ? d.changed.map((c: unknown) => String(c)) : []
+    const maintKeys = ['lastMaintenanceDate', 'nextMaintenanceDate', 'maintenanceChecklistJson']
+    const maintenanceChanged = changed.some(k => maintKeys.includes(k))
+    let tasksDone: number | null = null
+    if (typeof d.maintenanceTasksDone === 'number') tasksDone = d.maintenanceTasksDone
+    else if (typeof d.maintenanceChecklistJson === 'string' && d.maintenanceChecklistJson.trim()) {
+      try {
+        const ids = JSON.parse(d.maintenanceChecklistJson)
+        if (Array.isArray(ids)) tasksDone = ids.filter(v => typeof v === 'number').length
+      } catch { tasksDone = null }
+    }
+    const stamp = (v: unknown) => { const s = str(v); return s ? dateTime(s) : '' }
+    const rows: UpsRow[] = [
+      { label: 'Model', value: str(d.model), changed: changed.includes('model') },
+      { label: 'Serial number', value: str(d.serialNumber), changed: changed.includes('serialNumber') },
+      { label: 'Location', value: str(d.location), changed: changed.includes('location') },
+      { label: 'PIC', value: str(d.pic), changed: changed.includes('pic') },
+      { label: 'Last maintenance', value: stamp(d.lastMaintenanceDate), changed: changed.includes('lastMaintenanceDate') },
+      { label: 'Next maintenance', value: stamp(d.nextMaintenanceDate), changed: changed.includes('nextMaintenanceDate') },
+      {
+        label: 'Checklist tasks',
+        value: tasksDone !== null ? `${tasksDone} of 6 tasks done` : '',
+        changed: changed.includes('maintenanceChecklistJson')
+      }
+    ]
+    return {
+      model: str(d.model),
+      serialNumber: str(d.serialNumber),
+      rows: rows.filter(r => r.value || r.changed),
+      maintenanceChanged,
+      maintenanceCleared: tasksDone === 0 && (changed.includes('maintenanceChecklistJson') || changed.includes('lastMaintenanceDate'))
+    }
+  } catch {
+    return null
+  }
+})
+
+const satoMeta = computed(() => {
+  switch (detailTarget.value?.action) {
+    case 'sato_printer_create':
+      return { icon: 'i-lucide-printer', tile: 'bg-primary/10 text-primary ring-primary/25', badge: 'Added', badgeCls: 'bg-primary/10 text-primary ring-primary/20' }
+    case 'sato_printer_update':
+      // A maintenance recording is the event the reader is actually looking for in this trail,
+      // so it badges as maintenance rather than as a generic update.
+      return satoUnit.value?.maintenanceChanged
+        ? { icon: 'i-lucide-printer', tile: 'bg-primary/10 text-primary ring-primary/25', badge: satoUnit.value.maintenanceCleared ? 'Maintenance cleared' : 'Maintenance recorded', badgeCls: 'bg-primary/10 text-primary ring-primary/20' }
+        : { icon: 'i-lucide-printer', tile: 'bg-info/10 text-info ring-info/25', badge: 'Updated', badgeCls: 'bg-info/10 text-info ring-info/20' }
+    default:
+      return { icon: 'i-lucide-printer', tile: 'bg-error/10 text-error ring-error/20', badge: 'Removed', badgeCls: 'bg-error/10 text-error ring-error/20' }
   }
 })
 
@@ -1108,6 +1182,47 @@ onMounted(() => {
                   <p class="border-t border-default px-3 py-2 text-[11px] leading-relaxed text-dimmed">
                     <template v-if="detailTarget.action === 'ups_delete'">The register row is deleted outright, so this entry is the only record left of the unit.</template>
                     <template v-else>Identity is kept in the entry, so the unit stays identifiable even after it leaves the register.</template>
+                  </p>
+                </div>
+              </template>
+              <!-- The SATO printer register keeps its identity in the entry too (hard delete), and
+                   since the checklist flow shares the update endpoint, the card also carries the
+                   maintenance state the save recorded - dates and ticks at that moment. -->
+              <template v-else-if="isSatoPrinterAction && satoUnit">
+                <div class="overflow-hidden rounded-lg ring-1 ring-inset ring-default">
+                  <div class="flex items-start gap-3 border-b border-default bg-elevated/50 px-3 py-2.5">
+                    <span class="audit-modal-tile mt-0.5 grid size-7 shrink-0 place-items-center rounded-md ring-1 ring-inset" :class="satoMeta.tile">
+                      <UIcon :name="satoMeta.icon" class="audit-card-icon size-3.5" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-xs font-semibold text-default">{{ satoUnit.model || 'SATO printer' }}</p>
+                      <p class="truncate text-[11px] text-muted">S/N <span class="font-mono">{{ satoUnit.serialNumber || '—' }}</span></p>
+                    </div>
+                    <span class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset" :class="satoMeta.badgeCls">
+                      {{ satoMeta.badge }}
+                    </span>
+                  </div>
+                  <dl v-if="satoUnit.rows.length" class="divide-y divide-default/60">
+                    <div
+                      v-for="(r, i) in satoUnit.rows"
+                      :key="r.label"
+                      class="audit-modal-row grid grid-cols-[minmax(0,8rem)_1fr] items-start gap-3 px-3 py-1.5 transition-colors hover:bg-elevated/30"
+                      :style="{ '--i': i }"
+                    >
+                      <dt class="text-[11px] uppercase leading-5 tracking-wide text-dimmed">{{ r.label }}</dt>
+                      <dd class="flex min-w-0 items-start gap-2">
+                        <span class="min-w-0 flex-1 break-all font-mono text-xs leading-5 text-default">{{ r.value || '—' }}</span>
+                        <span v-if="r.changed" class="mt-0.5 shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-primary ring-1 ring-inset ring-primary/25">
+                          Changed
+                        </span>
+                      </dd>
+                    </div>
+                  </dl>
+                  <p class="border-t border-default px-3 py-2 text-[11px] leading-relaxed text-dimmed">
+                    <template v-if="detailTarget.action === 'sato_printer_delete'">The register row is deleted outright, so this entry is the only record left of the printer.</template>
+                    <template v-else-if="satoUnit.maintenanceCleared">The checklist was cleared with every task unticked, so the printer reads Not Maintained from this entry on.</template>
+                    <template v-else-if="satoUnit.maintenanceChanged">Recorded from the maintenance checklist flow - dates and tick count are the state at the moment of saving.</template>
+                    <template v-else>Identity is kept in the entry, so the printer stays identifiable even after it leaves the register.</template>
                   </p>
                 </div>
               </template>

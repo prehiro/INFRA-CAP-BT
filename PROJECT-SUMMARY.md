@@ -10088,3 +10088,23 @@ modal = 8 animasi (entrance+glyph+6 row), modal 397px scroll==client (footer tid
 klaim clipping di screenshot = tepi viewport harness 764x429), hover mouse asli pada X ->
 computed transform rotate(90deg); screenshot: 6/6 task tercentang restored, pill status
 terlihat di tabel).
+
+### Enhance UI/UX Log Audit entry Sato Printer (2026-12-10 lanjut)
+
+HIRO: "enhance ui ux log audit sato printer". Temuan awal: entry sato_printer_* tidak ada di
+katalog aksi audit.vue (label mentah "sato printer update", tidak ada chip filter), dan lebih
+buruk summary/details update hanya membandingkan 4 field identitas - simpan checklist tercatat
+sebagai "Updated ... in the register" dengan changed [] persis seperti edit kosong.
+Perbaikan backend (SatoPrintersController): Identity ikut memuat last/nextMaintenanceDate +
+maintenanceChecklistJson; details update menambah tanggal, JSON checklist, maintenanceTasksDone;
+summary dibedakan - "Recorded maintenance for ..." / "Cleared maintenance for ..." / edit biasa
+tetap "Updated ... in the register".
+Perbaikan frontend (audit.vue, pola kartu UPS yang sudah ada): tambah 3 chip kategori
+Printer added/updated/removed (ikon lucide:printer sudah di clientBundle); dialog detail dapat
+kartu khusus Sato (model, S/N, location, PIC, last/next maintenance terformat, "N of 6 tasks
+done", tag Changed per field yang bergerak, badge "Maintenance recorded"/"Maintenance cleared"
+khusus entry maintenance). Entry lama tanpa kunci maintenance tetap terbaca via fallback.
+VERIFIED: API printer temp - recorded (tasksDone 2, changed berisi 3 kunci maintenance),
+edit biasa (changed hanya location), cleared (tasksDone 0) - lalu dihapus, entry auditnya
+tetap ada sebagai bahan demo; browser sungguhan: chip "Printer updated" memfilter, dialog
+entry Recorded maintenance menampilkan kartu lengkap dengan badge dan tag CHANGED benar.

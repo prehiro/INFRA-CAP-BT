@@ -112,11 +112,32 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
             .Where(kv => !Equals(before.GetValueOrDefault(kv.Key), kv.Value))
             .Select(kv => kv.Key)
             .ToArray();
+        // A checklist save lands on this same endpoint, so without this the trail cannot tell a
+        // maintenance recording from an ordinary edit - both read "Updated ... in the register"
+        // with an empty change list. The maintenance keys moving is what separates them.
+        var maintenanceChanged = changed.Intersect(new[] { "lastMaintenanceDate", "nextMaintenanceDate", "maintenanceChecklistJson" }).Any();
+        var maintenanceCleared = input.MaintenanceChecklistJson?.Trim() == "[]";
+        var summary = maintenanceCleared
+            ? $"Cleared maintenance for SATO printer {printer.Model} (S/N {printer.SerialNumber})"
+            : maintenanceChanged
+                ? $"Recorded maintenance for SATO printer {printer.Model} (S/N {printer.SerialNumber})"
+                : $"Updated SATO printer {printer.Model} (S/N {printer.SerialNumber}) in the register";
         await audit.LogAsync(
             AuditActions.PrinterUpdate, "SATO printer",
-            $"Updated SATO printer {printer.Model} (S/N {printer.SerialNumber}) in the register",
+            summary,
             username: Username, targetId: printer.Id.ToString(),
-            details: new { serialNumber = printer.SerialNumber, model = printer.Model, location = printer.Location, pic = printer.Pic, changed });
+            details: new
+            {
+                serialNumber = printer.SerialNumber,
+                model = printer.Model,
+                location = printer.Location,
+                pic = printer.Pic,
+                lastMaintenanceDate = printer.LastMaintenanceDate?.ToString("o"),
+                nextMaintenanceDate = printer.NextMaintenanceDate?.ToString("o"),
+                maintenanceChecklistJson = printer.MaintenanceChecklistJson,
+                maintenanceTasksDone = CountMaintenanceTasks(printer.MaintenanceChecklistJson),
+                changed
+            });
         return Ok(ToDto(printer));
     }
 
@@ -183,8 +204,28 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         ["model"] = x.Model,
         ["serialNumber"] = x.SerialNumber,
         ["location"] = x.Location,
-        ["pic"] = x.Pic
+        ["pic"] = x.Pic,
+        ["lastMaintenanceDate"] = x.LastMaintenanceDate?.ToString("o"),
+        ["nextMaintenanceDate"] = x.NextMaintenanceDate?.ToString("o"),
+        ["maintenanceChecklistJson"] = x.MaintenanceChecklistJson
     };
+
+    /// <summary>Ticks recorded in a checklist JSON array; anything unparsable counts as none.</summary>
+    private static int CountMaintenanceTasks(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return 0;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array
+                ? doc.RootElement.EnumerateArray().Count(e => e.ValueKind == System.Text.Json.JsonValueKind.Number)
+                : 0;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return 0;
+        }
+    }
 
     private static object ToDto(SatoPrinter x) => new
     {
