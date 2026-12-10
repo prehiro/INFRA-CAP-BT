@@ -10058,3 +10058,18 @@ modul Vue 200 berisi logic JSON.parse + maintenanceChecklistJson, log Vite 0 err
 Catatan perilaku yang TIDAK diubah: menekan tombol simpan tetap memperbarui tanggal
 last/next maintenance walau hanya sebagian box tercentang - centang = catatan task apa yang
 dikerjakan pada maintenance itu.
+
+### Redesign kolom Maintenance Status + untick semua = Not Maintained (2026-12-10 lanjut)
+
+Kolom status di tabel Sato Printer didesain ulang: teks polos text-green-500/text-red-500
+diganti pill tematik (dot + label, bg/ring primary untuk Maintained, error untuk Not Maintained,
+mengikuti accent aplikasi) + hitungan task "N/6" muted di sebelahnya bila checklist pernah
+tercatat; tombol kalender detail menjadi native button SVG inline gaya row-action lain.
+Status sekarang diturunkan dari centangan tersimpan (isMaintained): checklist tercatat dan
+isinya kosong = Not Maintained; belum pernah tercatat = fallback ke tanggal (row legacy).
+Backend selaras: PUT dengan MaintenanceChecklistJson "[]" membersihkan Last/NextMaintenanceDate
+juga, dan JSON checklist divalidasi harus array (invalid -> 400). Toast simpan membedakan
+"Maintenance completed" vs "Maintenance checklist cleared".
+VERIFIED API printer temp (dihapus lagi, register 16): [1,3]+tanggal -> Maintained; edit biasa
+mempertahankan centangan; "notjson" -> 400; "[]"+tanggal -> json [] dan kedua tanggal null ->
+Not Maintained. Modul Vue 200 berisi pill + isMaintained, log Vite 0 error compiler.

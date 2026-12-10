@@ -66,17 +66,31 @@ const maintenanceChecklist = ref([
   { id: 6, description: 'Check for error messages', completed: false },
 ])
 
+function maintenanceDoneIds(printer: SatoPrinter): number[] {
+  if (!printer.maintenanceChecklistJson) return []
+  try {
+    const parsed = JSON.parse(printer.maintenanceChecklistJson)
+    return Array.isArray(parsed) ? parsed.filter((v): v is number => typeof v === 'number') : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Maintained only when the saved checklist has at least one tick. Once a checklist has been
+ * recorded it is authoritative (all unticked = Not Maintained, even if a date lingered);
+ * rows from before checklist persistence fall back to the date alone.
+ */
+function isMaintained(printer: SatoPrinter): boolean {
+  if (printer.maintenanceChecklistJson != null) return maintenanceDoneIds(printer).length > 0
+  return !!printer.lastMaintenanceDate
+}
+
 function openMaintenanceChecklist(printer: SatoPrinter) {
   maintenanceTarget.value = printer
   // Restore the last saved ticks instead of resetting: the checklist state is persisted per
   // printer as a JSON array of completed task ids, so reopening shows exactly what was saved.
-  let done = new Set<number>()
-  try {
-    const parsed = printer.maintenanceChecklistJson ? JSON.parse(printer.maintenanceChecklistJson) : []
-    if (Array.isArray(parsed)) done = new Set(parsed.filter((v): v is number => typeof v === 'number'))
-  } catch {
-    done = new Set<number>()
-  }
+  const done = new Set(maintenanceDoneIds(printer))
   maintenanceChecklist.value.forEach(task => { task.completed = done.has(task.id) })
   showMaintenanceChecklist.value = true
 }
@@ -101,6 +115,8 @@ async function saveMaintenanceChecklist() {
   const nextMaintenance = new Date(today)
   nextMaintenance.setMonth(today.getMonth() + 6) // 6 months from now
   
+  const doneIds = maintenanceChecklist.value.filter(task => task.completed).map(task => task.id)
+
   // Update the printer with maintenance dates
   try {
     const updatedPrinter = await apiUpdateSatoPrinter(printerId, {
@@ -110,9 +126,7 @@ async function saveMaintenanceChecklist() {
       pic: maintenanceTarget.value.pic,
       lastMaintenanceDate: today.toISOString(),
       nextMaintenanceDate: nextMaintenance.toISOString(),
-      maintenanceChecklistJson: JSON.stringify(
-        maintenanceChecklist.value.filter(task => task.completed).map(task => task.id)
-      )
+      maintenanceChecklistJson: JSON.stringify(doneIds)
     })
     
     // Update the local array
@@ -122,7 +136,7 @@ async function saveMaintenanceChecklist() {
     }
     maintenanceTarget.value = updatedPrinter
     
-    toast.add({ title: 'Maintenance completed', color: 'primary' })
+    toast.add({ title: doneIds.length ? 'Maintenance completed' : 'Maintenance checklist cleared', color: 'primary' })
     showMaintenanceChecklist.value = false
   } catch (e) {
     toast.add({ title: 'Failed to save maintenance', description: message(e), color: 'error' })
@@ -325,18 +339,41 @@ onMounted(load)
                   <td class="px-3 py-2.5 text-default">{{ printer.pic }}</td>
                   <td class="px-3 py-2.5 text-sm">
                     <div class="flex items-center gap-2">
-                      <span :class="printer.lastMaintenanceDate ? 'text-green-500' : 'text-red-500'">
-                        {{ printer.lastMaintenanceDate ? 'Maintained' : 'Not Maintained' }}
+                      <span
+                        class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset"
+                        :class="isMaintained(printer)
+                          ? 'bg-primary/10 text-primary ring-primary/25'
+                          : 'bg-error/10 text-error ring-error/25'"
+                      >
+                        <span
+                          class="size-1.5 rounded-full"
+                          :class="isMaintained(printer) ? 'bg-primary' : 'bg-error'"
+                        />
+                        {{ isMaintained(printer) ? 'Maintained' : 'Not Maintained' }}
                       </span>
-                      <UButton
+                      <span
+                        v-if="printer.maintenanceChecklistJson != null"
+                        class="text-[11px] tabular-nums text-muted"
+                        :title="`${maintenanceDoneIds(printer).length} of ${maintenanceChecklist.length} maintenance tasks done`"
+                      >
+                        {{ maintenanceDoneIds(printer).length }}/{{ maintenanceChecklist.length }}
+                      </span>
+                      <button
                         v-if="printer.lastMaintenanceDate"
-                        size="2xs"
-                        color="neutral"
-                        variant="ghost"
-                        icon="i-lucide-calendar"
+                        type="button"
+                        data-slot="base"
+                        class="inline-flex items-center rounded-md p-1 text-xs font-medium text-muted outline-primary/30 transition-colors hover:bg-primary/10 hover:text-primary active:bg-primary/10 focus-visible:outline-3"
+                        :aria-label="`Maintenance details for printer ${printer.serialNumber}`"
                         :title="`Last maintenance: ${formatDate(printer.lastMaintenanceDate)}`"
                         @click="openMaintenanceDetails(printer)"
-                      />
+                      >
+                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M8 2v4" />
+                          <path d="M16 2v4" />
+                          <rect x="3" y="4" width="18" height="18" rx="2" />
+                          <path d="M3 10h18" />
+                        </svg>
+                      </button>
                     </div>
                   </td>
                   <td class="px-3 py-1.5">

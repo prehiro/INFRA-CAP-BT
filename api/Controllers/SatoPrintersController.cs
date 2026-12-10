@@ -92,7 +92,17 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         if (input.LastMaintenanceDate.HasValue) printer.LastMaintenanceDate = input.LastMaintenanceDate;
         if (input.NextMaintenanceDate.HasValue) printer.NextMaintenanceDate = input.NextMaintenanceDate;
         // Same rule for the checklist state: the edit form does not post it, only the checklist flow does ("[]" clears it).
-        if (input.MaintenanceChecklistJson is not null) printer.MaintenanceChecklistJson = input.MaintenanceChecklistJson;
+        if (input.MaintenanceChecklistJson is not null)
+        {
+            printer.MaintenanceChecklistJson = input.MaintenanceChecklistJson;
+            // An explicitly empty checklist means no maintenance was done: clear the dates too,
+            // so the row reads Not Maintained instead of keeping a stale last-maintenance stamp.
+            if (input.MaintenanceChecklistJson.Trim() == "[]")
+            {
+                printer.LastMaintenanceDate = null;
+                printer.NextMaintenanceDate = null;
+            }
+        }
         await db.SaveChangesAsync(ct);
 
         var after = Identity(printer);
@@ -142,6 +152,20 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
 
         if (input.MaintenanceChecklistJson is not null && input.MaintenanceChecklistJson.Length > 500)
             return "Maintenance checklist data is too long.";
+
+        if (!string.IsNullOrWhiteSpace(input.MaintenanceChecklistJson))
+        {
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(input.MaintenanceChecklistJson);
+                if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array)
+                    return "Maintenance checklist data is invalid.";
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return "Maintenance checklist data is invalid.";
+            }
+        }
 
         // The serial is the sheet's natural key: two rows for one printer would let an edit silently
         // fork the register, so a duplicate is a friendly refusal rather than a database error.
