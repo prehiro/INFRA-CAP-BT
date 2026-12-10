@@ -10042,3 +10042,19 @@ restart stack penuh bersih (API ready, page 200, proxy 401). VERIFIED end-to-end
 printer temp ZZTESTMAINT01 (lalu dihapus, register kembali 16): PUT checklist menyimpan
 last/next (2026-12-10 -> 2027-06-10), edit biasa TANPA tanggal mempertahankan keduanya di GET,
 List memuat field maintenance, modul Vue ter-transform 200, 0 error compiler di log fresh.
+
+### Checklist maintenance Sato Printer persisten (2026-12-10 lanjut)
+
+HIRO: setelah update, checklist dibuka lagi semua box reset. Penyebab: yang disimpan hanya
+tanggal maintenance; state centang tidak pernah disimpan dan openMaintenanceChecklist me-reset
+semua task ke false. Perbaikan: kolom baru MaintenanceChecklistJson (nvarchar(max), isi array
+id task selesai mis. "[1,3,6]", migrasi 20261210112304_AddSatoPrinterMaintenanceChecklist
+sudah ter-apply). Modal restore centangan dari JSON tersimpan saat dibuka (parse aman, JSON
+rusak -> semua unchecked) dan mengirim centangan sekarang saat disimpan; controller menerapkan
+field hanya kalau dikirim (form edit biasa tidak menghapusnya, "[]" = uncheck semua), divalidasi
+maks 500 char. VERIFIED via API printer temp (dihapus lagi, register 16): PUT [1,3,6] -> GET
+balik [1,3,6]; edit biasa mempertahankan checklist + tanggal; uncheck-all menyimpan "[]";
+modul Vue 200 berisi logic JSON.parse + maintenanceChecklistJson, log Vite 0 error compiler.
+Catatan perilaku yang TIDAK diubah: menekan tombol simpan tetap memperbarui tanggal
+last/next maintenance walau hanya sebagian box tercentang - centang = catatan task apa yang
+dikerjakan pada maintenance itu.

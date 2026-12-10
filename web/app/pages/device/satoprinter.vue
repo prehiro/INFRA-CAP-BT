@@ -68,7 +68,16 @@ const maintenanceChecklist = ref([
 
 function openMaintenanceChecklist(printer: SatoPrinter) {
   maintenanceTarget.value = printer
-  maintenanceChecklist.value.forEach(task => { task.completed = false })
+  // Restore the last saved ticks instead of resetting: the checklist state is persisted per
+  // printer as a JSON array of completed task ids, so reopening shows exactly what was saved.
+  let done = new Set<number>()
+  try {
+    const parsed = printer.maintenanceChecklistJson ? JSON.parse(printer.maintenanceChecklistJson) : []
+    if (Array.isArray(parsed)) done = new Set(parsed.filter((v): v is number => typeof v === 'number'))
+  } catch {
+    done = new Set<number>()
+  }
+  maintenanceChecklist.value.forEach(task => { task.completed = done.has(task.id) })
   showMaintenanceChecklist.value = true
 }
 
@@ -100,7 +109,10 @@ async function saveMaintenanceChecklist() {
       location: maintenanceTarget.value.location,
       pic: maintenanceTarget.value.pic,
       lastMaintenanceDate: today.toISOString(),
-      nextMaintenanceDate: nextMaintenance.toISOString()
+      nextMaintenanceDate: nextMaintenance.toISOString(),
+      maintenanceChecklistJson: JSON.stringify(
+        maintenanceChecklist.value.filter(task => task.completed).map(task => task.id)
+      )
     })
     
     // Update the local array
@@ -108,6 +120,7 @@ async function saveMaintenanceChecklist() {
     if (index >= 0) {
       printers.value[index] = updatedPrinter
     }
+    maintenanceTarget.value = updatedPrinter
     
     toast.add({ title: 'Maintenance completed', color: 'primary' })
     showMaintenanceChecklist.value = false

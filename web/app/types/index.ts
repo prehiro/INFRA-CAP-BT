@@ -241,10 +241,12 @@ export interface SatoPrinter {
   pic: string
   lastMaintenanceDate: string | null
   nextMaintenanceDate: string | null
+  maintenanceChecklistJson: string | null
   createdAt: string
 }
 
-export type SatoPrinterInput = Omit<SatoPrinter, 'id' | 'createdAt' | 'lastMaintenanceDate' | 'nextMaintenanceDate'> & {
+export type SatoPrinterInput = Omit<SatoPrinter, 'id' | 'createdAt' | 'lastMaintenanceDate' | 'nextMaintenanceDate' | 'maintenanceChecklistJson'> & {
   lastMaintenanceDate?: string | null
   nextMaintenanceDate?: string | null
+  maintenanceChecklistJson?: string | null
 }

@@ -27,5 +27,8 @@ public class SatoPrinter
     /// <summary>Date of next scheduled maintenance (6 months after last maintenance).</summary>
     public DateTime? NextMaintenanceDate { get; set; }
 
+    /// <summary>Completed maintenance checklist task ids as a JSON array (e.g. "[1,3,6]"), or null if never recorded.</summary>
+    public string? MaintenanceChecklistJson { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
