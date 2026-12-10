@@ -101,6 +101,27 @@ function openMaintenanceDetails(printer: SatoPrinter) {
   showMaintenanceDetails.value = true
 }
 
+/** Where the open printer sits inside its 6-month cycle - drives the details modal's progress
+ *  bar and countdown. Null when no cycle is running (never maintained, or checklist cleared). */
+const detailCycle = computed(() => {
+  const t = maintenanceTarget.value
+  if (!t?.lastMaintenanceDate || !t?.nextMaintenanceDate) return null
+  const last = new Date(t.lastMaintenanceDate).getTime()
+  const next = new Date(t.nextMaintenanceDate).getTime()
+  const now = Date.now()
+  const total = next - last
+  const pct = total > 0 ? Math.min(100, Math.max(0, ((now - last) / total) * 100)) : 0
+  const diffDays = Math.ceil((next - now) / 86_400_000)
+  return { pct: Math.round(pct), overdue: diffDays < 0, days: Math.abs(diffDays), dueToday: diffDays === 0 }
+})
+
+/** From the read-only details straight into recording a new maintenance for the same printer. */
+function openChecklistFromDetails() {
+  if (!maintenanceTarget.value) return
+  showMaintenanceDetails.value = false
+  openMaintenanceChecklist(maintenanceTarget.value)
+}
+
 function formatDate(dateString: string | null): string {
   if (!dateString) return '-'
   const d = new Date(dateString)
@@ -845,13 +866,101 @@ onMounted(load)
               </button>
             </div>
 
-            <div class="px-5 pb-5 pt-4">
-              <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg bg-elevated/60 p-3 text-xs ring-1 ring-inset ring-default">
-                <dt class="text-muted">Last Maintenance</dt>
-                <dd class="truncate">{{ maintenanceTarget.lastMaintenanceDate ? formatDate(maintenanceTarget.lastMaintenanceDate) : 'Not recorded yet' }}</dd>
-                <dt class="text-muted">Next Maintenance</dt>
-                <dd class="truncate">{{ maintenanceTarget.nextMaintenanceDate ? formatDate(maintenanceTarget.nextMaintenanceDate) : 'Not scheduled' }}</dd>
+            <div class="space-y-4 px-5 pb-5 pt-4">
+              <!-- status row: pill + countdown, always rendered so the dialog never shifts -->
+              <div class="flex items-center justify-between gap-3">
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset"
+                  :class="isMaintained(maintenanceTarget) ? 'bg-primary/10 text-primary ring-primary/25' : 'bg-error/10 text-error ring-error/25'"
+                >
+                  <span class="size-1.5 rounded-full" :class="isMaintained(maintenanceTarget) ? 'bg-primary' : 'bg-error'" />
+                  {{ isMaintained(maintenanceTarget) ? 'Maintained' : 'Not Maintained' }}
+                  <span v-if="maintenanceTarget.maintenanceChecklistJson != null" class="tabular-nums text-[10px] opacity-75">{{ maintenanceDoneIds(maintenanceTarget).length }}/6</span>
+                </span>
+                <span v-if="detailCycle" class="text-xs font-medium" :class="detailCycle.overdue ? 'text-error' : 'text-muted'">
+                  {{ detailCycle.overdue ? `Overdue by ${detailCycle.days} day${detailCycle.days === 1 ? '' : 's'}` : detailCycle.dueToday ? 'Due today' : `Due in ${detailCycle.days} day${detailCycle.days === 1 ? '' : 's'}` }}
+                </span>
+                <span v-else class="text-xs text-muted">No active cycle</span>
+              </div>
+
+              <!-- identity + maintenance dates, with the 6-month cycle progress -->
+              <dl class="divide-y divide-default/60 rounded-lg bg-elevated/60 text-xs ring-1 ring-inset ring-default">
+                <div class="flex items-baseline justify-between gap-4 px-3 py-2">
+                  <dt class="shrink-0 text-muted">Location</dt>
+                  <dd class="truncate text-right font-medium">{{ maintenanceTarget.location || '—' }}</dd>
+                </div>
+                <div class="flex items-baseline justify-between gap-4 px-3 py-2">
+                  <dt class="shrink-0 text-muted">PIC</dt>
+                  <dd class="truncate text-right font-medium">{{ maintenanceTarget.pic || '—' }}</dd>
+                </div>
+                <div class="flex items-baseline justify-between gap-4 px-3 py-2">
+                  <dt class="shrink-0 text-muted">Last Maintenance</dt>
+                  <dd class="truncate text-right tabular-nums">{{ maintenanceTarget.lastMaintenanceDate ? formatDate(maintenanceTarget.lastMaintenanceDate) : 'Not recorded yet' }}</dd>
+                </div>
+                <div class="flex items-baseline justify-between gap-4 px-3 py-2">
+                  <dt class="shrink-0 text-muted">Next Maintenance</dt>
+                  <dd class="truncate text-right tabular-nums">{{ maintenanceTarget.nextMaintenanceDate ? formatDate(maintenanceTarget.nextMaintenanceDate) : 'Not scheduled' }}</dd>
+                </div>
+                <div class="px-3 py-2.5">
+                  <div class="mb-1.5 flex items-center justify-between">
+                    <span class="text-muted">6-month cycle</span>
+                    <span v-if="detailCycle" class="tabular-nums text-muted">{{ detailCycle.pct }}%</span>
+                  </div>
+                  <div
+                    v-if="detailCycle"
+                    class="h-1.5 overflow-hidden rounded-full bg-default/70"
+                    role="progressbar"
+                    :aria-valuenow="detailCycle.pct"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-label="Maintenance cycle progress"
+                  >
+                    <div
+                      class="sato-cycle-bar h-full rounded-full"
+                      :class="detailCycle.overdue ? 'bg-error' : detailCycle.pct >= 80 ? 'bg-amber-500' : 'bg-primary'"
+                      :style="{ width: `${detailCycle.pct}%`, '--sato-cycle-w': `${detailCycle.pct}%` }"
+                    />
+                  </div>
+                  <p v-else class="text-[11px] leading-relaxed text-dimmed">
+                    {{ maintenanceTarget.maintenanceChecklistJson != null ? 'Checklist cleared — no active cycle. Record a maintenance to restart it.' : 'No maintenance recorded yet. Record the first checklist to start the 6-month cycle.' }}
+                  </p>
+                </div>
               </dl>
+
+              <!-- the checklist as last recorded, read-only -->
+              <div>
+                <div class="mb-2 flex items-center justify-between">
+                  <h3 class="text-xs font-semibold uppercase tracking-wider text-muted">Last recorded checklist</h3>
+                  <span v-if="maintenanceTarget.maintenanceChecklistJson != null" class="text-[11px] tabular-nums text-muted">{{ maintenanceDoneIds(maintenanceTarget).length }} of 6 done</span>
+                </div>
+                <ul v-if="maintenanceTarget.maintenanceChecklistJson != null" class="space-y-1.5">
+                  <li
+                    v-for="(task, taskIndex) in maintenanceChecklist"
+                    :key="task.id"
+                    class="sato-maint-row flex items-center gap-2.5 text-xs"
+                    :style="{ animationDelay: `${taskIndex * 45}ms` }"
+                  >
+                    <span
+                      class="grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset"
+                      :class="maintenanceDoneIds(maintenanceTarget).includes(task.id) ? 'bg-primary/10 text-primary ring-primary/25' : 'bg-default/60 text-dimmed ring-default'"
+                    >
+                      <svg v-if="maintenanceDoneIds(maintenanceTarget).includes(task.id)" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                      <svg v-else class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+                    </span>
+                    <span :class="maintenanceDoneIds(maintenanceTarget).includes(task.id) ? 'text-default' : 'text-muted'">{{ task.description }}</span>
+                  </li>
+                </ul>
+                <p v-else class="rounded-lg bg-elevated/60 px-3 py-2.5 text-xs text-muted ring-1 ring-inset ring-default">Not recorded yet.</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 border-t border-default px-5 py-3">
+              <UButton color="neutral" variant="ghost" label="Close" @click="showMaintenanceDetails = false" />
+              <UButton v-if="isAdmin" color="primary" label="Record maintenance" class="maintenance-check-hover" @click="openChecklistFromDetails">
+                <template #leading>
+                  <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" /><path d="m9 14 2 2 4-4" /></svg>
+                </template>
+              </UButton>
             </div>
           </div>
         </template>
@@ -999,6 +1108,16 @@ onMounted(load)
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+/* Maintenance cycle progress (details modal): the fill grows from 0 to the elapsed share of
+   the 6-month cycle once the modal opens. the inline width stays as the no-animation fallback. */
+.sato-cycle-bar {
+  animation: sato-cycle-grow 700ms 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sato-cycle-grow {
+  from { width: 0; }
+  to { width: var(--sato-cycle-w, 0%); }
+}
+
 .maintenance-check-hover svg {
   transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -1017,6 +1136,7 @@ onMounted(load)
 @media (prefers-reduced-motion: reduce) {
   .sato-maint-modal-in,
   .sato-maint-glyph,
+  .sato-cycle-bar,
   .sato-maint-row { animation: none !important; }
   .maintenance-check-hover svg,
   .sato-cal-btn svg,

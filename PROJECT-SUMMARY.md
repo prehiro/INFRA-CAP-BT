@@ -10142,3 +10142,23 @@ agar teks tidak terseleksi saat diklik cepat. Checkbox tetap bisa diklik seperti
 VERIFIED di browser sungguhan (login via vault): buka modal, klik label "Clean printer head"
 -> data-state unchecked menjadi checked, klik lagi balik unchecked; modal ditutup tanpa
 save sehingga data tersimpan tidak berubah.
+
+### Enhance UI/UX modal Maintenance Details Sato Printer (2026-12-10 lanjut)
+
+HIRO: "enchance ui/ux maintenance details modal". Modal lama hanya 2 baris tanggal dalam box.
+Didesain ulang page-local mengikuti idiom kartu audit: baris status selalu ter-render (pill
+Maintained/Not Maintained + N/6 seperti tabel, countdown "Due in X days"/"Overdue by X days"/
+"No active cycle" - ruangnya reserved jadi dialog tidak berubah ukuran antar state), kartu
+identitas (Location/PIC/Last/Next maintenance), progress bar siklus 6 bulan yang tumbuh
+beranimasi saat modal dibuka (bg-primary, amber >=80%, error bila overdue; role=progressbar
+dengan aria-valuenow; state kosong menampilkan pesan reset siklus), daftar "Last recorded
+checklist" read-only dengan ikon centang/minus per task + hitungan "N of 6 done" (atau box
+"Not recorded yet."), dan footer Close + "Record maintenance" (admin saja) yang langsung
+melompat ke modal checklist printer yang sama. Helper baru: detailCycle computed +
+openChecklistFromDetails(); CSS page-local .sato-cycle-bar + keyframe grow, ikut blok
+prefers-reduced-motion yang ada.
+VERIFIED di browser sungguhan: printer temp overdue [1,3] (last 2025-06-15, next 2025-12-15)
+membuka dialog berisi pill Maintained 2/6, "Overdue by 360 days", progressbar aria 100
+bg-error, checklist 2 of 6; klik Record maintenance membuka modal checklist dengan task 1&3
+tercentang restored (ditutup tanpa save); printer maintained biasa (DE102997ss) menampilkan
+"Due in 182 days" + 0%. Temp dihapus, register kembali 16.
