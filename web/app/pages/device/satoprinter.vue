@@ -786,7 +786,11 @@ onMounted(load)
                   :style="{ animationDelay: `${taskIndex * 45}ms` }"
                 >
                   <UCheckbox v-model="task.completed" :disabled="!isAdmin" />
-                  <span class="transition-colors duration-200" :class="task.completed ? 'text-muted line-through' : 'text-default'">{{ task.description }}</span>
+                  <span
+                    class="select-none transition-colors duration-200"
+                    :class="[task.completed ? 'text-muted line-through' : 'text-default', isAdmin ? 'cursor-pointer' : 'cursor-default', isAdmin && !task.completed && 'hover:text-primary']"
+                    @click="isAdmin && (task.completed = !task.completed)"
+                  >{{ task.description }}</span>
                 </div>
               </div>
 

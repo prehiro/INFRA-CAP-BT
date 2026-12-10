@@ -10132,3 +10132,13 @@ Not Maintained 0/6 "None — checklist cleared"), lalu temp dihapus.
 Catatan data: saat pengerjaan, register berubah oleh aksi HIRO sendiri di UI (audit trail:
 CH101611 terhapus 19:11, S/N 3434343 dibuat 19:38) sehingga export pertama membaca
 Maintained 0 - file setia pada data visible saat diklik, bukan bug exporter.
+
+### Klik label checklist ikut men-toggle checkbox (2026-12-10 lanjut)
+
+HIRO: klik label maintenance task harus mengaktifkan tick box-nya. Span label sekarang
+clickable (@click flip task.completed, diguard isAdmin agar non-admin tetap disabled),
+cursor pointer untuk admin, hover:text-primary pada label yang belum tercentang, select-none
+agar teks tidak terseleksi saat diklik cepat. Checkbox tetap bisa diklik seperti sebelumnya.
+VERIFIED di browser sungguhan (login via vault): buka modal, klik label "Clean printer head"
+-> data-state unchecked menjadi checked, klik lagi balik unchecked; modal ditutup tanpa
+save sehingga data tersimpan tidak berubah.
