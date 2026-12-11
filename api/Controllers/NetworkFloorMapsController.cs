@@ -200,6 +200,11 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         await db.SaveChangesAsync(ct);
         // The uploaded bytes are already here; avoid a needless SQL round-trip on first view.
         imageCache.StoreIfCurrent(floor.Id, new FloorImage(bytes, contentType), cacheGeneration);
+        await audit.LogAsync(
+            AuditActions.FloorCreate, "Floor plan",
+            $"Added floor plan {floor.Name} to the {floor.Scope} page",
+            username: Username, targetId: floor.Id.ToString(),
+            details: new { name = floor.Name, scope = floor.Scope, accessPoints = PointSummary(floor.Id) });
         return CreatedAtAction(nameof(Get), new { id = floor.Id }, new { floor.Id, floor.Name, floor.CreatedAt, AccessPointCount = 0, RackCount = 0 });
     }
 
@@ -216,6 +221,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         var floor = await db.NetworkFloorMaps.FindAsync([id], ct);
         if (floor is null) return NotFound();
 
+        var previousName = floor.Name;
         if (name is not null)
         {
             name = name.Trim();
@@ -242,6 +248,23 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         await db.SaveChangesAsync(ct);
         // The cached copy is the OLD picture; drop it so the next view reads the new one.
         if (replacedImage) imageCache.Remove(id);
+
+        await audit.LogAsync(
+            AuditActions.FloorUpdate, "Floor plan",
+            replacedImage
+                ? $"Replaced image of floor plan {floor.Name}"
+                : previousName != floor.Name
+                    ? $"Renamed floor plan {previousName} to {floor.Name}"
+                    : $"Updated floor plan {floor.Name}",
+            username: Username, targetId: id.ToString(),
+            details: new
+            {
+                name = floor.Name,
+                previousName = previousName == floor.Name ? null : previousName,
+                scope = floor.Scope,
+                imageReplaced = replacedImage,
+                accessPoints = PointSummary(id)
+            });
 
         var accessPointCount = await db.NetworkAccessPoints.CountAsync(x => x.FloorMapId == id, ct);
         return Ok(new { floor.Id, floor.Name, floor.CreatedAt, AccessPointCount = accessPointCount });

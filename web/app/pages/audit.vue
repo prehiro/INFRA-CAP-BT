@@ -56,8 +56,11 @@ const ACTIONS = [
   { value: 'sato_printer_update', label: 'Printer updated', icon: 'i-lucide-printer', tone: 'text-info' },
   { value: 'sato_printer_delete', label: 'Printer removed', icon: 'i-lucide-printer', tone: 'text-error' },
   // Floor plans and their markers. A delete is reversible, so the pair reads as remove/restore.
+  { value: 'ap_floor_create', label: 'Floor plan added', icon: 'i-lucide-map', tone: 'text-primary' },
+  { value: 'ap_floor_update', label: 'Floor plan updated', icon: 'i-lucide-map', tone: 'text-info' },
   { value: 'ap_floor_delete', label: 'Floor plan deleted', icon: 'i-lucide-trash-2', tone: 'text-error' },
   { value: 'ap_floor_restore', label: 'Floor plan restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
+  { value: 'ap_floor_purge', label: 'Floor plan permanently deleted', icon: 'i-lucide-trash-2', tone: 'text-error' },
   { value: 'ap_point_add', label: 'Access point added', icon: 'i-lucide-wifi', tone: 'text-primary' },
   { value: 'ap_point_update', label: 'Access point updated', icon: 'i-lucide-wifi', tone: 'text-info' },
   { value: 'ap_point_delete', label: 'Access point removed', icon: 'i-lucide-wifi', tone: 'text-error' },
@@ -1014,7 +1017,7 @@ onMounted(() => {
               <span class="audit-modal-tile grid size-10 shrink-0 place-items-center rounded-xl bg-elevated ring-1 ring-inset ring-default">
                 <UIcon
                   :name="actionMeta(detailTarget.action).icon"
-                  :class="['audit-modal-glyph size-5', actionMeta(detailTarget.action).tone, detailTarget.action === 'record_transfer' && 'audit-glyph-swap', isSatoPrinterAction && 'audit-glyph-print']"
+                  :class="['audit-modal-glyph size-5', actionMeta(detailTarget.action).tone, detailTarget.action === 'record_transfer' && 'audit-glyph-swap', (isSatoPrinterAction || detailTarget.action.startsWith('ap_')) && 'audit-glyph-print']"
                 />
               </span>
               <div class="min-w-0 flex-1">
@@ -1331,9 +1334,9 @@ onMounted(() => {
 .audit-action[data-action='sato_printer_create'] .audit-action-icon { animation-name: audit-action-create; }
 .audit-action[data-action='sato_printer_update'] .audit-action-icon { animation-name: audit-action-update; }
 .audit-action[data-action='sato_printer_delete'] .audit-action-icon { animation-name: audit-action-delete; }
-.audit-action:is([data-action='ap_floor_delete'], [data-action='ap_point_delete']) .audit-action-icon { animation-name: audit-action-delete; }
-.audit-action:is([data-action='ap_floor_restore'], [data-action='ap_point_restore']) .audit-action-icon { animation-name: audit-action-create; }
-.audit-action:is([data-action='ap_point_add'], [data-action='ap_point_update']) .audit-action-icon { animation-name: audit-action-update; }
+.audit-action:is([data-action='ap_floor_delete'], [data-action='ap_floor_purge'], [data-action='ap_point_delete']) .audit-action-icon { animation-name: audit-action-delete; }
+.audit-action:is([data-action='ap_floor_restore'], [data-action='ap_point_restore'], [data-action='ap_floor_create']) .audit-action-icon { animation-name: audit-action-create; }
+.audit-action:is([data-action='ap_point_add'], [data-action='ap_point_update'], [data-action='ap_floor_update']) .audit-action-icon { animation-name: audit-action-update; }
 /* A transfer icon swaps: left, right, settle - the same move the route card's arrow makes. */
 .audit-action[data-action='record_transfer'] .audit-action-icon { animation-name: audit-action-transfer; }
 @keyframes audit-action-transfer {
@@ -1535,7 +1538,8 @@ onMounted(() => {
 }
 
 /* A printer feeds paper: its glyph nudges down, holds a beat, then settles back - the same
-   slow loop rhythm as the transfer swap, turned vertical. */
+   slow loop rhythm as the transfer swap, turned vertical. The access-point glyphs (ap_*)
+   share the loop: a map/marker glyph settling reads the same way. */
 .audit-glyph-print {
   animation:
     audit-glyph-in 420ms cubic-bezier(0.34, 1.42, 0.64, 1) 120ms both,

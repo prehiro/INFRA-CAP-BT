@@ -28,6 +28,8 @@ public static class AuditActions
     public const string PrinterDelete = "sato_printer_delete";
     // Floor plans and their markers. Deleting is a soft delete, so these entries are the record of
     // what a plan held at the moment it was taken off the page.
+    public const string FloorCreate = "ap_floor_create";
+    public const string FloorUpdate = "ap_floor_update";
     public const string FloorDelete = "ap_floor_delete";
     public const string FloorRestore = "ap_floor_restore";
     public const string FloorPurge = "ap_floor_purge";
