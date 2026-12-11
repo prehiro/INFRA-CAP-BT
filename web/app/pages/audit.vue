@@ -1014,7 +1014,7 @@ onMounted(() => {
               <span class="audit-modal-tile grid size-10 shrink-0 place-items-center rounded-xl bg-elevated ring-1 ring-inset ring-default">
                 <UIcon
                   :name="actionMeta(detailTarget.action).icon"
-                  :class="['audit-modal-glyph size-5', actionMeta(detailTarget.action).tone, detailTarget.action === 'record_transfer' && 'audit-glyph-swap']"
+                  :class="['audit-modal-glyph size-5', actionMeta(detailTarget.action).tone, detailTarget.action === 'record_transfer' && 'audit-glyph-swap', isSatoPrinterAction && 'audit-glyph-print']"
                 />
               </span>
               <div class="min-w-0 flex-1">
@@ -1327,6 +1327,10 @@ onMounted(() => {
 .audit-action[data-action='ups_create'] .audit-action-icon { animation-name: audit-action-create; }
 .audit-action[data-action='ups_update'] .audit-action-icon { animation-name: audit-action-update; }
 .audit-action[data-action='ups_delete'] .audit-action-icon { animation-name: audit-action-delete; }
+/* The SATO printer register shares the same verb tones: added, changed, or removed. */
+.audit-action[data-action='sato_printer_create'] .audit-action-icon { animation-name: audit-action-create; }
+.audit-action[data-action='sato_printer_update'] .audit-action-icon { animation-name: audit-action-update; }
+.audit-action[data-action='sato_printer_delete'] .audit-action-icon { animation-name: audit-action-delete; }
 .audit-action:is([data-action='ap_floor_delete'], [data-action='ap_point_delete']) .audit-action-icon { animation-name: audit-action-delete; }
 .audit-action:is([data-action='ap_floor_restore'], [data-action='ap_point_restore']) .audit-action-icon { animation-name: audit-action-create; }
 .audit-action:is([data-action='ap_point_add'], [data-action='ap_point_update']) .audit-action-icon { animation-name: audit-action-update; }
@@ -1530,6 +1534,21 @@ onMounted(() => {
   50%      { transform: translateX(1.5px); }
 }
 
+/* A printer feeds paper: its glyph nudges down, holds a beat, then settles back - the same
+   slow loop rhythm as the transfer swap, turned vertical. */
+.audit-glyph-print {
+  animation:
+    audit-glyph-in 420ms cubic-bezier(0.34, 1.42, 0.64, 1) 120ms both,
+    audit-glyph-print 2.8s ease-in-out 700ms infinite;
+}
+
+@keyframes audit-glyph-print {
+  0%, 100% { transform: translateY(0); }
+  35%      { transform: translateY(1.5px); }
+  55%      { transform: translateY(1.5px); }
+  75%      { transform: translateY(-1px); }
+}
+
 /* The arrow lands between the two ends: it draws out of the left box, overshoots once, settles. */
 .audit-route-arrow {
   animation: audit-route-arrow-in 460ms cubic-bezier(0.34, 1.42, 0.64, 1) 300ms both;
@@ -1547,6 +1566,7 @@ onMounted(() => {
   .audit-modal-glyph,
   .audit-card-icon,
   .audit-glyph-swap,
+  .audit-glyph-print,
   .audit-route-from,
   .audit-route-to,
   .audit-route-arrow,

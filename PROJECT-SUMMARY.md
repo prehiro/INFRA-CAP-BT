@@ -10212,3 +10212,19 @@ dari datetime2 setelah roundtrip DB; format "o" jadi selisih offset host). Diper
 helper Stamp() di SatoPrintersController (Unspecified dibaca sebagai UTC) dipakai Identity +
 details update; diverifikasi via API: entry maintenance dan entry edit berikutnya kini sama
 persis "2026-12-10T15:31:15.0000000Z". Entry historis yang sudah tertulis tidak berubah.
+
+### Animasi ikon audit untuk entry Sato Printer (2026-12-10 lanjut)
+
+HIRO: "saya cek tidak ada animasi icon log audit printer". Penyebab: ikon kolom Action di
+Log Audit digerakkan per data-action (create pop, update wobble, delete sink+fade, loop 5.6s
+dengan fase negatif per id baris) dan sato_printer_* belum punya rule; glyph modal hanya
+record_transfer yang punya loop berkelanjutan. Perbaikan mengikuti keluarga yang sama:
+(a) baris tabel - sato_printer_create/update/delete dipetakan ke audit-action-create/
+update/delete seperti ups_*; (b) glyph header dialog - kelas baru audit-glyph-print dengan
+loop paper-feed vertikal (translateY 1.5px tahan lalu settle -1px, ritme 2.8s sama seperti
+audit-glyph-swap), masuk blok prefers-reduced-motion yang ada. Animasi masuk dialog yang
+sudah ada (audit-glyph-in + audit-card-icon-in pada kartu Sato) tidak diubah.
+VERIFIED live (search SIMTEST2026A): keempat ikon baris ber-animation-name benar dan objek
+Animation-nya jalan; sampling alami transform tiap 700ms menunjukkan ikon delete bergerak
+translateY 1.97 -> -0.29px, update berotasi, create naik -1.93px; glyph dialog maintenance
+menjalankan audit-glyph-print (scrub WAAPI: translateY 0.86px di fase aktif).
