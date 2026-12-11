@@ -10228,3 +10228,56 @@ VERIFIED live (search SIMTEST2026A): keempat ikon baris ber-animation-name benar
 Animation-nya jalan; sampling alami transform tiap 700ms menunjukkan ikon delete bergerak
 translateY 1.97 -> -0.29px, update berotasi, create naik -1.93px; glyph dialog maintenance
 menjalankan audit-glyph-print (scrub WAAPI: translateY 0.86px di fase aktif).
+
+### Simulasi UI PC Ledger add/edit/delete + summary create yang tidak bisa dicari (2026-12-11)
+
+HIRO: "simulasikan add record pc ledger, edit, delete". Dilakukan lewat UI sungguhan
+(record simulasi ZZSIM2026A1, No 481, id 2306): Add Record via form (smart-fill GID,
+chassis Notebook dari menu, hostname/serial unik) -> Record created; Edit lokasi menjadi
+"Simulasi Audit Lab Renamed" + Remark1 -> Record updated; Delete + konfirmasi -> Record
+deleted. Jejak audit lengkap: #14605 record_create, #14606 record_update, #14607
+record_delete; dialog update hanya menampilkan field yang berubah (tanggal, lokasi,
+remark2) + serial sebagai referensi, dialog delete membaca record terhapus lengkap.
+Temuan 1: entry create tidak bisa ditemukan lewat search Log Audit karena summary-nya
+generik "Created a record in PC Ledger" tanpa id, sedangkan search hanya mencocokkan
+Summary/Target/Username (update/delete menyertakan #id di summary). Diperbaiki di
+RecordsController.Create: summary menjadi "Created record #{dto.Id} in {target}"
+mengikuti format update/delete; diverifikasi via API (record #2309, entry #14636,
+langsung ketemu lewat search id).
+Temuan 2 (belum diperbaiki, dilaporkan ke HIRO): tanggal record bergeser 12 Dec -> 11 Dec
+saat edit disimpan padahal date picker tidak disentuh, dan audit update mencatat tanggal
+sebagai berubah. Dugaan: konversi string tanggal di form edit (DatePicker). Menunggu
+keputusan HIRO.
+
+### Audit logging floor plan create/replace yang hilang + simulasi Access Point (2026-12-11)
+
+HIRO: "simulasikan page access point, mulai dari add floor plan, add AP. delete floor plan,
+delete ap, replace map image, lalu cek log audit pastikan masuk record. pastikan juga ada
+adimasinya". Simulasi UI pertama (floor #70 "ZZSIM Floor Audit", image canvas A 31488 byte
+md5 48afd382..., AP ZZSIM-AP01 di 0.5/0.5, replace ke canvas B 44580 byte md5 e11b0913...
+dengan cache MISS dan marker tidak bergerak, delete AP, delete floor) membuktikan:
+ap_point_add (#14624), ap_point_delete (#14626), ap_floor_delete (#14627) tercatat, tetapi
+add floor plan dan replace image TIDAK menghasilkan entry audit sama sekali - Create dan
+Update di NetworkFloorMapsController memang tidak pernah memanggil LogAsync, dan konstanta
+FloorCreate/FloorUpdate tidak ada.
+Perbaikan backend: AuditService tambah FloorCreate (ap_floor_create) + FloorUpdate
+(ap_floor_update); Create mencatat "Added floor plan {name} to the {scope} page" dengan
+details {name, scope, accessPoints}; Update mencatat sesuai yang terjadi - "Replaced image
+of floor plan {name}" bila file ikut terkirim, "Renamed floor plan {lama} to {baru}" bila
+hanya nama berubah, selainnya "Updated floor plan {name}" - details {name, previousName,
+scope, imageReplaced, accessPoints}.
+Perbaikan frontend audit.vue: katalog tambah ap_floor_create ("Floor plan added", ikon map,
+primary), ap_floor_update ("Floor plan updated", map, info), ap_floor_purge ("Floor plan
+permanently deleted" - backend sudah mencatat purge selama ini tapi belum punya entri
+katalog sehingga tidak bisa difilter/dicari sebagai chip). Animasi ikon baris: create ->
+audit-action-create, update -> audit-action-update, purge -> audit-action-delete (keluarga
+verb yang sama). Glyph modal untuk semua aksi ap_* ikut loop audit-glyph-print (nudge
+vertikal paper-feed yang sama dengan printer).
+VERIFIED: (1) API create floor #71 ZZSIM2 + replace + rename + add/delete AP + delete floor
+menghasilkan tepat 6 entry (#14630-14635) dengan summary benar; (2) purge #70/#71 via API
+204, entry ap_floor_purge #14640/#14641, floor asli (61,63,65,68) utuh; (3) browser: search
+ZZSIM menampilkan 11 baris, chip kesembilan label AP lengkap, ikon mask SVG ter-render
+offline, sampling alami transform menunjukkan ikon create naik (-1.08 -> +0.38px), update
+berotasi, delete turun 1.97px; dialog entry replace-image menampilkan IMAGE REPLACED Yes
+dan glyph berjalan (translateY -0.94..1.5px). Kedua floor simulasi sudah di-purge permanen,
+entry auditnya tetap bisa diperiksa HIRO dengan search ZZSIM.

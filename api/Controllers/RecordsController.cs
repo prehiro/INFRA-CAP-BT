@@ -69,7 +69,7 @@ public class RecordsController : ControllerBase
             var dto = await _svc.CreateAsync(entityId, req, Username);
             var target = await TargetNameAsync(entityId);
             await _audit.LogAsync(
-                AuditActions.RecordCreate, target, $"Created a record in {target}",
+                AuditActions.RecordCreate, target, $"Created record #{dto.Id} in {target}",
                 username: Username, targetId: dto.Id.ToString(),
                 // Field NAMES only. Storing the values would put free text and signature data
                 // into an append-only table that is read far more freely than the logbooks.
