@@ -10403,3 +10403,28 @@ posisi/tinggi tabel tidak berubah saat popover terbuka; first-chip-left antargru
 (150px = 150px di viewport harness). Penilaian vision pada screenshot harness (764px):
 toolbar dinilai modern/polished; catatannya artefak viewport sempit (toolbar membungkus
 menjadi 3 baris dan panel terpotong bawah screenshot, bukan clipping halaman).
+
+### Toolbar Log Audit ditenangkan: compact, informatif, profesional (v3) (2026-12-13)
+
+HIRO: "saya merasa terlalu ramai toolbar filternya bisa optimize ui/ux nya agar compact tapi
+informative dan professional looks". v2 terbukti terlalu dekoratif; v3 membuang semua
+ornamen yang tidak membawa informasi, menyisakan aksen hanya pada state aktif. Catatan
+keadaan disk: file audit.vue sudah memuat edit CSS penenangan yang belum ter-commit sebelum
+turn ini (segmented flat abu-abu, chip-on tint aksen 16%, chip-in 200ms lembut, komentar
+"Calm wins") - edit template turn ini menyelaraskannya dan membuang kelas yang sudah tidak
+terpakai sampai nol referensi.
+Dibuang: tray audit-toolbar (wash + hairline menyala), live dot berdenyut, tile statistik
+berkotak + tray inset (statistik kini readout inline icon+angka saja, dipisah border-l),
+halo bernafas tombol activity, glow pada segmen aktif, panel kaca blur (kini solid
+bg-elevated + shadow-xl + ring-default), label Refresh (kini icon-only dengan tooltip).
+Dipertahankan karena informatif: segmented range (aktif = permukaan elevated + ring inset,
+tanpa warna aksen), search pill fleksibel + hint kbd "/" + shortcut fokus, stats inline
+dengan ikon berwarna semantik (hijau/biru/merah bukan dekorasi - maknanya: total/login/
+deletion/failed), popover grid grup dengan tick aksen, chip aktif tint aksen lembut,
+animasi masuk chips yang sudah dilembutkan edit sebelumnya (200ms translateY 2px).
+VERIFIED: nol elemen dekorasi lama ter-render; tinggi tabel kembali ke 185px/163px bahkan
+di viewport harness sempit 764px (v2 sempat 251px karena tray membungkus) dan tetap identik
+saat popover terbuka; Refresh icon-only dengan title tooltip; segmented aktif flat
+rgba(128,128,128,.2); chip aktif tint aksen 16% dengan teks aksen. Penilaian vision:
+"calm, compact and professional, not cluttered or decorative" - sisa catatan hanya artefak
+lebar harness (placeholder search terpotong karena search menyusut; di 1920px muat penuh).

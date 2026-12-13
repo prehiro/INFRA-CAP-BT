@@ -722,10 +722,9 @@ onMounted(() => {
                  below a title row PLUS a separate filter row. The action chips - the legend
                  for the table icons - live in the popover anchored to the activity button in
                  this same row, and the aggregate figures sit inline here too. -->
-            <div class="audit-toolbar relative flex flex-wrap items-center gap-x-3 gap-y-2">
-              <div class="mr-1 flex shrink-0 items-center gap-2">
-                <span class="audit-live-dot" aria-hidden="true"></span>
-                <h2 class="text-base font-extrabold leading-tight tracking-tight">Activity Trail</h2>
+            <div class="relative flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div class="mr-1 flex shrink-0 items-baseline gap-2">
+                <h2 class="text-[15px] font-semibold leading-tight tracking-tight">Activity Trail</h2>
                 <span class="hidden text-[11px] text-muted md:inline">Newest first · Read-only</span>
               </div>
 
@@ -756,7 +755,7 @@ onMounted(() => {
 
               <select
                 :value="actorFilter"
-                class="h-9 rounded-lg border border-default bg-default px-2.5 text-sm text-default outline-none focus:ring-2 focus:ring-primary"
+                class="h-9 rounded-full border border-default bg-default px-3 text-sm text-default outline-none focus:ring-2 focus:ring-primary"
                 @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
               >
                 <option value="">All users</option>
@@ -768,7 +767,7 @@ onMounted(() => {
               <!-- Aggregate figures for the FILTERED set, inline in this row (they used to be a
                    whole strip above the card). Labels only at 2xl+ where the row has room;
                    the icons carry the meaning below that, and the pager spells the scope out. -->
-              <div class="audit-stat-tray flex items-center" title="Counts cover the filtered set">
+              <div class="flex items-center gap-4 border-l border-default pl-4" title="Counts cover the filtered set">
                 <span
                   v-for="card in [
                     { key: 'total', label: 'Events shown', value: stats?.total ?? 0, tone: 'text-primary', glow: 'bg-primary/10' },
@@ -777,7 +776,7 @@ onMounted(() => {
                     { key: 'failed', label: 'Failed attempts', value: stats?.failed ?? 0, tone: 'text-error', glow: 'bg-error/10' }
                   ]"
                   :key="card.key"
-                  class="audit-stat-tile inline-flex items-center"
+                  class="inline-flex items-center gap-1.5"
                 >
                   <span :class="['grid size-6 shrink-0 place-items-center rounded-md', card.glow, card.tone]">
                     <AuditStatIcon :kind="card.key" />
@@ -797,7 +796,7 @@ onMounted(() => {
                   <button
                     type="button"
                     class="audit-chip audit-activity-btn"
-                    :class="[actionFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default', actionFilter && 'audit-chip-glow']"
+                    :class="actionFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default'"
                     :aria-expanded="showActionChips"
                     @click="showActionChips = !showActionChips"
                   >
@@ -821,12 +820,12 @@ onMounted(() => {
               <div v-if="showActionChips" class="fixed inset-0 z-20" aria-hidden="true" @click="showActionChips = false"></div>
               <div
                 v-if="showActionChips"
-                class="audit-chips-pop absolute left-0 right-0 top-full z-30 mt-2 max-h-[min(60vh,520px)] overflow-y-auto rounded-2xl border border-default bg-elevated/90 p-3 shadow-2xl shadow-black/40 ring-1 ring-white/10 backdrop-blur-xl"
+                class="audit-chips-pop absolute left-0 right-0 top-full z-30 mt-2 max-h-[min(60vh,520px)] overflow-y-auto rounded-xl border border-default bg-elevated p-3 shadow-xl ring-1 ring-default"
                 role="dialog"
                 aria-label="Filter by action"
               >
                 <div class="mb-2 flex items-center justify-between gap-3">
-                  <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-default">Filter by action</p>
+                  <p class="text-xs font-semibold text-default">Filter by action</p>
                   <button
                     type="button"
                     class="grid size-6 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-default"
@@ -838,7 +837,7 @@ onMounted(() => {
                 </div>
                 <div class="max-w-[760px] space-y-2">
                     <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5">
-                      <span class="flex items-center gap-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed"><span class="h-3 w-[3px] shrink-0 rounded-full bg-[var(--ui-primary)]"></span>Scope</span>
+                      <span class="pt-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed">Scope</span>
                       <div class="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
@@ -851,14 +850,14 @@ onMounted(() => {
                       </div>
                     </div>
                     <div v-for="g in ACTION_GROUPS" :key="g" class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5">
-                      <span class="flex items-center gap-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed"><span class="h-3 w-[3px] shrink-0 rounded-full bg-[var(--ui-primary)]"></span>{{ g }}</span>
+                      <span class="pt-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ g }}</span>
                       <div class="flex flex-wrap items-center gap-1.5">
                       <button
                         v-for="(a, ai) in actionsInGroup(g)"
                         :key="a.value"
                         type="button"
                         class="audit-chip audit-chip-in"
-                        :style="{ animationDelay: `${ai * 20}ms` }"
+                        :style="{ animationDelay: `${ai * 10}ms` }"
                         :class="[actionFilter === a.value ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default', actionFilter === a.value && 'audit-chip-on']"
                         @click="actionFilter = actionFilter === a.value ? undefined : a.value"
                       >
@@ -884,11 +883,12 @@ onMounted(() => {
                   @click="clearFilters"
                 />
                 <UButton
-                  label="Refresh"
                   icon="i-lucide-refresh-cw"
                   color="neutral"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
+                  aria-label="Refresh"
+                  title="Refresh"
                   :loading="loading"
                   @click="load"
                 />
@@ -1391,46 +1391,9 @@ onMounted(() => {
   to { opacity: 1; transform: none; }
 }
 
-/* Toolbar surface: one designed tray instead of a plain row. A hairline accent line
-   runs along the top edge (fades at both ends), with a soft accent wash. Neutral
-   overlays keep it correct in light mode; only the accent line follows the theme. */
-.audit-toolbar {
-  border-radius: 14px;
-  padding: 10px 12px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ui-primary) 6%, transparent), transparent 62%);
-  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.16), 0 12px 28px -18px rgb(0 0 0 / 0.55);
-}
-.audit-toolbar::before {
-  content: '';
-  position: absolute;
-  inset: 0 14px auto;
-  height: 1px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--ui-primary), transparent);
-  opacity: 0.55;
-}
-
-/* Live pulse next to the title: a solid dot with an expanding ring. */
-.audit-live-dot {
-  position: relative;
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: var(--ui-primary);
-}
-.audit-live-dot::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--ui-primary);
-  animation: audit-live-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-@keyframes audit-live-ping {
-  0% { transform: scale(1); opacity: 0.7; }
-  80%, 100% { transform: scale(2.8); opacity: 0; }
-}
+/* Toolbar row: deliberately quiet. The register card already provides the surface,
+   so this row adds no box, wash or shadow of its own - just alignment and rhythm.
+   (v2 dressed it as a glowing tray; HIRO read that as busy. Calm wins.) */
 
 /* Date-range segmented control (replaces the native select). */
 .audit-range {
@@ -1449,56 +1412,29 @@ onMounted(() => {
 }
 .audit-range-btn:hover { color: var(--ui-text); }
 .audit-range-on {
-  background: var(--ui-primary);
-  color: #fff;
-  box-shadow: 0 4px 14px -4px var(--ui-primary);
+  background: rgb(128 128 128 / 0.20);
+  color: var(--ui-text);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.18);
 }
-.audit-range-on:hover { color: #fff; }
+.audit-range-on:hover { color: var(--ui-text); }
 
-/* Aggregate figures as tiles inside an inset tray. */
-.audit-stat-tray {
-  gap: 5px;
-  padding: 4px;
-  border-radius: 12px;
-  background: rgb(128 128 128 / 0.10);
-  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.14);
-}
-.audit-stat-tile {
-  gap: 6px;
-  padding: 3px 9px 3px 3px;
-  border-radius: 9px;
-  background: rgb(128 128 128 / 0.10);
-  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.10);
-  transition: transform 160ms ease, box-shadow 160ms ease;
-}
-.audit-stat-tile:hover {
-  transform: translateY(-1px);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-primary) 45%, transparent);
-}
-
-/* Activity button: lifts on hover; while a filter is active it breathes a soft halo. */
+/* Activity button: a plain pill that lifts a hair on hover; its active state is the
+   soft accent tint from the class binding, nothing more. */
 .audit-activity-btn:hover { transform: translateY(-1px); }
-.audit-chip-glow { animation: audit-chip-breathe 2.4s ease-in-out infinite; }
-@keyframes audit-chip-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-primary) 32%, transparent); }
-  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ui-primary) 0%, transparent); }
-}
 
-/* Popover chips cascade in (fill backwards so hover transforms work after the entrance),
-   lift on hover, and the active chip is filled accent. */
-.audit-chip-in { animation: audit-chip-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+/* Popover chips cascade in gently (fill backwards so hover transforms work after the
+   entrance), and the active chip takes a soft accent tint. */
+.audit-chip-in { animation: audit-chip-in 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 @keyframes audit-chip-in {
-  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+  from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: none; }
 }
-.audit-chips-pop .audit-chip { transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease; }
-.audit-chips-pop .audit-chip:hover { transform: translateY(-1px); }
+.audit-chips-pop .audit-chip { transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
 .audit-chip-on {
-  background: var(--ui-primary) !important;
-  border-color: transparent !important;
-  color: #fff !important;
-  font-weight: 700;
-  box-shadow: 0 6px 18px -6px var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-primary) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--ui-primary) 45%, transparent) !important;
+  color: var(--ui-primary) !important;
+  font-weight: 600;
 }
 
 /* Thin themed scrollbar + a soft fade at the bottom edge so more chips below the fold
@@ -1797,8 +1733,6 @@ onMounted(() => {
   .audit-route-to,
   .audit-route-arrow,
   .audit-chips-pop,
-  .audit-live-dot::after,
-  .audit-chip-glow,
   .audit-chip-in,
   .audit-modal-row {
     animation: none;
