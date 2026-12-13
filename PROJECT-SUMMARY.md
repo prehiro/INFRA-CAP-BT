@@ -10293,3 +10293,29 @@ tetap ada di kolom summary ("Permanently deleted floor plan ... with N access po
 VERIFIED live: kedua baris purge berlabel "Floor plan purged", tepi kanan label 578px <
 kolom berikutnya mulai 610px (gap 32px, overlap False), scrollWidth == clientWidth sel
 (182px, tidak ada isi yang meluber), chip terbaca "Floor plan purged".
+
+### Simulasi pindah record PC Ledger -> Standby -> Factory -> Dispose (2026-12-13)
+
+HIRO: "simulasi pindah record dari pc ledger-standby pc-factory pc-dispose". Mekanisme yang
+terbukti di UI: page Standby dan Dispose adalah PcLedgerPage dengan ledger-view terfilter
+asset_status (standbypc.vue/dispose.vue hanya wrapper 7 baris), jadi radio status yang sama
+tersedia di ketiganya. Urutan simulasi lewat UI sungguhan pada record ZZMV2026A1:
+(1) buat di PC Ledger (id 2310, No 482) -> Edit, radio Standby -> toast "Moved to Standby
+PC"; record yang sama berubah bucket (hilang dari PC Ledger, muncul di Standby No 482) dan
+tercatat sebagai record_update #14646 (bukan transfer - status change dalam satu record).
+(2) Di page Standby: Edit, radio Convert Factory PC -> toast "Moved to Factory PC"; dibuat
+record Factory PC BARU (#2311, No 12) berisi subset field (staff, email, chassis, model,
+serial, OS, remark) dan record PC Ledger sumber diarsipkan; tercatat record_transfer
+#14647 "Converted PC Ledger record #2310 to Factory PC record #2311".
+(3) Di page Factory PC: Edit, radio Plan Dispose (TRANSFER_STATUSES) -> toast "Moved to
+Dispose"; dibuat record PC Ledger baru #2312 berstatus Plan Dispose (subset yang sama,
+GID/hostname/chassis/lokasi/tanggal tidak ikut) dan record Factory diarsipkan; tercatat
+record_transfer #14648 "Moved Factory PC record #2311 to PC Ledger record #2312 (Plan
+Dispose)". (4) Record akhir terverifikasi tampil di page Dispose lalu dihapus dari UI
+sebagai cleanup (toast Record deleted).
+VERIFIED di Log Audit: search 2310 menemukan create #14645 (format summary baru
+"Created record #2310 in PC Ledger"), update #14646, transfer-out #14647; dialog transfer
+menampilkan route card FROM PC Ledger #2310 -> TO Factory PC #2311, DEVICE model + serial
+ZZMV2026A1, STATUS IN TARGET FACTORY PC. Screenshot dialog:
+~/.config/browser-harness/tmp/p-cc199e72ecf0/shot.png. Tanggal ikut bergeser 13 Dec ->
+12 Dec pada langkah pertama (temuan lama yang masih menunggu keputusan HIRO).
