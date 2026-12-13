@@ -569,6 +569,23 @@ const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize.va
 const anyFilterActive = computed(() =>
   !!(search.value.trim() || actionFilter.value || actorFilter.value || rangeFilter.value !== 'all'))
 
+/**
+ * The action chips live in a popover anchored to the activity button in the toolbar row,
+ * closed by default and overlaying (never reflowing) the table. The button itself states
+ * the current activity filter (or "All activity"). Selecting a chip never closes the
+ * popover - the reader is usually comparing neighbours.
+ */
+const showActionChips = ref(false)
+function onChipsKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') showActionChips.value = false
+}
+onMounted(() => document.addEventListener('keydown', onChipsKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onChipsKeydown))
+const ACTION_GROUPS = [...new Set(ACTIONS.map(a => a.group))]
+function actionsInGroup(g: string) {
+  return ACTIONS.filter(a => a.group === g)
+}
+
 /** Server-side filtering: the trail grows without bound, so the client cannot hold it all. */
 async function load() {
   if (!isAdmin.value) return
@@ -661,7 +678,7 @@ onMounted(() => {
     </template>
 
     <template #body>
-      <div class="flex min-h-0 flex-1 flex-col gap-4">
+      <div class="flex min-h-0 flex-1 flex-col gap-3">
         <!-- Non-Admins get the shared RestrictedAccess panel: what the page holds, the role that
              blocked them, and two ways forward. Was a bare warning UAlert. -->
         <RestrictedAccess
@@ -676,42 +693,10 @@ onMounted(() => {
         />
 
         <template v-else>
-          <!-- Summary cards. Values come from the server's aggregate over the FILTERED set,
-               so they describe what the filter is currently showing rather than the whole
-               table. This is stated in the sub-line because a reader who assumes otherwise
-               will misread the numbers after every filter change. -->
-          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div
-              v-for="card in [
-                { key: 'total', label: 'Events shown', value: stats?.total ?? 0, tone: 'text-primary', ring: 'ring-primary/20', glow: 'bg-primary/10' },
-                { key: 'logins', label: 'Sign-in attempts', value: stats?.logins ?? 0, tone: 'text-info', ring: 'ring-info/20', glow: 'bg-info/10' },
-                { key: 'deletes', label: 'Deletions', value: stats?.deletes ?? 0, tone: DELETE_TONE, ring: 'ring-error/20', glow: 'bg-error/10' },
-                { key: 'failed', label: 'Failed attempts', value: stats?.failed ?? 0, tone: 'text-error', ring: 'ring-error/20', glow: 'bg-error/10' }
-              ]"
-              :key="card.key"
-              class="audit-stat relative overflow-hidden rounded-xl border border-default bg-elevated p-4 ring-1 ring-inset"
-              :class="card.ring"
-            >
-              <!-- Soft accent wash bleeding in from the top-right, clipped by this card's own
-                   overflow-hidden. Same trick as the delete dialog and the welcome banner, and
-                   keyed to the theme so it follows an accent change. -->
-              <div :class="['pointer-events-none absolute -right-8 -top-10 size-24 rounded-full blur-2xl', card.glow]" aria-hidden="true" />
-              <div class="relative flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <p class="text-xs font-medium uppercase tracking-wide text-dimmed">
-                    {{ card.label }}
-                  </p>
-                  <!-- tabular-nums so the digits do not jitter as counts change on refresh -->
-                  <p class="mt-1.5 text-2xl font-bold tabular-nums text-default">
-                    {{ card.value.toLocaleString() }}
-                  </p>
-                </div>
-                <span :class="['grid size-9 shrink-0 place-items-center rounded-lg', card.glow, card.tone]">
-                  <AuditStatIcon :kind="card.key" />
-                </span>
-              </div>
-            </div>
-          </div>
+          <!-- The four aggregate figures used to sit in their own strip above the card. They now
+               live INSIDE the toolbar row (after the selects), so the page has exactly one
+               chrome row above the table. Values still come from the server's aggregate over
+               the FILTERED set; the pager states that explicitly now. -->
 
           <!-- Register card. Same block shape as the other two logbooks: rounded-lg border
                bg-elevated p-4, so the three pages read as one application.
@@ -719,17 +704,143 @@ onMounted(() => {
                panel body flexes, this card takes the leftover, and the table inside takes
                what is left after the header and pager. Without `min-h-0` on each link the
                card refuses to shrink and pushes the whole page past the viewport. -->
-          <div class="flex min-h-0 flex-1 flex-col rounded-lg border border-default bg-elevated p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 class="text-lg font-bold tracking-wide">Activity Trail</h2>
-                <p class="text-xs text-muted">
-                  Every create, update, delete and sign-in, newest first.
-                  <span class="text-dimmed">Read-only.</span>
-                </p>
+          <div class="flex min-h-0 flex-1 flex-col rounded-lg border border-default bg-elevated px-4 py-3">
+            <!-- One toolbar row carries the title and every everyday filter (search, range,
+                 user, refresh), so the table starts at a fixed, predictable offset instead of
+                 below a title row PLUS a separate filter row. The action chips - the legend
+                 for the table icons - live in the popover anchored to the activity button in
+                 this same row, and the aggregate figures sit inline here too. -->
+            <div class="relative flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div class="mr-1 flex shrink-0 items-baseline gap-2">
+                <h2 class="text-base font-bold leading-tight tracking-wide">Activity Trail</h2>
+                <span class="hidden text-[11px] text-muted md:inline">Newest first · Read-only</span>
               </div>
 
-              <div class="flex items-center gap-2">
+              <div class="relative">
+                <UIcon name="i-lucide-search" class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
+                <input
+                  :value="search"
+                  type="search"
+                  placeholder="Search summary, target or user…"
+                  class="h-9 w-full rounded-lg border border-default bg-default pl-8 pr-3 text-sm text-default outline-none placeholder:text-dimmed focus:ring-2 focus:ring-primary sm:w-56 lg:w-64"
+                  @input="onSearchInput"
+                >
+              </div>
+
+              <select
+                v-model="rangeFilter"
+                class="h-9 rounded-lg border border-default bg-default px-2.5 text-sm text-default outline-none focus:ring-2 focus:ring-primary"
+              >
+                <option value="all">All time</option>
+                <option value="today">Today</option>
+                <option value="week">Last 7 days</option>
+                <option value="month">This month</option>
+              </select>
+
+              <select
+                :value="actorFilter"
+                class="h-9 rounded-lg border border-default bg-default px-2.5 text-sm text-default outline-none focus:ring-2 focus:ring-primary"
+                @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
+              >
+                <option value="">All users</option>
+                <option v-for="a in stats?.actors ?? []" :key="a.username" :value="a.username">
+                  {{ a.username }} ({{ a.count }})
+                </option>
+              </select>
+
+              <!-- Aggregate figures for the FILTERED set, inline in this row (they used to be a
+                   whole strip above the card). Labels only at 2xl+ where the row has room;
+                   the icons carry the meaning below that, and the pager spells the scope out. -->
+              <div class="flex items-center gap-x-4 gap-y-1" title="Counts cover the filtered set">
+                <span
+                  v-for="card in [
+                    { key: 'total', label: 'Events shown', value: stats?.total ?? 0, tone: 'text-primary', glow: 'bg-primary/10' },
+                    { key: 'logins', label: 'Sign-in attempts', value: stats?.logins ?? 0, tone: 'text-info', glow: 'bg-info/10' },
+                    { key: 'deletes', label: 'Deletions', value: stats?.deletes ?? 0, tone: DELETE_TONE, glow: 'bg-error/10' },
+                    { key: 'failed', label: 'Failed attempts', value: stats?.failed ?? 0, tone: 'text-error', glow: 'bg-error/10' }
+                  ]"
+                  :key="card.key"
+                  class="inline-flex items-center gap-1.5"
+                >
+                  <span :class="['grid size-6 shrink-0 place-items-center rounded-md', card.glow, card.tone]">
+                    <AuditStatIcon :kind="card.key" />
+                  </span>
+                  <span class="hidden text-[10px] font-medium uppercase tracking-wide text-dimmed 2xl:inline">{{ card.label }}</span>
+                  <span class="text-sm font-bold tabular-nums text-default">{{ card.value.toLocaleString() }}</span>
+                </span>
+              </div>
+
+              <!-- Activity filter. The button states the current filter (or All activity) and
+                   opens the grouped chips as an OVERLAY popover anchored to it: opening the
+                   legend no longer pushes the table down, and the table keeps its height
+                   whether the panel is open or shut. A transparent backdrop + Escape close it;
+                   selecting a chip never closes it (comparing neighbours is the point). -->
+              <div class="relative">
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    class="audit-chip"
+                    :class="actionFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default'"
+                    :aria-expanded="showActionChips"
+                    @click="showActionChips = !showActionChips"
+                  >
+                    <UIcon :name="actionFilter ? actionMeta(actionFilter).icon : 'i-lucide-filter'" class="size-3.5" />
+                    {{ actionFilter ? actionMeta(actionFilter).label : 'All activity' }}
+                    <UIcon name="i-lucide-chevron-down" class="size-3.5 transition-transform duration-200" :class="showActionChips && 'rotate-180'" />
+                  </button>
+                  <button
+                    v-if="actionFilter"
+                    type="button"
+                    class="grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:text-default"
+                    :aria-label="`Clear the ${actionMeta(actionFilter).label} filter`"
+                    :title="`Clear the ${actionMeta(actionFilter).label} filter`"
+                    @click="actionFilter = undefined"
+                  >
+                    <UIcon name="i-lucide-x" class="size-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="showActionChips" class="fixed inset-0 z-20" aria-hidden="true" @click="showActionChips = false"></div>
+              <div
+                v-if="showActionChips"
+                class="audit-chips-pop absolute left-0 right-0 top-full z-30 mt-2 max-h-[min(60vh,520px)] overflow-y-auto rounded-xl border border-default bg-elevated p-3 shadow-2xl"
+                role="dialog"
+                aria-label="Filter by action"
+              >
+                <div class="max-w-[760px] space-y-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="w-24 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-dimmed">Scope</span>
+                      <button
+                        type="button"
+                        class="audit-chip"
+                        :class="actionFilter ? 'border-default bg-default text-muted' : 'border-primary/40 bg-primary/10 text-primary'"
+                        @click="actionFilter = undefined"
+                      >
+                        All activity
+                      </button>
+                    </div>
+                    <div v-for="g in ACTION_GROUPS" :key="g" class="flex flex-wrap items-center gap-1.5">
+                      <span class="w-24 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ g }}</span>
+                      <button
+                        v-for="a in actionsInGroup(g)"
+                        :key="a.value"
+                        type="button"
+                        class="audit-chip"
+                        :class="actionFilter === a.value ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default'"
+                        @click="actionFilter = actionFilter === a.value ? undefined : a.value"
+                      >
+                        <UIcon :name="a.icon" class="size-3.5" />
+                        {{ a.label }}
+                      </button>
+                    </div>
+                  </div>
+                  <p class="mt-3 border-t border-default pt-2 text-[10px] text-dimmed">
+                    Click outside or press Esc to close · Selecting a chip keeps this open so neighbours stay comparable
+                  </p>
+                </div>
+
+              <div class="ml-auto flex items-center gap-2">
                 <UButton
                   v-if="anyFilterActive"
                   label="Clear filters"
@@ -748,69 +859,6 @@ onMounted(() => {
                   :loading="loading"
                   @click="load"
                 />
-              </div>
-            </div>
-
-            <!-- Filter bar. Action chips double as the legend for the icons in the table, so
-                 the mapping from a colour to a meaning is stated before the reader meets it.
-                 `shrink-0` because this row is fixed height; without it the filter bar is
-                 itself a flex candidate and steals space the table needs when the viewport
-                 is short. -->
-            <div class="mt-4 shrink-0 space-y-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <div class="relative">
-                  <UIcon name="i-lucide-search" class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
-                  <input
-                    :value="search"
-                    type="search"
-                    placeholder="Search summary, target or user…"
-                    class="h-9 w-full rounded-lg border border-default bg-default pl-8 pr-3 text-sm text-default outline-none placeholder:text-dimmed focus:ring-2 focus:ring-primary sm:w-72"
-                    @input="onSearchInput"
-                  >
-                </div>
-
-                <select
-                  v-model="rangeFilter"
-                  class="h-9 rounded-lg border border-default bg-default px-2.5 text-sm text-default outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="all">All time</option>
-                  <option value="today">Today</option>
-                  <option value="week">Last 7 days</option>
-                  <option value="month">This month</option>
-                </select>
-
-                <select
-                  :value="actorFilter"
-                  class="h-9 rounded-lg border border-default bg-default px-2.5 text-sm text-default outline-none focus:ring-2 focus:ring-primary"
-                  @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
-                >
-                  <option value="">All users</option>
-                  <option v-for="a in stats?.actors ?? []" :key="a.username" :value="a.username">
-                    {{ a.username }} ({{ a.count }})
-                  </option>
-                </select>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  class="audit-chip"
-                  :class="actionFilter ? 'border-default bg-default text-muted' : 'border-primary/40 bg-primary/10 text-primary'"
-                  @click="actionFilter = undefined"
-                >
-                  All activity
-                </button>
-                <button
-                  v-for="a in ACTIONS"
-                  :key="a.value"
-                  type="button"
-                  class="audit-chip"
-                  :class="actionFilter === a.value ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default'"
-                  @click="actionFilter = actionFilter === a.value ? undefined : a.value"
-                >
-                  <UIcon :name="a.icon" class="size-3.5" />
-                  {{ a.label }}
-                </button>
               </div>
             </div>
 
@@ -836,7 +884,7 @@ onMounted(() => {
                  Per-instance `:ui` on this page's own UDashboardPanel, NOT a theme override:
                  the same trick was rejected earlier for putting a scrollbar on three pages
                  that never had the bug. -->
-            <div class="logbook-scroll audit-table mt-4 min-h-0 flex-1 overflow-auto rounded-lg border border-default">
+            <div class="logbook-scroll audit-table mt-3 min-h-0 flex-1 overflow-auto rounded-lg border border-default">
               <table class="w-full min-w-[1180px] table-fixed">
                 <colgroup>
                   <col class="w-[118px]">
@@ -967,6 +1015,7 @@ onMounted(() => {
               <p class="text-xs text-muted">
                 Showing <span class="tabular-nums">{{ rows.length }}</span> of
                 <span class="tabular-nums">{{ total.toLocaleString() }}</span> events
+                <span class="text-dimmed">· toolbar counts cover the filtered set</span>
                 <template v-if="anyFilterActive">
                   · <button type="button" class="underline underline-offset-2 hover:text-default" @click="clearFilters">clear filters</button>
                 </template>
@@ -1298,6 +1347,17 @@ onMounted(() => {
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
+/* Action-chip popover: an overlay anchored to the toolbar button, so opening the legend
+   never reflows the table. Entrance is a small settle from the anchor corner. */
+.audit-chips-pop {
+  animation: audit-chips-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+@keyframes audit-chips-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
 /* Row entrance. Deliberately NOT keyed to `loading`: a mount-once reveal belongs on the row
    itself, and binding it to the fetch flag replays the animation under the cursor on every
    refresh, which reads as a flicker. The delay is a fixed 18ms, not a function of page state.
@@ -1394,6 +1454,7 @@ onMounted(() => {
     transform: none !important;
   }
   .audit-chip { transition: none !important; }
+  .audit-chips-panel { transition: none !important; }
 }
 
 /* -------------------------------------------------------------------------------------------
@@ -1574,6 +1635,7 @@ onMounted(() => {
   .audit-route-from,
   .audit-route-to,
   .audit-route-arrow,
+  .audit-chips-pop,
   .audit-modal-row {
     animation: none;
   }

@@ -10344,3 +10344,33 @@ hanya mencatat fields:["remark2"] tanpa tanggal. Record uji dihapus setelahnya (
 Catatan data lama: record yang terlanjur bergeser sebelum perbaikan ini TIDAK dikembalikan
 otomatis (tanggal asli tidak tercatat di mana pun); jumlah gesernya kira-kira sama dengan
 jumlah kali record tersebut di-edit. Record yang belum pernah di-edit tidak terpengaruh.
+
+### Enhance UI/UX card filter Log Audit: satu baris toolbar + popover overlay (2026-12-13)
+
+HIRO: "ke page log audit, tolong enhance design ui/ux card filternya, kodisi sekarang terlalu
+ramai dan menumpuk di atas table sehingga table mengecil kebawah". Keadaan sebelumnya:
+strip statistik berdiri sendiri di atas card (4 angka + keterangan), di dalam card ada baris
+toolbar (judul dua baris + search + 2 select + tombol), lalu baris Activity terpisah dengan
+chip aktif dan tombol toggle, dan panel chips terbuka secara in-flow mendorong tabel turun.
+Redesign (semua page-local di audit.vue, tidak ada perubahan perilaku filter):
+(1) Strip statistik dihapus sebagai blok tersendiri; empat angka agregat (events shown,
+sign-in attempts, deletions, failed attempts) kini inline di baris toolbar yang sama setelah
+select actor - ikon tinted + angka tabular, label teks hanya tampil di 2xl+ agar baris tetap
+ringkas, keterangan "counts cover the filtered set" pindah ke teks pager di bawah tabel dan
+title tooltip pada cluster. (2) Judul Activity Trail jadi satu baris dengan subteks
+"Newest first · Read-only" di sebelahnya. (3) Baris Activity terpisah dihapus; tombolnya kini
+berada di toolbar, menampilkan filter aktif (atau "All activity") dengan ikon filter/aksi dan
+chevron berputar, plus tombol X kecil terpisah untuk clear. (4) Panel chips menjadi popover
+OVERLAY (absolute left-0/right-0 di bawah baris toolbar, max-h 60vh scroll) dengan backdrop
+transparan dan tombol Escape untuk menutup; memilih chip tetap tidak menutup panel (bisa
+bandingkan kategori tetangga). Animasi masuk audit-chips-pop 180ms dari sudut anchor, masuk
+blok prefers-reduced-motion. Padding card p-4 -> px-4 py-3, gap halaman 4 -> 3, mt tabel 4 -> 3.
+VERIFIED di browser: tinggi/posisi tabel identik sebelum-sesudah popover dibuka (top 185px,
+height 163px di viewport harness 764x429 - tidak ada reflow); popover full-width muat viewport
+(41..723 dari 764) dengan animasi jalan dan 25 chips; klik chip "Floor plan purged" memfilter
+tabel menjadi 6 baris purge dan tombol activity berubah label sambil popover tetap terbuka;
+Escape menutup; tombol X clear mengembalikan semua baris. Screenshot dinilai vision: tidak ada
+overlap/clipping berarti di area filter, popover menimpa tabel dengan benar. HATI-HATI saat
+operasi blok ini: satu </div> berlebih sempat membuat halaman 500 (Vue compiler error di
+<template v-else>) dan langsung ketahuan dari dev-server.err; selalu cek compile HTTP 200
+setelah memindahkan blok template.
