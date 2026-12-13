@@ -843,13 +843,20 @@ function fmtDate(v: unknown): string {
   return ledgerDateFormatter.format(d)
 }
 
-/** `yyyy-mm-dd` for <input type="date">, from whatever the API stored. */
+/** `yyyy-mm-dd` for <input type="date">, from whatever the API stored.
+ *  A date-only value must never pass through UTC: toISOString() on a locally-parsed
+ *  midnight lands on the previous day, silently shifting the date on every edit.
+ *  Take the calendar date as written (the API sends "yyyy-mm-dd" or a T00:00:00 stamp);
+ *  anything else falls back to local parts, mirroring DatePicker.iso(). */
 function toDateInput(v: unknown): string {
   if (!v) return ''
   const s = String(v)
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`
   const d = new Date(s)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toISOString().slice(0, 10)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
 /* ---------------- load ---------------- */

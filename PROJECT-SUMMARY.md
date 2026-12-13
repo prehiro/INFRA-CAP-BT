@@ -10314,8 +10314,33 @@ record_transfer #14648 "Moved Factory PC record #2311 to PC Ledger record #2312 
 Dispose)". (4) Record akhir terverifikasi tampil di page Dispose lalu dihapus dari UI
 sebagai cleanup (toast Record deleted).
 VERIFIED di Log Audit: search 2310 menemukan create #14645 (format summary baru
-"Created record #2310 in PC Ledger"), update #14646, transfer-out #14647; dialog transfer
-menampilkan route card FROM PC Ledger #2310 -> TO Factory PC #2311, DEVICE model + serial
+"Created record #2310 in PC Ledger"), update #14646, transfer-out #14647; dialog transfer menampilkan route card FROM PC Ledger #2310 -> TO Factory PC #2311, DEVICE model + serial
 ZZMV2026A1, STATUS IN TARGET FACTORY PC. Screenshot dialog:
 ~/.config/browser-harness/tmp/p-cc199e72ecf0/shot.png. Tanggal ikut bergeser 13 Dec ->
 12 Dec pada langkah pertama (temuan lama yang masih menunggu keputusan HIRO).
+
+### Perbaikan tanggal record bergeser setiap edit (toDateInput UTC) (2026-12-13)
+
+HIRO: "jelaskan dengan mudah apa maksud tanggal record ikut bergeser?" lalu "bagusnya
+bagaimana?" dan "perbaiki dan kerjakan sekalian verifikasinya". Akar masalah terpinpoint:
+helper toDateInput di pcledger.vue (dan kembarannya di factorypc.vue) memuat tanggal ke form
+edit dengan `new Date(s).toISOString().slice(0, 10)`. Server mengirim nilai tanggal sebagai
+"2026-12-13T00:00:00" tanpa zona waktu; JavaScript membacanya sebagai tengah malam LOKAL,
+lalu toISOString() mengubahnya ke UTC sehingga jatuh ke hari sebelumnya. Setiap edit
+mengulang ini, jadi tanggal merayap turun satu hari per penyimpanan. DatePicker sendiri
+sudah benar (parse "yyyy-mm-dd" sebagai tanggal lokal via new Date(y, m-1, d) dan iso()
+memakai getter lokal) - helper inilah yang tidak konsisten dengannya.
+Perbaikan (pcledger.vue + factorypc.vue, identik): toDateInput mengambil bagian kalender
+sebagaimana tertulis bila string diawali pola yyyy-mm-dd (menangkap format "yyyy-mm-dd" dan
+stamp T00:00:00), selain itu fallback ke getter lokal seperti DatePicker.iso(). Tidak ada
+jalan lewat UTC untuk field tanggal-saja. fmtDate (tampilan tabel) dan jalur export tidak
+diubah karena terbukti benar untuk format tersimpan string tanggal. data-import.vue juga
+tidak diubah (sel Excel memang Date UTC).
+VERIFIED ujung-ke-ujung: record uji #2313 bertanggal 2026-12-13 (tersimpan
+"2026-12-13T00:00:00") di-edit DUA kali lewat UI hanya mengubah remark - DatePicker
+menampilkan 13 Dec 2026 di kedua form, baris tabel tetap 13 Dec 2026 setelah tiap simpan,
+nilai tersimpan tetap 2026-12-13T00:00:00, dan kedua entry record_update (#14654, #14655)
+hanya mencatat fields:["remark2"] tanpa tanggal. Record uji dihapus setelahnya (204).
+Catatan data lama: record yang terlanjur bergeser sebelum perbaikan ini TIDAK dikembalikan
+otomatis (tanggal asli tidak tercatat di mana pun); jumlah gesernya kira-kira sama dengan
+jumlah kali record tersebut di-edit. Record yang belum pernah di-edit tidak terpengaruh.
