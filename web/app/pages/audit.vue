@@ -578,6 +578,18 @@ const anyFilterActive = computed(() =>
 const showActionChips = ref(false)
 function onChipsKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') showActionChips.value = false
+  // "/" focuses the search box from anywhere on the page (unless already typing somewhere).
+  const t = e.target as HTMLElement | null
+  if (
+    e.key === '/' && t
+    && !(t instanceof HTMLInputElement)
+    && !(t instanceof HTMLTextAreaElement)
+    && !(t instanceof HTMLSelectElement)
+    && !t.isContentEditable
+  ) {
+    e.preventDefault()
+    document.getElementById('audit-search')?.focus()
+  }
 }
 onMounted(() => document.addEventListener('keydown', onChipsKeydown))
 onBeforeUnmount(() => document.removeEventListener('keydown', onChipsKeydown))
@@ -710,32 +722,37 @@ onMounted(() => {
                  below a title row PLUS a separate filter row. The action chips - the legend
                  for the table icons - live in the popover anchored to the activity button in
                  this same row, and the aggregate figures sit inline here too. -->
-            <div class="relative flex flex-wrap items-center gap-x-3 gap-y-2">
-              <div class="mr-1 flex shrink-0 items-baseline gap-2">
-                <h2 class="text-base font-bold leading-tight tracking-wide">Activity Trail</h2>
+            <div class="audit-toolbar relative flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div class="mr-1 flex shrink-0 items-center gap-2">
+                <span class="audit-live-dot" aria-hidden="true"></span>
+                <h2 class="text-base font-extrabold leading-tight tracking-tight">Activity Trail</h2>
                 <span class="hidden text-[11px] text-muted md:inline">Newest first · Read-only</span>
               </div>
 
-              <div class="relative">
+              <div class="relative min-w-[170px] flex-1 sm:max-w-64">
                 <UIcon name="i-lucide-search" class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
                 <input
+                  id="audit-search"
                   :value="search"
                   type="search"
-                  placeholder="Search summary, target or user…"
-                  class="h-9 w-full rounded-lg border border-default bg-default pl-8 pr-3 text-sm text-default outline-none placeholder:text-dimmed focus:ring-2 focus:ring-primary sm:w-56 lg:w-64"
+                  placeholder="Search activity…"
+                  class="h-9 w-full rounded-full border border-default bg-default pl-8 pr-9 text-sm text-default outline-none transition-shadow placeholder:text-dimmed focus:ring-2 focus:ring-primary"
                   @input="onSearchInput"
                 >
+                <kbd class="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
               </div>
 
-              <select
-                v-model="rangeFilter"
-                class="h-9 rounded-lg border border-default bg-default px-2.5 text-sm text-default outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="all">All time</option>
-                <option value="today">Today</option>
-                <option value="week">Last 7 days</option>
-                <option value="month">This month</option>
-              </select>
+              <div class="audit-range flex items-center gap-0.5 rounded-full p-1" role="group" aria-label="Date range">
+                <button
+                  v-for="opt in [{ v: 'all', l: 'All time' }, { v: 'today', l: 'Today' }, { v: 'week', l: '7 days' }, { v: 'month', l: 'Month' }]"
+                  :key="opt.v"
+                  type="button"
+                  :aria-pressed="rangeFilter === opt.v"
+                  class="audit-range-btn"
+                  :class="rangeFilter === opt.v && 'audit-range-on'"
+                  @click="rangeFilter = opt.v as 'all'"
+                >{{ opt.l }}</button>
+              </div>
 
               <select
                 :value="actorFilter"
@@ -751,7 +768,7 @@ onMounted(() => {
               <!-- Aggregate figures for the FILTERED set, inline in this row (they used to be a
                    whole strip above the card). Labels only at 2xl+ where the row has room;
                    the icons carry the meaning below that, and the pager spells the scope out. -->
-              <div class="flex items-center gap-x-4 gap-y-1" title="Counts cover the filtered set">
+              <div class="audit-stat-tray flex items-center" title="Counts cover the filtered set">
                 <span
                   v-for="card in [
                     { key: 'total', label: 'Events shown', value: stats?.total ?? 0, tone: 'text-primary', glow: 'bg-primary/10' },
@@ -760,7 +777,7 @@ onMounted(() => {
                     { key: 'failed', label: 'Failed attempts', value: stats?.failed ?? 0, tone: 'text-error', glow: 'bg-error/10' }
                   ]"
                   :key="card.key"
-                  class="inline-flex items-center gap-1.5"
+                  class="audit-stat-tile inline-flex items-center"
                 >
                   <span :class="['grid size-6 shrink-0 place-items-center rounded-md', card.glow, card.tone]">
                     <AuditStatIcon :kind="card.key" />
@@ -779,8 +796,8 @@ onMounted(() => {
                 <div class="flex items-center gap-1.5">
                   <button
                     type="button"
-                    class="audit-chip"
-                    :class="actionFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default'"
+                    class="audit-chip audit-activity-btn"
+                    :class="[actionFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default', actionFilter && 'audit-chip-glow']"
                     :aria-expanded="showActionChips"
                     @click="showActionChips = !showActionChips"
                   >
@@ -804,35 +821,51 @@ onMounted(() => {
               <div v-if="showActionChips" class="fixed inset-0 z-20" aria-hidden="true" @click="showActionChips = false"></div>
               <div
                 v-if="showActionChips"
-                class="audit-chips-pop absolute left-0 right-0 top-full z-30 mt-2 max-h-[min(60vh,520px)] overflow-y-auto rounded-xl border border-default bg-elevated p-3 shadow-2xl"
+                class="audit-chips-pop absolute left-0 right-0 top-full z-30 mt-2 max-h-[min(60vh,520px)] overflow-y-auto rounded-2xl border border-default bg-elevated/90 p-3 shadow-2xl shadow-black/40 ring-1 ring-white/10 backdrop-blur-xl"
                 role="dialog"
                 aria-label="Filter by action"
               >
+                <div class="mb-2 flex items-center justify-between gap-3">
+                  <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-default">Filter by action</p>
+                  <button
+                    type="button"
+                    class="grid size-6 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-default"
+                    aria-label="Close action filter"
+                    @click="showActionChips = false"
+                  >
+                    <UIcon name="i-lucide-x" class="size-3.5" />
+                  </button>
+                </div>
                 <div class="max-w-[760px] space-y-2">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="w-24 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-dimmed">Scope</span>
+                    <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5">
+                      <span class="flex items-center gap-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed"><span class="h-3 w-[3px] shrink-0 rounded-full bg-[var(--ui-primary)]"></span>Scope</span>
+                      <div class="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         class="audit-chip"
-                        :class="actionFilter ? 'border-default bg-default text-muted' : 'border-primary/40 bg-primary/10 text-primary'"
+                        :class="[actionFilter ? 'border-default bg-default text-muted' : 'border-primary/40 bg-primary/10 text-primary', !actionFilter && 'audit-chip-on']"
                         @click="actionFilter = undefined"
                       >
                         All activity
                       </button>
+                      </div>
                     </div>
-                    <div v-for="g in ACTION_GROUPS" :key="g" class="flex flex-wrap items-center gap-1.5">
-                      <span class="w-24 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ g }}</span>
+                    <div v-for="g in ACTION_GROUPS" :key="g" class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5">
+                      <span class="flex items-center gap-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed"><span class="h-3 w-[3px] shrink-0 rounded-full bg-[var(--ui-primary)]"></span>{{ g }}</span>
+                      <div class="flex flex-wrap items-center gap-1.5">
                       <button
-                        v-for="a in actionsInGroup(g)"
+                        v-for="(a, ai) in actionsInGroup(g)"
                         :key="a.value"
                         type="button"
-                        class="audit-chip"
-                        :class="actionFilter === a.value ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default'"
+                        class="audit-chip audit-chip-in"
+                        :style="{ animationDelay: `${ai * 20}ms` }"
+                        :class="[actionFilter === a.value ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default', actionFilter === a.value && 'audit-chip-on']"
                         @click="actionFilter = actionFilter === a.value ? undefined : a.value"
                       >
                         <UIcon :name="a.icon" class="size-3.5" />
                         {{ a.label }}
                       </button>
+                      </div>
                     </div>
                   </div>
                   <p class="mt-3 border-t border-default pt-2 text-[10px] text-dimmed">
@@ -1358,6 +1391,134 @@ onMounted(() => {
   to { opacity: 1; transform: none; }
 }
 
+/* Toolbar surface: one designed tray instead of a plain row. A hairline accent line
+   runs along the top edge (fades at both ends), with a soft accent wash. Neutral
+   overlays keep it correct in light mode; only the accent line follows the theme. */
+.audit-toolbar {
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ui-primary) 6%, transparent), transparent 62%);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.16), 0 12px 28px -18px rgb(0 0 0 / 0.55);
+}
+.audit-toolbar::before {
+  content: '';
+  position: absolute;
+  inset: 0 14px auto;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--ui-primary), transparent);
+  opacity: 0.55;
+}
+
+/* Live pulse next to the title: a solid dot with an expanding ring. */
+.audit-live-dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--ui-primary);
+}
+.audit-live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ui-primary);
+  animation: audit-live-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes audit-live-ping {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Date-range segmented control (replaces the native select). */
+.audit-range {
+  background: rgb(128 128 128 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.16);
+}
+.audit-range-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ui-text-dimmed);
+  transition: color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+.audit-range-btn:hover { color: var(--ui-text); }
+.audit-range-on {
+  background: var(--ui-primary);
+  color: #fff;
+  box-shadow: 0 4px 14px -4px var(--ui-primary);
+}
+.audit-range-on:hover { color: #fff; }
+
+/* Aggregate figures as tiles inside an inset tray. */
+.audit-stat-tray {
+  gap: 5px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(128 128 128 / 0.10);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.14);
+}
+.audit-stat-tile {
+  gap: 6px;
+  padding: 3px 9px 3px 3px;
+  border-radius: 9px;
+  background: rgb(128 128 128 / 0.10);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.10);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.audit-stat-tile:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-primary) 45%, transparent);
+}
+
+/* Activity button: lifts on hover; while a filter is active it breathes a soft halo. */
+.audit-activity-btn:hover { transform: translateY(-1px); }
+.audit-chip-glow { animation: audit-chip-breathe 2.4s ease-in-out infinite; }
+@keyframes audit-chip-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-primary) 32%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ui-primary) 0%, transparent); }
+}
+
+/* Popover chips cascade in (fill backwards so hover transforms work after the entrance),
+   lift on hover, and the active chip is filled accent. */
+.audit-chip-in { animation: audit-chip-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes audit-chip-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.audit-chips-pop .audit-chip { transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease; }
+.audit-chips-pop .audit-chip:hover { transform: translateY(-1px); }
+.audit-chip-on {
+  background: var(--ui-primary) !important;
+  border-color: transparent !important;
+  color: #fff !important;
+  font-weight: 700;
+  box-shadow: 0 6px 18px -6px var(--ui-primary);
+}
+
+/* Thin themed scrollbar + a soft fade at the bottom edge so more chips below the fold
+   read as scrollable, not clipped. */
+.audit-chips-pop { scrollbar-width: thin; scrollbar-color: rgb(128 128 128 / 0.45) transparent; }
+.audit-chips-pop::-webkit-scrollbar { width: 8px; }
+.audit-chips-pop::-webkit-scrollbar-thumb { background: rgb(128 128 128 / 0.45); border-radius: 999px; }
+.audit-chips-pop::-webkit-scrollbar-track { background: transparent; }
+.audit-chips-pop::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ui-bg-elevated) 85%, transparent));
+}
+
 /* Row entrance. Deliberately NOT keyed to `loading`: a mount-once reveal belongs on the row
    itself, and binding it to the fetch flag replays the animation under the cursor on every
    refresh, which reads as a flicker. The delay is a fixed 18ms, not a function of page state.
@@ -1636,6 +1797,9 @@ onMounted(() => {
   .audit-route-to,
   .audit-route-arrow,
   .audit-chips-pop,
+  .audit-live-dot::after,
+  .audit-chip-glow,
+  .audit-chip-in,
   .audit-modal-row {
     animation: none;
   }

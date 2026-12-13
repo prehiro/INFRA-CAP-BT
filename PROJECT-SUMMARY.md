@@ -10374,3 +10374,32 @@ overlap/clipping berarti di area filter, popover menimpa tabel dengan benar. HAT
 operasi blok ini: satu </div> berlebih sempat membuat halaman 500 (Vue compiler error di
 <template v-else>) dan langsung ketahuan dari dev-server.err; selalu cek compile HTTP 200
 setelah memindahkan blok template.
+
+### Redesign kreatif toolbar Log Audit (v2, setelah v1 dinilai "jelek") (2026-12-13)
+
+HIRO menilai redesign v1 "jelek bro buat ui/ux yang keren dan kreatif". Toolbar dirancang
+ulang dengan identitas visual yang jelas, tetap satu baris di lebar kantor dan tetap tidak
+mendorong tabel: (1) permukaan toolbar menjadi tray audit-toolbar - wash aksen halus dari
+atas + hairline aksen menyala di tepi atas yang memudar di kedua ujung + ring inset; akurat
+di light mode karena overlay netral, hanya garis aksen yang mengikuti tema. (2) Live dot
+berdenyut (ping ring 2s) di samping judul Activity Trail yang kini extra-bold tracking-tight.
+(3) Select range tanggal diganti segmented control audit-range (All time/Today/7 days/Month)
+dengan segmen aktif terisi warna aksen + glow; aria-pressed per segmen. (4) Search menjadi
+pill fleksibel (flex-1 mengecil di lebar menengah alih-alih membungkus baris) dengan hint
+kbd "/" dan shortcut keyboard global: tekan "/" di mana saja (di luar input) memfokuskan
+search. (5) Statistik menjadi tile audit-stat-tile di dalam tray inset audit-stat-tray,
+hover terangkat 1px dengan ring aksen. (6) Tombol activity pill yang terangkat saat hover
+dan bernafas halo aksen (audit-chip-breathe 2.4s) selama filter aksi aktif. (7) Popover
+menjadi panel kaca (bg-elevated/90 + backdrop-blur + ring putih + shadow hitam) dengan
+header "FILTER BY ACTION" + tombol X, label grup dengan tick aksen, chips cascade-in
+berjenjang 20ms per chip (fill backwards agar hover tetap bekerja), chip aktif terisi penuh
+warna aksen (audit-chip-on), grup memakai grid kolom label tetap 5.5rem sehingga baris chips
+sejajar antargrup, scrollbar tipis bertema + fade lembut di tepi bawah. Semua animasi baru
+masuk blok prefers-reduced-motion.
+VERIFIED: segmented range berpindah state ON dan memuat ulang; "/" memfokuskan
+#audit-search; chip aktif computed background rgb(0,220,130) (aksen tema); tombol activity
+menjalankan audit-chip-breathe saat filter aktif dan tabel terfilter ke baris purge;
+posisi/tinggi tabel tidak berubah saat popover terbuka; first-chip-left antargrup sejajar
+(150px = 150px di viewport harness). Penilaian vision pada screenshot harness (764px):
+toolbar dinilai modern/polished; catatannya artefak viewport sempit (toolbar membungkus
+menjadi 3 baris dan panel terpotong bawah screenshot, bukan clipping halaman).
