@@ -10281,3 +10281,15 @@ offline, sampling alami transform menunjukkan ikon create naik (-1.08 -> +0.38px
 berotasi, delete turun 1.97px; dialog entry replace-image menampilkan IMAGE REPLACED Yes
 dan glyph berjalan (translateY -0.94..1.5px). Kedua floor simulasi sudah di-purge permanen,
 entry auditnya tetap bisa diperiksa HIRO dengan search ZZSIM.
+
+### Label purge kepanjangan sampai overlap (2026-12-11 lanjut)
+
+HIRO: "status logFloor plan permanently delete telalu panjang jadi overlap dengan teks di
+sebelah kananya". Label katalog ap_floor_purge (32 karakter, terpanjang) meluber dari selnya
+karena span label truncate tanpa min-w-0 di tabel auto-layout. Fix tersempit: label katalog
+dipendekkan menjadi "Floor plan purged" (18 karakter, sekeluarga dengan label lain); chip
+filter dan judul dialog ikut karena memakai label yang sama, sedangkan kejelasan penuh
+tetap ada di kolom summary ("Permanently deleted floor plan ... with N access points").
+VERIFIED live: kedua baris purge berlabel "Floor plan purged", tepi kanan label 578px <
+kolom berikutnya mulai 610px (gap 32px, overlap False), scrollWidth == clientWidth sel
+(182px, tidak ada isi yang meluber), chip terbaca "Floor plan purged".

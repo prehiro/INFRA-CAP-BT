@@ -60,7 +60,7 @@ const ACTIONS = [
   { value: 'ap_floor_update', label: 'Floor plan updated', icon: 'i-lucide-map', tone: 'text-info' },
   { value: 'ap_floor_delete', label: 'Floor plan deleted', icon: 'i-lucide-trash-2', tone: 'text-error' },
   { value: 'ap_floor_restore', label: 'Floor plan restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
-  { value: 'ap_floor_purge', label: 'Floor plan permanently deleted', icon: 'i-lucide-trash-2', tone: 'text-error' },
+  { value: 'ap_floor_purge', label: 'Floor plan purged', icon: 'i-lucide-trash-2', tone: 'text-error' },
   { value: 'ap_point_add', label: 'Access point added', icon: 'i-lucide-wifi', tone: 'text-primary' },
   { value: 'ap_point_update', label: 'Access point updated', icon: 'i-lucide-wifi', tone: 'text-info' },
   { value: 'ap_point_delete', label: 'Access point removed', icon: 'i-lucide-wifi', tone: 'text-error' },
