@@ -10640,3 +10640,22 @@ Catatan pengukuran sampingan: computed font-weight tombol segmented selalu 600
 termasuk state aktif - utility font-bold kalah urutan terhadap font-semibold di
 stylesheet hasil generate; tidak berdampak layout (lebar kini terkunci) dan
 dibiarkan.
+
+### Redesign card filter All activity (2026-12-14)
+
+HIRO: "card filter allactivity redesign yang bagus". Tombol activity yang
+sebelumnya bergaya bracket konsol ([ All activity ]) di-redesign menjadi card
+control: permukaan elevated (--ui-bg-elevated) membulat 10px dengan border tipis
+dan bayangan halus, tinggi 36px sejajar search; di dalamnya chip ikon tinted
+rounded-md 24px di kiri (bg-primary/10 teks aksen saat idle; terisi penuh aksen
+dengan ikon putih saat filter aktif), label semibold 12.5px rata kiri, dan
+chevron rata kanan yang tetap berputar saat popover terbuka. State aktif: border
+dan tint permukaan aksen. Hover mengangkat bayangan dan border menjadi aksen 55%;
+focus-visible mendapat ring aksen. Pseudo-element bracket dihapus.
+Lebar tetap terkunci wrapper 252px (tombol konstan 222px) dari perbaikan flicker
+sebelumnya - redesign visual murni di dalam lebar yang sama.
+VERIFIED: compile HTTP 200; computed radius 10px tinggi 36px; lebar tombol
+konstan [222x36] dan tidak ada elemen berpindah pada idle -> chip terpanjang
+"Access point restored" (tanpa truncasi) -> chip terpendek "Sign in" -> clear;
+warna aktif terukur border aksen rgb(0,220,130) dan chip terisi aksen penuh;
+screenshot dinilai vision sebagai kontrol elevated polished tanpa overlap.

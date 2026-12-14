@@ -819,8 +819,10 @@ onMounted(() => {
                     :aria-expanded="showActionChips"
                     @click="showActionChips = !showActionChips"
                   >
-                    <UIcon :name="actionFilter ? actionMeta(actionFilter).icon : 'i-lucide-filter'" class="size-3.5 shrink-0" />
-                    <span class="min-w-0 truncate">{{ actionFilter ? actionMeta(actionFilter).label : 'All activity' }}</span>
+                    <span :class="['grid size-6 shrink-0 place-items-center rounded-md transition-colors duration-150', actionFilter ? 'bg-primary text-white' : 'bg-primary/10 text-primary']">
+                      <UIcon :name="actionFilter ? actionMeta(actionFilter).icon : 'i-lucide-filter'" class="size-3.5" />
+                    </span>
+                    <span class="min-w-0 flex-1 truncate text-left">{{ actionFilter ? actionMeta(actionFilter).label : 'All activity' }}</span>
                     <UIcon name="i-lucide-chevron-down" class="size-3.5 shrink-0 transition-transform duration-200" :class="showActionChips && 'rotate-180'" />
                   </button>
                   <button
@@ -1465,30 +1467,37 @@ onMounted(() => {
 .audit-stat-icon-enter { animation-name: audit-action-enter; }
 .audit-stat-icon-delete { animation-name: audit-action-delete; }
 .audit-stat-icon-alert { animation-name: audit-action-alert; }
-/* Activity button in console dress: square corners, literal brackets around the
-   label; while a filter is active it takes the accent tint instead of changing size. */
+/* Activity filter card: an elevated rounded control with a tinted icon chip. The
+   chip fills with the accent while a filter is active; size never changes either way
+   (the wrapper width is locked, so no label can push the neighbouring controls). */
 .audit-act-btn {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 4px;
-  border: 1px solid rgb(128 128 128 / 0.35);
-  background: transparent;
+  height: 36px;
+  padding: 0 10px 0 8px;
+  border-radius: 10px;
+  border: 1px solid rgb(128 128 128 / 0.28);
+  background: var(--ui-bg-elevated);
   color: var(--ui-text-muted);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.1em;
   white-space: nowrap;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
 }
-.audit-act-btn::before { content: '[ '; }
-.audit-act-btn::after { content: ' ]'; }
-.audit-act-btn:hover { border-color: var(--ui-primary); color: var(--ui-primary); }
+.audit-act-btn:hover {
+  border-color: color-mix(in srgb, var(--ui-primary) 55%, transparent);
+  color: var(--ui-text);
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.5);
+}
+.audit-act-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-primary) 60%, transparent);
+}
 .audit-act-on {
   border-color: var(--ui-primary);
-  background: color-mix(in srgb, var(--ui-primary) 14%, transparent);
-  color: var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-bg-elevated));
+  color: var(--ui-text);
 }
-.audit-act-on:hover { background: color-mix(in srgb, var(--ui-primary) 20%, transparent); color: var(--ui-primary); }
+.audit-act-on:hover { background: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-bg-elevated)); }
 
 /* Popover chips cascade in gently (fill backwards so hover transforms work after the
    entrance), and the active chip takes a soft accent tint. */
