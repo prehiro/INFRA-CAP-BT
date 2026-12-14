@@ -10659,3 +10659,29 @@ konstan [222x36] dan tidak ada elemen berpindah pada idle -> chip terpanjang
 "Access point restored" (tanpa truncasi) -> chip terpendek "Sign in" -> clear;
 warna aktif terukur border aksen rgb(0,220,130) dan chip terisi aksen penuh;
 screenshot dinilai vision sebagai kontrol elevated polished tanpa overlap.
+
+### Koreksi: redesign list Scope dropdown (bukan tombolnya) (2026-12-14)
+
+HIRO mengklarifikasi: "bukan, maksud saya list scope pada dropdown nya redesign".
+Redesign card pada tombol activity di bagian sebelumnya DI-REVERT persis ke
+keadaan sebelum redesign tersebut (gaya bracket konsol, radius 4px, tinggi 34px,
+pseudo-element "[ " / " ]", lebar terkunci 222px dari perbaikan flicker tetap
+utuh) - jadi bagian "Redesign card filter All activity" di atas sudah tidak
+berlaku untuk tombolnya.
+Yang di-redesign adalah list Scope di dalam popover Filter by action: sebelumnya
+hanya satu chip teks polos "All activity" tanpa ikon di baris grid bersama label
+grup lain. Kini Scope adalah blok tersendiri di puncak panel: wadah berbatas
+dengan label "Scope" kiri dan hint "Reset to every auditable action" kanan, berisi
+satu item list lebar penuh (742px) dengan chip ikon layout-grid 28px, judul
+"All activity" semibold 12.5px, subjudul "Every action across all registers",
+dan tanda centang i-lucide-check di kanan saat scope aktif (aria-pressed).
+State aktif: chip terisi aksen penuh ikon putih, item bertint aksen, teks aksen;
+state nonaktif: chip tint aksen lembut, item elevated dengan hover teks penuh.
+Grup chip aksi di bawahnya tidak berubah.
+VERIFIED: compile HTTP 200; ikon layout-grid ter-render (maskImage data SVG
+terukur); screenshot dinilai vision: item scope lebar penuh dengan chip hijau,
+judul+subjudul mutedd, centang kanan saat aktif - "intentional and
+production-ready"; klik item Scope meng-clear filter yang sedang dipilih
+(label tombol kembali "All activity", aria-pressed=true) dan tombol activity
+terukur kembali persis gaya bracket sebelumnya (h=34, radius 4px, konten
+::before "[ ").
