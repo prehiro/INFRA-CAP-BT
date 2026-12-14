@@ -10531,3 +10531,28 @@ posisi search/activity dan posisi tabel identik antara All time dan Today di 160
 dan 764px; "/" memfokuskan search; popover selebar penuh muat viewport tanpa
 menggeser tabel; tidak ada animasi baris berjalan. Rollback: B floating = a9fa03b,
 v4 typographic = 6e9c8db, v3 pill tenang = 32017be.
+
+### Statistik Log Audit pindah ke kolom tengah + ikon dan animasi (2026-12-13)
+
+HIRO: "count nya bisa letakkan di coltengah? kasi icon dan animasi juga". Header
+Editorial Split berubah dari dua kolom menjadi grid tiga kolom
+(grid-cols-[1fr_auto_1fr] di lg): kiri judul+deskripsi, TENGAH empat tile statistik
+(ikon AuditStatIcon dalam tile tinted rounded-xl 40px berwarna semantik, angka 21px,
+label mikro di bawah), kanan kontrol 320px seperti sebelumnya. Baris statistik di
+bawah judul dihapus.
+Animasi yang dipasang: (1) animasi masuk tile berjenjang 70ms per tile (380ms,
+mount-only - tile dikunci per jenis statistik, tidak pernah berputar ulang saat
+filter berubah); (2) ikon memakai loop glyph tabel audit yang sudah ada dengan
+tempo 5.6s yang sama - enter untuk events/sign-ins, nudge sampah untuk deletions,
+shake alert untuk failed; (3) angka count-up: displayStats men-tween dari nilai
+lama ke baru selama 450ms ease-out-cubic setiap stats berubah (dimulai dari 0 saat
+load pertama), dibatalkan saat tween baru dimulai dan saat unmount; pengguna
+prefers-reduced-motion langsung mendapat angka final. Semua animasi baru masuk
+blok reduced-motion. Lebar angka tetap terkunci min-w-[5ch] sehingga tween tidak
+menggeser layout apa pun.
+VERIFIED di browser (1600px): total berjalan 4,669 -> 1,687 (sampel 180ms setelah
+klik Today) -> 7; keempat ikon terukur menjalankan animasinya
+(audit-action-enter/delete/alert); posisi tile, tombol activity, dan tabel identik
+antara All time dan Today; screenshot dinilai vision sebagai tiga kolom bersih
+tanpa overlap. Di viewport sempit grid menjadi satu kolom bertumpuk (statistik
+tetap terutama di tengah barisnya) dengan kontrol justify-self-end.

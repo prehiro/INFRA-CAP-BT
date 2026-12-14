@@ -18,6 +18,34 @@ const { isAdmin } = useAuth()
 
 const rows = ref<AuditDto[]>([])
 const stats = ref<{ total: number, logins: number, failed: number, deletes: number, actors: { username: string, count: number }[] } | null>(null)
+// Displayed figures tween toward the real ones whenever the filtered set changes, so
+// counts roll instead of snapping. Widths stay locked (min-w ch), so the tween itself
+// can never move layout; reduced-motion users get the final numbers instantly.
+const displayStats = ref({ total: 0, logins: 0, deletes: 0, failed: 0 })
+let statsTween: number | undefined
+watch(() => stats.value, (s) => {
+  if (!s) return
+  const to = { total: s.total, logins: s.logins, deletes: s.deletes, failed: s.failed }
+  if (statsTween) cancelAnimationFrame(statsTween)
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    displayStats.value = to
+    return
+  }
+  const from = { ...displayStats.value }
+  const start = performance.now()
+  const tick = (now: number) => {
+    const t = Math.min(1, (now - start) / 450)
+    const e = 1 - Math.pow(1 - t, 3)
+    displayStats.value = {
+      total: Math.round(from.total + (to.total - from.total) * e),
+      logins: Math.round(from.logins + (to.logins - from.logins) * e),
+      deletes: Math.round(from.deletes + (to.deletes - from.deletes) * e),
+      failed: Math.round(from.failed + (to.failed - from.failed) * e)
+    }
+    if (t < 1) statsTween = requestAnimationFrame(tick)
+  }
+  statsTween = requestAnimationFrame(tick)
+}, { deep: true })
 const loading = ref(false)
 // Row entrance animation plays on the very first load only; replaying it on every
 // filter change makes the whole table visibly move under the cursor.
@@ -594,7 +622,7 @@ function onChipsKeydown(e: KeyboardEvent) {
   }
 }
 onMounted(() => document.addEventListener('keydown', onChipsKeydown))
-onBeforeUnmount(() => document.removeEventListener('keydown', onChipsKeydown))
+onBeforeUnmount(() => { document.removeEventListener('keydown', onChipsKeydown); if (statsTween) cancelAnimationFrame(statsTween) })
 const ACTION_GROUPS = [...new Set(ACTIONS.map(a => a.group))]
 function actionsInGroup(g: string) {
   return ACTIONS.filter(a => a.group === g)
@@ -725,32 +753,36 @@ onMounted(() => {
                  below a title row PLUS a separate filter row. The action chips - the legend
                  for the table icons - live in the popover anchored to the activity button in
                  this same row, and the aggregate figures sit inline here too. -->
-            <div class="relative flex flex-wrap justify-between gap-x-10 gap-y-5 px-1 pt-3">
+            <div class="relative grid grid-cols-1 gap-x-8 gap-y-5 px-1 pt-3 lg:grid-cols-[1fr_auto_1fr] lg:items-start">
               <div class="min-w-0">
                 <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-primary">Log Audit</p>
                 <h2 class="mt-1 text-[26px] font-bold leading-tight tracking-tight text-default">Activity Trail</h2>
                 <p class="mt-1 max-w-sm text-[13px] leading-relaxed text-muted">Every sign-in, change, move and deletion across the registers — newest first, read-only.</p>
-                <div class="mt-4 flex gap-6" title="Counts cover the filtered set">
-                  <div>
-                    <p class="inline-block min-w-[5ch] text-[20px] font-bold leading-none tabular-nums text-primary">{{ (stats?.total ?? 0).toLocaleString() }}</p>
-                    <p class="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">Events shown</p>
-                  </div>
-                  <div>
-                    <p class="inline-block min-w-[5ch] text-[20px] font-bold leading-none tabular-nums text-info">{{ (stats?.logins ?? 0).toLocaleString() }}</p>
-                    <p class="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">Sign-ins</p>
-                  </div>
-                  <div>
-                    <p class="inline-block min-w-[5ch] text-[20px] font-bold leading-none tabular-nums text-error">{{ (stats?.deletes ?? 0).toLocaleString() }}</p>
-                    <p class="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">Deletions</p>
-                  </div>
-                  <div>
-                    <p class="inline-block min-w-[2ch] text-[20px] font-bold leading-none tabular-nums text-error">{{ (stats?.failed ?? 0).toLocaleString() }}</p>
-                    <p class="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">Failed</p>
+              </div>
+
+              <div class="justify-self-center lg:pt-1">
+                <div class="flex gap-7" title="Counts cover the filtered set">
+                  <div
+                    v-for="(card, i) in [
+                      { key: 'total', label: 'Events shown', value: displayStats.total, tone: 'text-primary', glow: 'bg-primary/10', anim: 'audit-stat-icon-enter' },
+                      { key: 'logins', label: 'Sign-ins', value: displayStats.logins, tone: 'text-info', glow: 'bg-info/10', anim: 'audit-stat-icon-enter' },
+                      { key: 'deletes', label: 'Deletions', value: displayStats.deletes, tone: 'text-error', glow: 'bg-error/10', anim: 'audit-stat-icon-delete' },
+                      { key: 'failed', label: 'Failed', value: displayStats.failed, tone: 'text-error', glow: 'bg-error/10', anim: 'audit-stat-icon-alert' }
+                    ]"
+                    :key="card.key"
+                    class="audit-stat-tile text-center"
+                    :style="{ animationDelay: `${i * 70}ms` }"
+                  >
+                    <span :class="['mx-auto mb-2 grid size-10 place-items-center rounded-xl', card.glow, card.tone]">
+                      <span :class="['audit-stat-icon', card.anim]"><AuditStatIcon :kind="card.key" /></span>
+                    </span>
+                    <p class="inline-block min-w-[5ch] text-[21px] font-bold leading-none tabular-nums text-default">{{ card.value.toLocaleString() }}</p>
+                    <p class="mt-1.5 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">{{ card.label }}</p>
                   </div>
                 </div>
               </div>
 
-              <div class="w-[320px] shrink-0">
+              <div class="w-[320px] shrink-0 justify-self-end">
 
               <div class="flex h-10 items-center gap-2 rounded-[10px] border border-default bg-default px-3 transition-shadow focus-within:ring-2 focus-within:ring-primary">
                 <UIcon name="i-lucide-search" class="pointer-events-none size-4 shrink-0 text-dimmed" />
@@ -1478,6 +1510,27 @@ onMounted(() => {
   animation-delay: 18ms;
 }
 
+/* Centre-column stat tiles: staggered entrance on mount only (the tiles are keyed by
+   stat kind, never by value, so a filter change cannot replay this), and each icon
+   reuses the table glyph loops - enter for events/sign-ins, the trash nudge for
+   deletions, the alert shake for failures - same 5.6s rests as the rows below. */
+@keyframes infra-audit-stat-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.audit-stat-tile {
+  animation: infra-audit-stat-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.audit-stat-icon {
+  display: inline-flex;
+  animation-duration: 5.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+.audit-stat-icon-enter { animation-name: audit-action-enter; }
+.audit-stat-icon-delete { animation-name: audit-action-delete; }
+.audit-stat-icon-alert { animation-name: audit-action-alert; }
+
 /* Decorative motion only on Action-column glyphs. Text, state colors and row geometry stay still.
    Each five-second loop has a long rest; stable id-based phases avoid synchronized table flashing. */
 .audit-action-icon {
@@ -1544,7 +1597,9 @@ onMounted(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .audit-row,
-  .audit-row-in {
+  .audit-row-in,
+  .audit-stat-tile,
+  .audit-stat-icon {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
