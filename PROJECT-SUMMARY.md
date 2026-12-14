@@ -10477,3 +10477,31 @@ x/y/width KETUJUH anak toolbar, tinggi baris (127px), dan posisi tabel (y=240) I
 di All time, Today, 7 days, Month, dan kembali ke All time; tidak ada animasi berjalan
 di baris tabel setelah pergantian filter apa pun. (Viewport harness 764px di mana toolbar
 membungkus 3 baris - kasus terburuk untuk reflow - tetap stabil.)
+
+### Toolbar Log Audit konsep B: Floating Command Bar (2026-12-13)
+
+HIRO: "saya mau design yang lain". Dibuat mockup 3 konsep berdampingan
+(audit-toolbar-concepts.html di scratch: A Console Ledger mono terminal, B Floating
+Command Bar, C Editorial Split) lalu ditawarkan via clarify; pilihan tidak masuk
+(timeout) sehingga konsep rekomendasi B diimplementasikan - mudah di-revert atau
+diganti A/C bila HIRO memilih lain setelah melihat hasil.
+Implementasi B di audit.vue: seluruh kontrol filter kini satu kapsul melayang
+(audit-float-bar: bg elevated 90% + backdrop-blur 12px + ring netral + shadow dalam,
+max-w 960px rata tengah, rounded-full di lg) berisi search borderless fleksibel,
+divider vertikal, segmented pill range (aktif = warna teks sebagai latar, teks sebagai
+warna - terbalik otomatis mengikuti tema), select actor pill abu netral w-36 terkunci,
+tombol activity sebagai CTA aksen terisi penuh (audit-act-btn, halo ring saat filter
+aktif), cluster clear+refresh di kanan. Judul "Activity Trail" di dalam card dihapus
+(judul halaman sudah ada di header panel). Angka agregat pindah ke caption satu baris
+di bawah bar ("4,667 events shown · 1,173 sign-ins · 1,113 deletions · 5 failed —
+counts cover the filtered set") dengan angka terkunci min-w-[5ch] agar teks tengah
+tidak bergeser saat nilai berubah. Cluster ikon statistik lama dan konstanta
+DELETE_TONE dihapus (nol referensi). SEMUA kunci anti-gerak dari fix sebelumnya
+dipertahankan: lebar search/select/segmented/activity terkunci, clear filters selalu
+terpasang invisible, animasi baris hanya load pertama, popover overlay selebar bar.
+VERIFIED: compile HTTP 200; di viewport 1600px bar satu baris 952x52px sejajar panel
+popover (x dan lebar identik, tanpa overlap - dinilai vision); di 764px bar membungkus
+deterministik 2 baris dengan posisi semua anak, tinggi bar, caption, dan tabel identik
+antara All time dan Today (stable: True); "/" tetap memfokuskan search; popover terbuka
+tanpa menggeser tabel. Rollback: v4 typographic = commit 6e9c8db, v3 pill tenang =
+32017be.

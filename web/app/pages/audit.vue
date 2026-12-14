@@ -76,7 +76,6 @@ const ACTIONS = [
 // The summary card for deletions reuses the ACTION colour of a delete row, not a separate
 // amber of its own. Two hues for one event class reads as a mistake: the card said "warning"
 // while the row it counts said "error". One colour per meaning, everywhere.
-const DELETE_TONE = 'text-error'
 
 function actionMeta(value: string) {
   return ACTIONS.find(a => a.value === value) ?? { value, label: value.replace(/_/g, ' '), icon: 'i-lucide-dot', tone: 'text-muted' }
@@ -726,39 +725,38 @@ onMounted(() => {
                  below a title row PLUS a separate filter row. The action chips - the legend
                  for the table icons - live in the popover anchored to the activity button in
                  this same row, and the aggregate figures sit inline here too. -->
-            <div class="relative flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-default pb-2.5">
-              <div class="mr-1 shrink-0 pb-1">
-                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">Activity Trail</p>
-              </div>
+            <div class="relative mx-auto w-full max-w-[960px] px-1 pt-3">
+              <div class="audit-float-bar flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[32px] px-4 py-2 lg:rounded-full">
 
-              <div class="relative w-52 shrink-0 lg:w-64">
-                <UIcon name="i-lucide-search" class="pointer-events-none absolute left-1 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
+              <div class="relative min-w-[170px] flex-1">
+                <UIcon name="i-lucide-search" class="pointer-events-none absolute left-0 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
                 <input
                   id="audit-search"
                   :value="search"
                   type="search"
-                  placeholder="Search summary or user…"
-                  class="h-9 w-full border-b-2 border-b-[rgb(128,128,128,0.35)] bg-transparent pl-6 pr-9 text-sm text-default outline-none transition-colors placeholder:text-dimmed hover:border-default focus:border-primary"
+                  placeholder="Search the trail…"
+                  class="h-9 w-full bg-transparent pl-6 pr-8 text-sm text-default outline-none placeholder:text-dimmed"
                   @input="onSearchInput"
                 >
-                <kbd class="pointer-events-none absolute right-1 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
+                <kbd class="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
               </div>
+              <span class="hidden h-6 w-px shrink-0 bg-[rgb(128,128,128,0.3)] sm:block" aria-hidden="true"></span>
 
-              <div class="flex shrink-0 items-center gap-0.5" role="group" aria-label="Date range">
+              <div class="flex shrink-0 items-center gap-0.5 rounded-full bg-[rgb(128,128,128,0.12)] p-1 ring-1 ring-[rgb(128,128,128,0.18)]" role="group" aria-label="Date range">
                 <button
                   v-for="opt in [{ v: 'all', l: 'All time' }, { v: 'today', l: 'Today' }, { v: 'week', l: '7 days' }, { v: 'month', l: 'Month' }]"
                   :key="opt.v"
                   type="button"
                   :aria-pressed="rangeFilter === opt.v"
-                  class="relative px-2 pb-1.5 pt-1 text-[13px] font-medium transition-colors"
-                  :class="rangeFilter === opt.v ? 'text-default after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-[var(--ui-primary)]' : 'text-dimmed hover:text-default'"
+                  class="whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors"
+                  :class="rangeFilter === opt.v ? 'bg-[var(--ui-text)] text-[var(--ui-bg)] shadow-sm' : 'text-dimmed hover:text-default'"
                   @click="rangeFilter = opt.v as 'all'"
                 >{{ opt.l }}</button>
               </div>
 
               <select
                 :value="actorFilter"
-                class="h-9 w-40 shrink-0 border-b-2 border-b-[rgb(128,128,128,0.35)] bg-transparent px-1 text-sm text-default outline-none transition-colors hover:border-default focus:border-primary"
+                class="h-8 w-36 shrink-0 rounded-full bg-[rgb(128,128,128,0.12)] px-3 text-xs font-semibold text-default outline-none ring-1 ring-[rgb(128,128,128,0.22)] transition hover:ring-primary/50 focus:ring-primary"
                 @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
               >
                 <option value="">All users</option>
@@ -766,28 +764,6 @@ onMounted(() => {
                   {{ a.username }} ({{ a.count }})
                 </option>
               </select>
-
-              <!-- Aggregate figures for the FILTERED set, inline in this row (they used to be a
-                   whole strip above the card). Labels only at 2xl+ where the row has room;
-                   the icons carry the meaning below that, and the pager spells the scope out. -->
-              <div class="flex shrink-0 items-center gap-4 border-l border-default pl-4" title="Counts cover the filtered set">
-                <span
-                  v-for="card in [
-                    { key: 'total', label: 'Events shown', value: stats?.total ?? 0, tone: 'text-primary', glow: 'bg-primary/10' },
-                    { key: 'logins', label: 'Sign-in attempts', value: stats?.logins ?? 0, tone: 'text-info', glow: 'bg-info/10' },
-                    { key: 'deletes', label: 'Deletions', value: stats?.deletes ?? 0, tone: DELETE_TONE, glow: 'bg-error/10' },
-                    { key: 'failed', label: 'Failed attempts', value: stats?.failed ?? 0, tone: 'text-error', glow: 'bg-error/10' }
-                  ]"
-                  :key="card.key"
-                  class="inline-flex items-center gap-1.5"
-                >
-                  <span :class="['shrink-0', card.tone]">
-                    <AuditStatIcon :kind="card.key" />
-                  </span>
-                  <span class="hidden text-[10px] font-medium uppercase tracking-wide text-dimmed 2xl:inline">{{ card.label }}</span>
-                  <span class="inline-block min-w-[5ch] text-[13px] font-semibold tabular-nums text-default [text-align:right]">{{ card.value.toLocaleString() }}</span>
-                </span>
-              </div>
 
               <!-- Activity filter. The button states the current filter (or All activity) and
                    opens the grouped chips as an OVERLAY popover anchored to it: opening the
@@ -798,8 +774,8 @@ onMounted(() => {
                 <div class="flex items-center gap-1.5">
                   <button
                     type="button"
-                    class="audit-chip audit-activity-btn"
-                    :class="actionFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-default text-muted hover:text-default'"
+                    class="audit-chip audit-act-btn"
+                    :class="actionFilter && 'audit-act-on'"
                     :aria-expanded="showActionChips"
                     @click="showActionChips = !showActionChips"
                   >
@@ -899,6 +875,13 @@ onMounted(() => {
                   @click="load"
                 />
               </div>
+              </div>
+              <p class="mt-2.5 text-center text-[11px] leading-relaxed text-dimmed">
+                <span class="inline-block min-w-[5ch] text-center font-semibold tabular-nums text-default">{{ (stats?.total ?? 0).toLocaleString() }}</span> events shown ·
+                <span class="inline-block min-w-[5ch] text-center font-semibold tabular-nums text-default">{{ (stats?.logins ?? 0).toLocaleString() }}</span> sign-ins ·
+                <span class="inline-block min-w-[5ch] text-center font-semibold tabular-nums text-default">{{ (stats?.deletes ?? 0).toLocaleString() }}</span> deletions ·
+                <span class="inline-block min-w-[2ch] text-center font-semibold tabular-nums text-default">{{ (stats?.failed ?? 0).toLocaleString() }}</span> failed<span class="hidden sm:inline"> — counts cover the filtered set</span>
+              </p>
             </div>
 
             <!-- Table. `table-fixed` + <colgroup> rather than percentage widths on <th>: percentage
@@ -1404,9 +1387,31 @@ onMounted(() => {
 /* Date range is a text tab strip (Tailwind classes on the buttons): the active tab
    carries a short accent underline, everything else stays borderless text. */
 
-/* Activity button: a plain pill that lifts a hair on hover; its active state is the
-   soft accent tint from the class binding, nothing more. */
-.audit-activity-btn:hover { transform: translateY(-1px); }
+/* Floating command bar (concept B): a frosted elevated capsule detached from the card,
+   carrying every filter control in one row; the aggregate figures live in the caption
+   line under it. Neutral overlays keep it correct in light mode. */
+.audit-float-bar {
+  background: color-mix(in srgb, var(--ui-bg-elevated) 90%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.22), 0 22px 44px -16px rgb(0 0 0 / 0.5);
+}
+/* Activity button is the bar's single filled-accent CTA; while a filter is active it
+   gains a soft halo ring instead of changing shape or size. */
+.audit-act-btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border-color: transparent;
+  background: var(--ui-primary);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 10px 22px -10px var(--ui-primary);
+  transition: filter 150ms ease, box-shadow 150ms ease;
+}
+.audit-act-btn:hover { color: #fff; filter: brightness(1.08); }
+.audit-act-on {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 35%, transparent), 0 10px 22px -10px var(--ui-primary);
+}
 
 /* Popover chips cascade in gently (fill backwards so hover transforms work after the
    entrance), and the active chip takes a soft accent tint. */
