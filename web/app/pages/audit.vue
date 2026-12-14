@@ -725,38 +725,63 @@ onMounted(() => {
                  below a title row PLUS a separate filter row. The action chips - the legend
                  for the table icons - live in the popover anchored to the activity button in
                  this same row, and the aggregate figures sit inline here too. -->
-            <div class="relative mx-auto w-full max-w-[960px] px-1 pt-3">
-              <div class="audit-float-bar flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[32px] px-4 py-2 lg:rounded-full">
+            <div class="relative flex flex-wrap justify-between gap-x-10 gap-y-5 px-1 pt-3">
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-primary">Log Audit</p>
+                <h2 class="mt-1 text-[26px] font-bold leading-tight tracking-tight text-default">Activity Trail</h2>
+                <p class="mt-1 max-w-sm text-[13px] leading-relaxed text-muted">Every sign-in, change, move and deletion across the registers — newest first, read-only.</p>
+                <div class="mt-4 flex gap-6" title="Counts cover the filtered set">
+                  <div>
+                    <p class="inline-block min-w-[5ch] text-[20px] font-bold leading-none tabular-nums text-primary">{{ (stats?.total ?? 0).toLocaleString() }}</p>
+                    <p class="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">Events shown</p>
+                  </div>
+                  <div>
+                    <p class="inline-block min-w-[5ch] text-[20px] font-bold leading-none tabular-nums text-info">{{ (stats?.logins ?? 0).toLocaleString() }}</p>
+                    <p class="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">Sign-ins</p>
+                  </div>
+                  <div>
+                    <p class="inline-block min-w-[5ch] text-[20px] font-bold leading-none tabular-nums text-error">{{ (stats?.deletes ?? 0).toLocaleString() }}</p>
+                    <p class="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">Deletions</p>
+                  </div>
+                  <div>
+                    <p class="inline-block min-w-[2ch] text-[20px] font-bold leading-none tabular-nums text-error">{{ (stats?.failed ?? 0).toLocaleString() }}</p>
+                    <p class="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">Failed</p>
+                  </div>
+                </div>
+              </div>
 
-              <div class="relative min-w-[170px] flex-1">
-                <UIcon name="i-lucide-search" class="pointer-events-none absolute left-0 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
+              <div class="w-[320px] shrink-0">
+
+              <div class="flex h-10 items-center gap-2 rounded-[10px] border border-default bg-default px-3 transition-shadow focus-within:ring-2 focus-within:ring-primary">
+                <UIcon name="i-lucide-search" class="pointer-events-none size-4 shrink-0 text-dimmed" />
                 <input
                   id="audit-search"
                   :value="search"
                   type="search"
-                  placeholder="Search the trail…"
-                  class="h-9 w-full bg-transparent pl-6 pr-8 text-sm text-default outline-none placeholder:text-dimmed"
+                  placeholder="Search summary, target or user…"
+                  class="h-full min-w-0 flex-1 bg-transparent text-sm text-default outline-none placeholder:text-dimmed"
                   @input="onSearchInput"
                 >
-                <kbd class="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
+                <kbd class="pointer-events-none hidden shrink-0 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
               </div>
-              <span class="hidden h-6 w-px shrink-0 bg-[rgb(128,128,128,0.3)] sm:block" aria-hidden="true"></span>
 
-              <div class="flex shrink-0 items-center gap-0.5 rounded-full bg-[rgb(128,128,128,0.12)] p-1 ring-1 ring-[rgb(128,128,128,0.18)]" role="group" aria-label="Date range">
+              <div class="mt-2.5 flex overflow-hidden rounded-[10px] border border-default bg-default" role="group" aria-label="Date range">
                 <button
                   v-for="opt in [{ v: 'all', l: 'All time' }, { v: 'today', l: 'Today' }, { v: 'week', l: '7 days' }, { v: 'month', l: 'Month' }]"
                   :key="opt.v"
                   type="button"
                   :aria-pressed="rangeFilter === opt.v"
-                  class="whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors"
-                  :class="rangeFilter === opt.v ? 'bg-[var(--ui-text)] text-[var(--ui-bg)] shadow-sm' : 'text-dimmed hover:text-default'"
+                  class="flex-1 whitespace-nowrap border-r border-default py-2 text-[11.5px] font-semibold transition-colors last:border-r-0"
+                  :class="rangeFilter === opt.v ? 'bg-primary/15 text-primary' : 'text-muted hover:text-default'"
                   @click="rangeFilter = opt.v as 'all'"
                 >{{ opt.l }}</button>
               </div>
 
+              <div class="mt-2.5 flex items-center gap-2.5">
+
               <select
                 :value="actorFilter"
-                class="h-8 w-36 shrink-0 rounded-full bg-[rgb(128,128,128,0.12)] px-3 text-xs font-semibold text-default outline-none ring-1 ring-[rgb(128,128,128,0.22)] transition hover:ring-primary/50 focus:ring-primary"
+                class="h-9 min-w-0 flex-1 rounded-[10px] border border-default bg-default px-3 text-[12.5px] font-medium text-default outline-none transition focus:ring-2 focus:ring-primary"
                 @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
               >
                 <option value="">All users</option>
@@ -770,11 +795,11 @@ onMounted(() => {
                    legend no longer pushes the table down, and the table keeps its height
                    whether the panel is open or shut. A transparent backdrop + Escape close it;
                    selecting a chip never closes it (comparing neighbours is the point). -->
-              <div class="relative shrink-0">
-                <div class="flex items-center gap-1.5">
+              <div class="relative flex flex-1 items-center">
+                <div class="flex flex-1 items-center gap-1.5">
                   <button
                     type="button"
-                    class="audit-chip audit-act-btn"
+                    class="audit-chip audit-act-btn flex-1"
                     :class="actionFilter && 'audit-act-on'"
                     :aria-expanded="showActionChips"
                     @click="showActionChips = !showActionChips"
@@ -784,16 +809,29 @@ onMounted(() => {
                     <UIcon name="i-lucide-chevron-down" class="size-3.5 transition-transform duration-200" :class="showActionChips && 'rotate-180'" />
                   </button>
                   <button
-                    v-if="actionFilter"
                     type="button"
                     class="grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:text-default"
-                    :aria-label="`Clear the ${actionMeta(actionFilter).label} filter`"
-                    :title="`Clear the ${actionMeta(actionFilter).label} filter`"
+                    :class="!actionFilter && 'invisible'"
+                    :disabled="!actionFilter"
+                    :aria-label="actionFilter ? `Clear the ${actionMeta(actionFilter).label} filter` : 'Clear activity filter'"
+                    :title="actionFilter ? `Clear the ${actionMeta(actionFilter).label} filter` : 'Clear activity filter'"
                     @click="actionFilter = undefined"
                   >
                     <UIcon name="i-lucide-x" class="size-3.5" />
                   </button>
                 </div>
+              </div>
+                <UButton
+                  icon="i-lucide-refresh-cw"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Refresh"
+                  title="Refresh"
+                  :loading="loading"
+                  class="shrink-0"
+                  @click="load"
+                />
               </div>
 
               <div v-if="showActionChips" class="fixed inset-0 z-20" aria-hidden="true" @click="showActionChips = false"></div>
@@ -851,9 +889,9 @@ onMounted(() => {
                   </p>
                 </div>
 
-              <div class="ml-auto flex shrink-0 items-center gap-2">
-                <!-- Always mounted (invisible when no filter is active) so switching
-                     ranges never changes this cluster's width and shoves Refresh. -->
+              <div class="mt-1.5 flex h-4 items-center justify-end">
+                <!-- Always mounted (invisible when no filter is active) in a reserved-height
+                     line, so appearing/disappearing never moves anything. -->
                 <UButton
                   label="Clear filters"
                   icon="i-lucide-x"
@@ -864,24 +902,8 @@ onMounted(() => {
                   :disabled="!anyFilterActive"
                   @click="clearFilters"
                 />
-                <UButton
-                  icon="i-lucide-refresh-cw"
-                  color="neutral"
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Refresh"
-                  title="Refresh"
-                  :loading="loading"
-                  @click="load"
-                />
               </div>
               </div>
-              <p class="mt-2.5 text-center text-[11px] leading-relaxed text-dimmed">
-                <span class="inline-block min-w-[5ch] text-center font-semibold tabular-nums text-default">{{ (stats?.total ?? 0).toLocaleString() }}</span> events shown ·
-                <span class="inline-block min-w-[5ch] text-center font-semibold tabular-nums text-default">{{ (stats?.logins ?? 0).toLocaleString() }}</span> sign-ins ·
-                <span class="inline-block min-w-[5ch] text-center font-semibold tabular-nums text-default">{{ (stats?.deletes ?? 0).toLocaleString() }}</span> deletions ·
-                <span class="inline-block min-w-[2ch] text-center font-semibold tabular-nums text-default">{{ (stats?.failed ?? 0).toLocaleString() }}</span> failed<span class="hidden sm:inline"> — counts cover the filtered set</span>
-              </p>
             </div>
 
             <!-- Table. `table-fixed` + <colgroup> rather than percentage widths on <th>: percentage
@@ -1387,31 +1409,26 @@ onMounted(() => {
 /* Date range is a text tab strip (Tailwind classes on the buttons): the active tab
    carries a short accent underline, everything else stays borderless text. */
 
-/* Floating command bar (concept B): a frosted elevated capsule detached from the card,
-   carrying every filter control in one row; the aggregate figures live in the caption
-   line under it. Neutral overlays keep it correct in light mode. */
-.audit-float-bar {
-  background: color-mix(in srgb, var(--ui-bg-elevated) 90%, transparent);
-  backdrop-filter: blur(12px);
-  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.22), 0 22px 44px -16px rgb(0 0 0 / 0.5);
-}
-/* Activity button is the bar's single filled-accent CTA; while a filter is active it
-   gains a soft halo ring instead of changing shape or size. */
+/* Activity button (Editorial Split): an outlined accent button at rest; while a filter
+   is active it fills with the accent instead of changing shape or size. */
 .audit-act-btn {
   height: 36px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border-color: transparent;
-  background: var(--ui-primary);
-  color: #fff;
-  font-weight: 700;
-  box-shadow: 0 10px 22px -10px var(--ui-primary);
-  transition: filter 150ms ease, box-shadow 150ms ease;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 55%, transparent);
+  background: transparent;
+  color: var(--ui-primary);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
-.audit-act-btn:hover { color: #fff; filter: brightness(1.08); }
+.audit-act-btn:hover { background: color-mix(in srgb, var(--ui-primary) 12%, transparent); }
 .audit-act-on {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 35%, transparent), 0 10px 22px -10px var(--ui-primary);
+  background: var(--ui-primary);
+  border-color: transparent;
+  color: #fff;
 }
+.audit-act-on:hover { background: var(--ui-primary); filter: brightness(1.08); }
 
 /* Popover chips cascade in gently (fill backwards so hover transforms work after the
    entrance), and the active chip takes a soft accent tint. */

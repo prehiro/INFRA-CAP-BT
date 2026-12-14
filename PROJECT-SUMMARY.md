@@ -10505,3 +10505,29 @@ deterministik 2 baris dengan posisi semua anak, tinggi bar, caption, dan tabel i
 antara All time dan Today (stable: True); "/" tetap memfokuskan search; popover terbuka
 tanpa menggeser tabel. Rollback: v4 typographic = commit 6e9c8db, v3 pill tenang =
 32017be.
+
+### Toolbar Log Audit konsep C: Editorial Split (2026-12-13)
+
+HIRO menilai B "jelek, ganti pakai C — Editorial Split". Implementasi C sesuai mockup:
+kolom kiri berisi eyebrow "LOG AUDIT" (aksen, letterspaced lebar), judul besar
+"Activity Trail" 26px, subteks deskripsi, dan baris statistik angka besar berwarna
+semantik (20px) dengan label mikro di bawahnya; kolom kanan selebar 320px berisi
+search kotak rounded-10px fokus ring aksen, segmented range full-width terbagi empat
+sel sama lebar (aktif = tint aksen 15% + teks aksen), lalu satu baris: select actor +
+tombol activity outlined aksen (flex-1, nowrap; terisi aksen penuh saat filter aktif)
++ tombol X clear-activity yang kini selalu terpasang invisible/disabled + tombol
+refresh ikon. Tombol "Clear filters" pindah ke satu baris mini di bawah kontrol
+dengan tinggi selalu terreservasi (h-4) sehingga tidak pernah menggeser layout.
+Caption statistik konsep B dihapus (angka sudah tampil besar di kolom kiri).
+CSS .audit-float-bar dihapus; nol referensi tersisa.
+Anti-gerak dipertahankan secara struktural: kolom kanan lebar tetap 320px dan semua
+anaknya flex-1/min-w-0, angka statistik kiri min-w-[5ch] namun lebarnya tidak
+memengaruhi kolom kanan (justify-between), animasi baris tetap first-load-only,
+popover tetap overlay selebar wrapper luar.
+VERIFIED: compile HTTP 200; screenshot 1600px dinilai vision "polished, professional,
+production-ready" tanpa overlap/clipping (satu cacat terlihat diperbaiki: label tombol
+activity membungkus dua baris -> white-space nowrap, kini h=36px sama dengan select);
+posisi search/activity dan posisi tabel identik antara All time dan Today di 1600px
+dan 764px; "/" memfokuskan search; popover selebar penuh muat viewport tanpa
+menggeser tabel; tidak ada animasi baris berjalan. Rollback: B floating = a9fa03b,
+v4 typographic = 6e9c8db, v3 pill tenang = 32017be.
