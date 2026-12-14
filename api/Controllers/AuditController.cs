@@ -100,7 +100,31 @@ public class AuditController : ControllerBase
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            q = q.Where(a => a.Summary.Contains(term) || a.Target.Contains(term) || a.Username.Contains(term));
+
+            // Record create/update/delete/transfer summaries carry only "#id in {target}"
+            // and their details hold field NAMES, never values - so searching a trail
+            // entry by a device serial (or any other field value) matched nothing.
+            // Resolve the term against the records' own searchable text values (the same
+            // fields register search uses) and match those records' audit rows by
+            // TargetId. Records are soft-deleted, so entries for deleted records still
+            // resolve here.
+            var textFieldIds = await _db.Fields.AsNoTracking()
+                .Where(f => f.IsSearchable && (f.Type == FieldType.Text || f.Type == FieldType.TextArea || f.Type == FieldType.Email))
+                .Select(f => f.Id)
+                .ToListAsync();
+            var matchingIds = textFieldIds.Count == 0
+                ? new List<string>()
+                : (await _db.RecordValues.AsNoTracking()
+                    .Where(v => textFieldIds.Contains(v.FieldId) && v.TextValue != null && v.TextValue.Contains(term))
+                    .Select(v => v.RecordId)
+                    .Distinct()
+                    .ToListAsync()).Select(id => id.ToString()).ToList();
+
+            q = q.Where(a => a.Summary.Contains(term) || a.Target.Contains(term) || a.Username.Contains(term)
+                || a.DetailsJson.Contains(term)
+                || ((a.Action == AuditActions.RecordCreate || a.Action == AuditActions.RecordUpdate
+                     || a.Action == AuditActions.RecordDelete || a.Action == AuditActions.RecordTransfer)
+                    && matchingIds.Contains(a.TargetId)));
         }
 
         var total = await q.CountAsync();
@@ -132,7 +156,17 @@ public class AuditController : ControllerBase
             .Select(g => new { Username = g.Key, Count = g.Count() })
             .OrderByDescending(x => x.Count)
             .ToListAsync();
-        var actors = actorRows.Select(x => new AuditActor(x.Username, x.Count)).ToList();
+        // Deleted users are hard-deleted from Users, so their usernames live on only in
+        // historical trail rows. They must not be offered as filter choices: an actor
+        // with no live AppUser row is dropped from the list (deactivated-but-existing
+        // users still appear - they were not deleted).
+        var liveUsernames = new HashSet<string>(
+            await _db.Users.AsNoTracking().Select(u => u.Username).ToListAsync(),
+            StringComparer.OrdinalIgnoreCase);
+        var actors = actorRows
+            .Where(x => liveUsernames.Contains(x.Username))
+            .Select(x => new AuditActor(x.Username, x.Count))
+            .ToList();
 
         return Ok(new AuditPage(
             page,

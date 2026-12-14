@@ -10765,3 +10765,30 @@ rect tombol 1198-1218 dan chevron tetap 1224-1238 -> jarak tepi tombol X ke
 chevron 6px, OVERLAP=False terukur; klik X mengembalikan ke state idle
 (hanya chevron); screenshot dinilai vision: X merah dan chevron berdampingan
 dengan celah kecil tanpa overlap.
+
+### API: filter actors user terhapus + search Log Audit berdasarkan SN (2026-12-14)
+
+Dua perbaikan backend di AuditController.List, terverifikasi runtime di instance
+uji :5100 (build isolasi scratch/apirun-fix) karena restart API utama :5099
+terhalang approval Stop-Process yang timeout dua kali di terminal ini; API utama
+baru memakai keduanya setelah di-restart (web/restart-dev.ps1 me-rebuild sendiri).
+1) ACTORS: username user yang sudah dihapus tidak lagi ditawarkan di dropdown
+filter user. Penyebab: actors dihitung GroupBy Username dari trail audit,
+sementara user terhapus di-hard-delete dari tabel Users (UsersController
+Remove) sehingga namanya abadi di trail. Perbaikan: actorRows disaring terhadap
+username yang masih punya baris AppUser hidup (HashSet OrdinalIgnoreCase);
+users nonaktif (IsActive=false) yang masih ada tetap muncul karena bukan terhapus.
+2) SEARCH SN: mencari Log Audit berdasarkan SN selalu kosong untuk record
+dinamis karena summary record hanya "Created/Updated/Deleted record #id in
+{target}" dan details hanya menyimpan NAMA field (keputusan privasi yang
+dijaga: nilai tidak masuk trail). Perbaikan: saat search diisi, term dicocokkan
+juga ke (a) DetailsJson, dan (b) nilai teks field searchable (Text/TextArea/Email,
+pola yang sama dengan register search DynamicRecordService) di RecordValues;
+record yang cocok dicocokkan ke baris audit record_create/update/delete/transfer
+melalui TargetId. Record soft-deleted tetap ter-resolve karena query tidak
+memfilter IsDeleted.
+VERIFIED (probe scratch/probe_audit_search.py terhadap :5100): serial asli
+computer_sn PC Ledger (field 59, searchable) potongan "2NCD8143M" -> total 17
+entry (sebelumnya 0); kontrol kata acak -> 0. User sementara dibuat + login ->
+muncul di actors [admin, operator01, staf04, tmpdelprobe1]; user dihapus ->
+actors kembali [admin, operator01, staf04]. Build 0 error.
