@@ -10792,3 +10792,10 @@ computer_sn PC Ledger (field 59, searchable) potongan "2NCD8143M" -> total 17
 entry (sebelumnya 0); kontrol kata acak -> 0. User sementara dibuat + login ->
 muncul di actors [admin, operator01, staf04, tmpdelprobe1]; user dihapus ->
 actors kembali [admin, operator01, staf04]. Build 0 error.
+RESTART UTAMA SELESAI (2026-12-14, atas "restart lagi" + "lanjut" HIRO): proses
+:5099 dan instance uji :5100 dimatikan (approval diberikan), API di-build ulang
+ke bin/Debug, restart-dev.ps1 menaikkan API build baru + Nuxt dan memverifikasi
+rantai sendiri (API ready, halaman 200, proxy 401). Verifikasi UI di stack utama
+:3000: opsi dropdown user = All users/admin (4667)/operator01 (13)/staf04 (1)
+tanpa tmpdelprobe1; search "2NCD8143M" -> 17 baris tampil, statistik Events
+shown 17, baris pertama Record transferred Factory PC #2307.
