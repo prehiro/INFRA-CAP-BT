@@ -22,6 +22,12 @@ const stats = ref<{ total: number, logins: number, failed: number, deletes: numb
 // counts roll instead of snapping. Widths stay locked (min-w ch), so the tween itself
 // can never move layout; reduced-motion users get the final numbers instantly.
 const displayStats = ref({ total: 0, logins: 0, deletes: 0, failed: 0 })
+const tzLabel = computed(() => {
+  const off = -new Date().getTimezoneOffset()
+  const sign = off >= 0 ? '+' : '-'
+  const abs = Math.abs(off)
+  return `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`
+})
 let statsTween: number | undefined
 watch(() => stats.value, (s) => {
   if (!s) return
@@ -753,67 +759,44 @@ onMounted(() => {
                  below a title row PLUS a separate filter row. The action chips - the legend
                  for the table icons - live in the popover anchored to the activity button in
                  this same row, and the aggregate figures sit inline here too. -->
-            <div class="relative grid grid-cols-1 gap-x-8 gap-y-5 px-1 pt-3 lg:grid-cols-[1fr_auto_1fr] lg:items-start">
-              <div class="min-w-0">
-                <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-primary">Log Audit</p>
-                <h2 class="mt-1 text-[26px] font-bold leading-tight tracking-tight text-default">Activity Trail</h2>
-                <p class="mt-1 max-w-sm text-[13px] leading-relaxed text-muted">Every sign-in, change, move and deletion across the registers — newest first, read-only.</p>
-              </div>
-
-              <div class="justify-self-center lg:pt-1">
-                <div class="flex gap-7" title="Counts cover the filtered set">
-                  <div
-                    v-for="(card, i) in [
-                      { key: 'total', label: 'Events shown', value: displayStats.total, tone: 'text-primary', glow: 'bg-primary/10', anim: 'audit-stat-icon-enter' },
-                      { key: 'logins', label: 'Sign-ins', value: displayStats.logins, tone: 'text-info', glow: 'bg-info/10', anim: 'audit-stat-icon-enter' },
-                      { key: 'deletes', label: 'Deletions', value: displayStats.deletes, tone: 'text-error', glow: 'bg-error/10', anim: 'audit-stat-icon-delete' },
-                      { key: 'failed', label: 'Failed', value: displayStats.failed, tone: 'text-error', glow: 'bg-error/10', anim: 'audit-stat-icon-alert' }
-                    ]"
-                    :key="card.key"
-                    class="audit-stat-tile text-center"
-                    :style="{ animationDelay: `${i * 70}ms` }"
-                  >
-                    <span :class="['mx-auto mb-2 grid size-10 place-items-center rounded-xl', card.glow, card.tone]">
-                      <span :class="['audit-stat-icon', card.anim]"><AuditStatIcon :kind="card.key" /></span>
-                    </span>
-                    <p class="inline-block min-w-[5ch] text-[21px] font-bold leading-none tabular-nums text-default">{{ card.value.toLocaleString() }}</p>
-                    <p class="mt-1.5 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.16em] text-dimmed">{{ card.label }}</p>
-                  </div>
+            <div class="relative px-1 pt-3">
+              <div class="audit-console p-4">
+                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[10px] tracking-[0.24em] text-primary">
+                  <span>SYS.LOG // ACTIVITY TRAIL</span>
+                  <span class="text-dimmed">NEWEST FIRST · READ-ONLY · {{ tzLabel }}</span>
                 </div>
-              </div>
+                <div class="mt-2.5 border-t border-dashed border-[rgb(128,128,128,0.3)]"></div>
+                <div class="mt-3.5 flex flex-wrap items-center gap-3.5">
+                  <span class="font-mono text-[15px] font-bold text-primary" aria-hidden="true">&gt;</span>
 
-              <div class="w-[320px] shrink-0 justify-self-end">
 
-              <div class="flex h-10 items-center gap-2 rounded-[10px] border border-default bg-default px-3 transition-shadow focus-within:ring-2 focus-within:ring-primary">
-                <UIcon name="i-lucide-search" class="pointer-events-none size-4 shrink-0 text-dimmed" />
+              <div class="relative min-w-[200px] flex-1">
                 <input
                   id="audit-search"
                   :value="search"
                   type="search"
-                  placeholder="Search summary, target or user…"
-                  class="h-full min-w-0 flex-1 bg-transparent text-sm text-default outline-none placeholder:text-dimmed"
+                  placeholder="search summary, target, user_"
+                  class="h-9 w-full border-b border-[rgb(128,128,128,0.35)] bg-transparent pl-1 pr-8 font-mono text-[13px] text-default outline-none transition-colors placeholder:text-dimmed focus:border-primary"
                   @input="onSearchInput"
                 >
-                <kbd class="pointer-events-none hidden shrink-0 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
+                <kbd class="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
               </div>
 
-              <div class="mt-2.5 flex overflow-hidden rounded-[10px] border border-default bg-default" role="group" aria-label="Date range">
+              <div class="flex shrink-0 overflow-hidden rounded-[4px] border border-[rgb(128,128,128,0.35)]" role="group" aria-label="Date range">
                 <button
                   v-for="opt in [{ v: 'all', l: 'All time' }, { v: 'today', l: 'Today' }, { v: 'week', l: '7 days' }, { v: 'month', l: 'Month' }]"
                   :key="opt.v"
                   type="button"
                   :aria-pressed="rangeFilter === opt.v"
-                  class="flex-1 whitespace-nowrap border-r border-default py-2 text-[11.5px] font-semibold transition-colors last:border-r-0"
-                  :class="rangeFilter === opt.v ? 'bg-primary/15 text-primary' : 'text-muted hover:text-default'"
+                  class="whitespace-nowrap border-r border-[rgb(128,128,128,0.35)] px-3 py-[7px] font-mono text-[10.5px] font-semibold tracking-[0.12em] transition-colors last:border-r-0"
+                  :class="rangeFilter === opt.v ? 'bg-primary font-bold text-[#04150c]' : 'text-dimmed hover:text-default'"
                   @click="rangeFilter = opt.v as 'all'"
-                >{{ opt.l }}</button>
+                >{{ opt.l.toUpperCase() }}</button>
               </div>
-
-              <div class="mt-2.5 flex items-center gap-2.5">
 
               <select
                 :value="actorFilter"
-                class="h-9 min-w-0 flex-1 rounded-[10px] border border-default bg-default px-3 text-[12.5px] font-medium text-default outline-none transition focus:ring-2 focus:ring-primary"
+                class="h-[34px] w-40 shrink-0 rounded-[4px] border border-[rgb(128,128,128,0.35)] bg-transparent px-2.5 font-mono text-[11.5px] text-default outline-none transition-colors focus:border-primary"
                 @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
               >
                 <option value="">All users</option>
@@ -827,11 +810,11 @@ onMounted(() => {
                    legend no longer pushes the table down, and the table keeps its height
                    whether the panel is open or shut. A transparent backdrop + Escape close it;
                    selecting a chip never closes it (comparing neighbours is the point). -->
-              <div class="relative flex flex-1 items-center">
+              <div class="relative flex shrink-0 items-center">
                 <div class="flex flex-1 items-center gap-1.5">
                   <button
                     type="button"
-                    class="audit-chip audit-act-btn flex-1"
+                    class="audit-chip audit-act-btn"
                     :class="actionFilter && 'audit-act-on'"
                     :aria-expanded="showActionChips"
                     @click="showActionChips = !showActionChips"
@@ -920,6 +903,22 @@ onMounted(() => {
                     Click outside or press Esc to close · Selecting a chip keeps this open so neighbours stay comparable
                   </p>
                 </div>
+
+              <div class="mt-3.5 flex gap-2" title="Counts cover the filtered set">
+                <div
+                  v-for="card in [
+                    { key: 'total', label: 'Events shown', value: displayStats.total, tone: 'text-primary' },
+                    { key: 'logins', label: 'Sign-in attempts', value: displayStats.logins, tone: 'text-info' },
+                    { key: 'deletes', label: 'Deletions', value: displayStats.deletes, tone: 'text-error' },
+                    { key: 'failed', label: 'Failed attempts', value: displayStats.failed, tone: 'text-error' }
+                  ]"
+                  :key="card.key"
+                  class="min-w-0 flex-1 rounded-[6px] border border-[rgb(128,128,128,0.25)] bg-[rgb(128,128,128,0.04)] px-3 py-2"
+                >
+                  <p class="truncate font-mono text-[17px] font-bold leading-none tabular-nums" :class="card.tone">{{ card.value.toLocaleString() }}</p>
+                  <p class="mt-1.5 truncate font-mono text-[9px] uppercase tracking-[0.18em] text-dimmed">{{ card.label }}</p>
+                </div>
+              </div>
 
               <div class="mt-1.5 flex h-4 items-center justify-end">
                 <!-- Always mounted (invisible when no filter is active) in a reserved-height
@@ -1438,29 +1437,42 @@ onMounted(() => {
    so this row adds no box, wash or shadow of its own - just alignment and rhythm.
    (v2 dressed it as a glowing tray; HIRO read that as busy. Calm wins.) */
 
-/* Date range is a text tab strip (Tailwind classes on the buttons): the active tab
-   carries a short accent underline, everything else stays borderless text. */
+/* Date range is a bordered segmented strip (Tailwind classes on the buttons): the
+   active segment fills with the accent, everything else stays mono text. */
 
-/* Activity button (Editorial Split): an outlined accent button at rest; while a filter
-   is active it fills with the accent instead of changing shape or size. */
-.audit-act-btn {
-  height: 36px;
-  padding: 0 14px;
+/* Console Ledger panel (concept A): a bordered ops-console surface tinted by the
+   theme accent, so it stays correct in light mode and under any accent choice. */
+.audit-console {
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 22%, rgb(128 128 128 / 0.35));
   border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--ui-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--ui-primary) 4%, var(--ui-bg-elevated));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ui-primary) 12%, transparent);
+}
+/* Activity button in console dress: mono, square corners, literal brackets around the
+   label; while a filter is active it takes the accent tint instead of changing size. */
+.audit-act-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid rgb(128 128 128 / 0.35);
   background: transparent;
-  color: var(--ui-primary);
+  color: var(--ui-text-muted);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.1em;
   white-space: nowrap;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
-.audit-act-btn:hover { background: color-mix(in srgb, var(--ui-primary) 12%, transparent); }
+.audit-act-btn::before { content: '[ '; }
+.audit-act-btn::after { content: ' ]'; }
+.audit-act-btn:hover { border-color: var(--ui-primary); color: var(--ui-primary); }
 .audit-act-on {
-  background: var(--ui-primary);
-  border-color: transparent;
-  color: #fff;
+  border-color: var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-primary) 14%, transparent);
+  color: var(--ui-primary);
 }
-.audit-act-on:hover { background: var(--ui-primary); filter: brightness(1.08); }
+.audit-act-on:hover { background: color-mix(in srgb, var(--ui-primary) 20%, transparent); color: var(--ui-primary); }
 
 /* Popover chips cascade in gently (fill backwards so hover transforms work after the
    entrance), and the active chip takes a soft accent tint. */
@@ -1509,27 +1521,6 @@ onMounted(() => {
   animation: infra-audit-row 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: 18ms;
 }
-
-/* Centre-column stat tiles: staggered entrance on mount only (the tiles are keyed by
-   stat kind, never by value, so a filter change cannot replay this), and each icon
-   reuses the table glyph loops - enter for events/sign-ins, the trash nudge for
-   deletions, the alert shake for failures - same 5.6s rests as the rows below. */
-@keyframes infra-audit-stat-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-.audit-stat-tile {
-  animation: infra-audit-stat-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.audit-stat-icon {
-  display: inline-flex;
-  animation-duration: 5.6s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-.audit-stat-icon-enter { animation-name: audit-action-enter; }
-.audit-stat-icon-delete { animation-name: audit-action-delete; }
-.audit-stat-icon-alert { animation-name: audit-action-alert; }
 
 /* Decorative motion only on Action-column glyphs. Text, state colors and row geometry stay still.
    Each five-second loop has a long rest; stable id-based phases avoid synchronized table flashing. */
@@ -1597,9 +1588,7 @@ onMounted(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .audit-row,
-  .audit-row-in,
-  .audit-stat-tile,
-  .audit-stat-icon {
+  .audit-row-in {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

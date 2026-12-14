@@ -10556,3 +10556,34 @@ klik Today) -> 7; keempat ikon terukur menjalankan animasinya
 antara All time dan Today; screenshot dinilai vision sebagai tiga kolom bersih
 tanpa overlap. Di viewport sempit grid menjadi satu kolom bertumpuk (statistik
 tetap terutama di tengah barisnya) dengan kontrol justify-self-end.
+
+### Toolbar Log Audit konsep A: Console Ledger + sweep dead code (2026-12-13)
+
+HIRO menilai C "jelek ganti A — Console Ledger. pastikan tidak ada dead code".
+Implementasi A sesuai mockup: panel konsol berbatas (audit-console: tint aksen dari
+--ui-primary agar benar di light mode dan semua tema) berisi header mono
+"SYS.LOG // ACTIVITY TRAIL" kiri dan "NEWEST FIRST · READ-ONLY · UTC±HH:MM" kanan
+(offset zona waktu dihitung dari browser via computed tzLabel), garis putus-putus,
+lalu baris kontrol mono: prompt ">" + search bergaris bawah (placeholder gaya
+terminal "search summary, target, user_"), segmented berbatas persegi dengan segmen
+aktif terisi aksen, select actor kotak w-40 terkunci, tombol activity bracket
+literal "[ All activity ]" (pseudo-element CSS; state aktif = tint aksen), tombol X
+clear-activity selalu terpasang invisible, refresh ikon. Di bawahnya empat sel
+statistik berbatas (angka mono 17px berwarna semantik + label mikro) yang tetap
+memakai displayStats count-up dari versi C. "Clear filters" tetap di baris mini
+terreservasi di dalam panel.
+SWEEP DEAD CODE (permintaan eksplisit): komponen web/app/components/AuditStatIcon.vue
+DIHAPUS karena satu-satunya pemakainya adalah halaman ini dan konsep A tidak memakai
+ikon pada sel statistik; grep membuktikan 0 referensi di seluruh web/app sesudah
+penghapusan. CSS tile/ikon statistik C (.audit-stat-tile, .audit-stat-icon*,
+@keyframes infra-audit-stat-in + entri reduced-motion-nya) dihapus. Grep akhir atas
+audit.vue: audit-float-bar, audit-stat-tile, audit-stat-icon, infra-audit-stat-in,
+audit-activity-btn, audit-range(-btn/-on), audit-toolbar, audit-live-dot,
+audit-chip-glow, justify-self-center, DELETE_TONE, AuditStatIcon - SEMUA 0.
+VERIFIED: compile HTTP 200 sesudah penghapusan komponen; screenshot 1600px dinilai
+vision cocok dengan deskripsi konsol terminal (header mono, prompt search,
+segmented berbatas, tombol bracket, empat sel statistik) tanpa overlap dengan
+panel filter di bawahnya; count-up berjalan (sampel tengah tween 4,670 -> 1,381 ->
+8/8/0/0); tinggi panel (201px), posisi search/activity, dan posisi tabel identik
+antara All time dan Today; "/" memfokuskan search; pseudo-element bracket tombol
+terukur ("[ "). Rollback: C editorial = 9d3380c, B floating = a9fa03b.
