@@ -10532,6 +10532,7 @@ dan 764px; "/" memfokuskan search; popover selebar penuh muat viewport tanpa
 menggeser tabel; tidak ada animasi baris berjalan. Rollback: B floating = a9fa03b,
 v4 typographic = 6e9c8db, v3 pill tenang = 32017be.
 
+
 ### Statistik Log Audit pindah ke kolom tengah + ikon dan animasi (2026-12-13)
 
 HIRO: "count nya bisa letakkan di coltengah? kasi icon dan animasi juga". Header
@@ -10587,3 +10588,28 @@ panel filter di bawahnya; count-up berjalan (sampel tengah tween 4,670 -> 1,381 
 8/8/0/0); tinggi panel (201px), posisi search/activity, dan posisi tabel identik
 antara All time dan Today; "/" memfokuskan search; pseudo-element bracket tombol
 terukur ("[ "). Rollback: C editorial = 9d3380c, B floating = a9fa03b.
+
+### Console Ledger tanpa panel + font default + counter berikon (2026-12-13)
+
+HIRO: "samakan font nya dengan font default. tambah icon dan animasi pada counter
+nya. hilangkan background dan border audit console". Tiga perubahan pada konsep A:
+(1) Font mono di seluruh panel konsol (header, prompt, search, segmented, select,
+tombol activity via CSS, sel statistik) diganti font default aplikasi; placeholder
+search kembali kalimat normal "Search summary, target or user…". Font mono yang
+tersisa di halaman ini hanya di modal detail untuk nilai data mentah (IP address,
+serial number) yang memang lazim mono - di luar panel dan tidak diubah.
+(2) Background + border + shadow panel audit-console dihapus seluruhnya (kelas dan
+aturan CSS-nya dibuang, nol referensi); header konsol kini duduk langsung di
+permukaan card register. Garis putus-putus pemisah header dipertahankan.
+(3) Sel statistik mendapat ikon AuditStatIcon dalam chip tinted 32px berwarna
+semantik di sebelah angka, dengan animasi loop glyph yang sama seperti ikon tabel
+(enter untuk events/sign-ins, delete-nudge untuk deletions, alert untuk failed,
+tempo 5.6s), hover lift 1px + border aksen pada sel, dan count-up displayStats yang
+sudah ada tetap berjalan. Komponen AuditStatIcon.vue yang dihapus pada sweep
+sebelumnya di-restore dari git karena kini dipakai lagi - bukan dead code.
+VERIFIED: computed font header dan search = "Public Sans" (font default aplikasi);
+computed border-top panel 0px dan background transparan; keempat ikon terukur
+menjalankan animasinya; count-up berjalan (sampel tengah tween 4,671 -> 1,143 ->
+9); posisi tombol activity dan tabel identik antara All time dan Today; screenshot
+dinilai vision: header duduk langsung di card tanpa panel berbatas, font sans
+default, empat sel statistik berikon tinted.

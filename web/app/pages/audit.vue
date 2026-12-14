@@ -760,14 +760,14 @@ onMounted(() => {
                  for the table icons - live in the popover anchored to the activity button in
                  this same row, and the aggregate figures sit inline here too. -->
             <div class="relative px-1 pt-3">
-              <div class="audit-console p-4">
-                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[10px] tracking-[0.24em] text-primary">
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10px] font-semibold tracking-[0.24em] text-primary">
                   <span>SYS.LOG // ACTIVITY TRAIL</span>
                   <span class="text-dimmed">NEWEST FIRST · READ-ONLY · {{ tzLabel }}</span>
                 </div>
                 <div class="mt-2.5 border-t border-dashed border-[rgb(128,128,128,0.3)]"></div>
                 <div class="mt-3.5 flex flex-wrap items-center gap-3.5">
-                  <span class="font-mono text-[15px] font-bold text-primary" aria-hidden="true">&gt;</span>
+                  <span class="text-[15px] font-bold text-primary" aria-hidden="true">&gt;</span>
 
 
               <div class="relative min-w-[200px] flex-1">
@@ -775,8 +775,8 @@ onMounted(() => {
                   id="audit-search"
                   :value="search"
                   type="search"
-                  placeholder="search summary, target, user_"
-                  class="h-9 w-full border-b border-[rgb(128,128,128,0.35)] bg-transparent pl-1 pr-8 font-mono text-[13px] text-default outline-none transition-colors placeholder:text-dimmed focus:border-primary"
+                  placeholder="Search summary, target or user…"
+                  class="h-9 w-full border-b border-[rgb(128,128,128,0.35)] bg-transparent pl-1 pr-8 text-[13px] text-default outline-none transition-colors placeholder:text-dimmed focus:border-primary"
                   @input="onSearchInput"
                 >
                 <kbd class="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
@@ -788,7 +788,7 @@ onMounted(() => {
                   :key="opt.v"
                   type="button"
                   :aria-pressed="rangeFilter === opt.v"
-                  class="whitespace-nowrap border-r border-[rgb(128,128,128,0.35)] px-3 py-[7px] font-mono text-[10.5px] font-semibold tracking-[0.12em] transition-colors last:border-r-0"
+                  class="whitespace-nowrap border-r border-[rgb(128,128,128,0.35)] px-3 py-[7px] text-[10.5px] font-semibold tracking-[0.12em] transition-colors last:border-r-0"
                   :class="rangeFilter === opt.v ? 'bg-primary font-bold text-[#04150c]' : 'text-dimmed hover:text-default'"
                   @click="rangeFilter = opt.v as 'all'"
                 >{{ opt.l.toUpperCase() }}</button>
@@ -796,7 +796,7 @@ onMounted(() => {
 
               <select
                 :value="actorFilter"
-                class="h-[34px] w-40 shrink-0 rounded-[4px] border border-[rgb(128,128,128,0.35)] bg-transparent px-2.5 font-mono text-[11.5px] text-default outline-none transition-colors focus:border-primary"
+                class="h-[34px] w-40 shrink-0 rounded-[4px] border border-[rgb(128,128,128,0.35)] bg-transparent px-2.5 text-[11.5px] text-default outline-none transition-colors focus:border-primary"
                 @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
               >
                 <option value="">All users</option>
@@ -907,16 +907,21 @@ onMounted(() => {
               <div class="mt-3.5 flex gap-2" title="Counts cover the filtered set">
                 <div
                   v-for="card in [
-                    { key: 'total', label: 'Events shown', value: displayStats.total, tone: 'text-primary' },
-                    { key: 'logins', label: 'Sign-in attempts', value: displayStats.logins, tone: 'text-info' },
-                    { key: 'deletes', label: 'Deletions', value: displayStats.deletes, tone: 'text-error' },
-                    { key: 'failed', label: 'Failed attempts', value: displayStats.failed, tone: 'text-error' }
+                    { key: 'total', label: 'Events shown', value: displayStats.total, tone: 'text-primary', glow: 'bg-primary/10', anim: 'audit-stat-icon-enter' },
+                    { key: 'logins', label: 'Sign-in attempts', value: displayStats.logins, tone: 'text-info', glow: 'bg-info/10', anim: 'audit-stat-icon-enter' },
+                    { key: 'deletes', label: 'Deletions', value: displayStats.deletes, tone: 'text-error', glow: 'bg-error/10', anim: 'audit-stat-icon-delete' },
+                    { key: 'failed', label: 'Failed attempts', value: displayStats.failed, tone: 'text-error', glow: 'bg-error/10', anim: 'audit-stat-icon-alert' }
                   ]"
                   :key="card.key"
-                  class="min-w-0 flex-1 rounded-[6px] border border-[rgb(128,128,128,0.25)] bg-[rgb(128,128,128,0.04)] px-3 py-2"
+                  class="audit-stat-cell flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] border border-[rgb(128,128,128,0.25)] bg-[rgb(128,128,128,0.04)] px-3 py-2"
                 >
-                  <p class="truncate font-mono text-[17px] font-bold leading-none tabular-nums" :class="card.tone">{{ card.value.toLocaleString() }}</p>
-                  <p class="mt-1.5 truncate font-mono text-[9px] uppercase tracking-[0.18em] text-dimmed">{{ card.label }}</p>
+                  <span :class="['grid size-8 shrink-0 place-items-center rounded-lg', card.glow, card.tone]">
+                    <span :class="['audit-stat-icon', card.anim]"><AuditStatIcon :kind="card.key" /></span>
+                  </span>
+                  <span class="min-w-0">
+                    <p class="truncate text-[16px] font-bold leading-none tabular-nums" :class="card.tone">{{ card.value.toLocaleString() }}</p>
+                    <p class="mt-1 truncate text-[9px] font-semibold uppercase tracking-[0.18em] text-dimmed">{{ card.label }}</p>
+                  </span>
                 </div>
               </div>
 
@@ -1438,17 +1443,29 @@ onMounted(() => {
    (v2 dressed it as a glowing tray; HIRO read that as busy. Calm wins.) */
 
 /* Date range is a bordered segmented strip (Tailwind classes on the buttons): the
-   active segment fills with the accent, everything else stays mono text. */
+   active segment fills with the accent, everything else stays plain text. */
 
-/* Console Ledger panel (concept A): a bordered ops-console surface tinted by the
-   theme accent, so it stays correct in light mode and under any accent choice. */
-.audit-console {
-  border: 1px solid color-mix(in srgb, var(--ui-primary) 22%, rgb(128 128 128 / 0.35));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--ui-primary) 4%, var(--ui-bg-elevated));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ui-primary) 12%, transparent);
+/* Counter cells: bordered readouts with tinted icon chips. The glyph loops reuse the
+   table's audit-action keyframes (enter / delete-nudge / alert, 5.6s rests), the
+   numbers count-tween via displayStats, and hover lifts the cell a hair - none of
+   which changes layout size. */
+.audit-stat-cell {
+  transition: transform 160ms ease, border-color 160ms ease;
 }
-/* Activity button in console dress: mono, square corners, literal brackets around the
+.audit-stat-cell:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ui-primary) 45%, transparent);
+}
+.audit-stat-icon {
+  display: inline-flex;
+  animation-duration: 5.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+.audit-stat-icon-enter { animation-name: audit-action-enter; }
+.audit-stat-icon-delete { animation-name: audit-action-delete; }
+.audit-stat-icon-alert { animation-name: audit-action-alert; }
+/* Activity button in console dress: square corners, literal brackets around the
    label; while a filter is active it takes the accent tint instead of changing size. */
 .audit-act-btn {
   height: 34px;
@@ -1457,7 +1474,6 @@ onMounted(() => {
   border: 1px solid rgb(128 128 128 / 0.35);
   background: transparent;
   color: var(--ui-text-muted);
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -1588,7 +1604,8 @@ onMounted(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .audit-row,
-  .audit-row-in {
+  .audit-row-in,
+  .audit-stat-icon {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
