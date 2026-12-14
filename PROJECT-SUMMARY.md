@@ -10748,3 +10748,20 @@ dengan warna computed merah tema error (oklch hue 22) dan terlihat di screenshot
 di tepi kanan dalam dropdown; klik X -> nilai kembali kosong ("All users");
 rect select (160px) dan posisi tabel identik sebelum/sesudahnya; tombol
 "Clear filters" pada baris yang dihapus tidak ada lagi di DOM.
+
+### Fix overlap X merah dengan panah dropdown user (2026-12-14)
+
+HIRO melaporkan X merah pada dropdown user overlap dengan panah dropdown:
+panah bawaan <select> memang menempati tepi kanan yang sama. Perbaikan:
+appearance-none pada select (panah bawaan dimatikan total), diganti chevron
+custom (i-lucide-chevron-down, pointer-events-none) yang selalu menempati
+tepi kanan (right-2), dan X merah dipindah ke sebelah kiri chevron (right-7)
+hanya tampil saat user dipilih. Padding kanan select diperbesar (pr-10)
+mengakomodasi kedua ikon; lebar wrapper tetap terkunci 160px.
+VERIFIED sebelum dilaporkan: compile HTTP 200; computed appearance select
+= "none" pada state idle maupun terpilih; idle hanya chevron di 1224-1238
+(select berakhir di 1246); saat user dipilih glyph X di 1201-1215 dengan
+rect tombol 1198-1218 dan chevron tetap 1224-1238 -> jarak tepi tombol X ke
+chevron 6px, OVERLAP=False terukur; klik X mengembalikan ke state idle
+(hanya chevron); screenshot dinilai vision: X merah dan chevron berdampingan
+dengan celah kecil tanpa overlap.

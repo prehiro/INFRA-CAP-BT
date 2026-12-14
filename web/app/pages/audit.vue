@@ -797,7 +797,7 @@ onMounted(() => {
               <div class="relative w-40 shrink-0">
                 <select
                   :value="actorFilter"
-                  class="h-[34px] w-full rounded-[4px] border border-[rgb(128,128,128,0.35)] bg-transparent px-2.5 pr-7 text-[11.5px] text-default outline-none transition-colors focus:border-primary"
+                  class="h-[34px] w-full appearance-none rounded-[4px] border border-[rgb(128,128,128,0.35)] bg-transparent px-2.5 pr-10 text-[11.5px] text-default outline-none transition-colors focus:border-primary"
                   @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
                 >
                   <option value="">All users</option>
@@ -808,13 +808,14 @@ onMounted(() => {
                 <button
                   v-if="actorFilter"
                   type="button"
-                  class="absolute right-1.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-error transition-colors hover:bg-error/10"
+                  class="absolute right-7 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-error transition-colors hover:bg-error/10"
                   aria-label="Clear user filter"
                   title="Clear user filter"
                   @click="actorFilter = undefined"
                 >
                   <UIcon name="i-lucide-x" class="size-3.5" />
                 </button>
+                <UIcon name="i-lucide-chevron-down" class="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-dimmed" />
               </div>
 
               <!-- Activity filter. The button states the current filter (or All activity) and
