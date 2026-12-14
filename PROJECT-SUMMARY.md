@@ -10451,3 +10451,29 @@ terbaca sebagai desain berbeda yang profesional (developer-tool/SaaS), trade-off
 diakui dan diatasi dengan garis idle samar; catatan clipping panel bawah adalah artefak
 viewport harness 429px (panel memang scroll internal max-h 60vh). Rollback mudah: v3
 pill yang tenang ada di commit 32017be bila HIRO lebih menyukainya.
+
+### Fix UI gerak-gerak saat ganti tab range di Log Audit (2026-12-13)
+
+HIRO: "ui nya gerak-gerak ketika saya filter all time, today, dst". Diukur di browser,
+ada TIGA penyebab gerak yang semuanya dari lebar elemen yang berubah mengikuti isi data:
+(1) Angka statistik menyusut dari 4.666 ke 4 saat pindah ke Today sehingga tombol Activity
+melompat 513px -> 278px (reflow flex). Fix: nilai statistik inline-block min-w-[5ch]
+rata kanan + cluster shrink-0, lebar cluster konstan 349px di semua state.
+(2) Lebar select actor mengikuti teks opsi terpanjang yang memuat hitungan
+("admin (4,666)" 125px vs "admin (4)" 89px) sehingga titik wrap baris toolbar berpindah
+dan search fleksibel menyerap sisanya. Fix: select dikunci w-40 shrink-0, search dikunci
+w-52 lg:w-64 shrink-0, tabs dan wrapper activity shrink-0 - komposisi baris deterministik.
+(3) Animasi masuk baris (infra-audit-row, translateY 6px + stagger) berputar ulang di
+SETIAP reload data. Fix: animasi hanya pada load pertama (flag firstLoadDone, kelas
+audit-row-in dilepas 350ms setelah load pertama selesai) dan keyframes menjadi opacity
+saja tanpa translate.
+Ditambah dua pengaman: tombol Clear filters kini selalu terpasang (invisible + disabled
+saat tidak ada filter aktif) alih-alih v-if - sebelumnya kemunculannya saat range != all
+mendorong tombol Refresh 116px; dan scrollbar-gutter: stable pada body panel audit.
+Sekalian dibuang CSS mati .audit-stat + @keyframes infra-audit-card dari strip statistik
+versi lama (nol referensi di template).
+VERIFIED dengan pengukuran rect yang sama sebelum perbaikan: sesudah perbaikan, posisi
+x/y/width KETUJUH anak toolbar, tinggi baris (127px), dan posisi tabel (y=240) IDENTIK
+di All time, Today, 7 days, Month, dan kembali ke All time; tidak ada animasi berjalan
+di baris tabel setelah pergantian filter apa pun. (Viewport harness 764px di mana toolbar
+membungkus 3 baris - kasus terburuk untuk reflow - tetap stabil.)

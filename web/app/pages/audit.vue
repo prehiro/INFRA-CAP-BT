@@ -19,6 +19,9 @@ const { isAdmin } = useAuth()
 const rows = ref<AuditDto[]>([])
 const stats = ref<{ total: number, logins: number, failed: number, deletes: number, actors: { username: string, count: number }[] } | null>(null)
 const loading = ref(false)
+// Row entrance animation plays on the very first load only; replaying it on every
+// filter change makes the whole table visibly move under the cursor.
+const firstLoadDone = ref(false)
 const page = ref(1)
 const pageSize = ref(25)
 const total = ref(0)
@@ -620,6 +623,7 @@ async function load() {
     toast.add({ title: 'Could not load the audit trail', description: e?.data?.message || e?.message, color: 'error' })
   } finally {
     loading.value = false
+    if (!firstLoadDone.value) setTimeout(() => { firstLoadDone.value = true }, 350)
   }
 }
 
@@ -682,7 +686,7 @@ onMounted(() => {
          `flex flex-col gap-4 sm:gap-6 flex-1 overflow-y-auto`, so without `min-h-0` this
          chain cannot shrink below its content and the BODY keeps its own scrollbar - which
          is what produced the page-level scroll HIRO reported. -->
-  <UDashboardPanel :ui="{ body: 'audit-panel-body flex min-h-0 flex-col' }">
+  <UDashboardPanel :ui="{ body: 'audit-panel-body flex min-h-0 flex-col [scrollbar-gutter:stable]' }">
     <template #header>
       <!-- PageHeader carries the sidebar collapse control in the navbar's #leading slot,
            exactly as the Nuxt dashboard template does on every page. -->
@@ -727,7 +731,7 @@ onMounted(() => {
                 <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">Activity Trail</p>
               </div>
 
-              <div class="relative min-w-[170px] flex-1 sm:max-w-64">
+              <div class="relative w-52 shrink-0 lg:w-64">
                 <UIcon name="i-lucide-search" class="pointer-events-none absolute left-1 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
                 <input
                   id="audit-search"
@@ -740,7 +744,7 @@ onMounted(() => {
                 <kbd class="pointer-events-none absolute right-1 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
               </div>
 
-              <div class="flex items-center gap-0.5" role="group" aria-label="Date range">
+              <div class="flex shrink-0 items-center gap-0.5" role="group" aria-label="Date range">
                 <button
                   v-for="opt in [{ v: 'all', l: 'All time' }, { v: 'today', l: 'Today' }, { v: 'week', l: '7 days' }, { v: 'month', l: 'Month' }]"
                   :key="opt.v"
@@ -754,7 +758,7 @@ onMounted(() => {
 
               <select
                 :value="actorFilter"
-                class="h-9 border-b-2 border-b-[rgb(128,128,128,0.35)] bg-transparent px-1 text-sm text-default outline-none transition-colors hover:border-default focus:border-primary"
+                class="h-9 w-40 shrink-0 border-b-2 border-b-[rgb(128,128,128,0.35)] bg-transparent px-1 text-sm text-default outline-none transition-colors hover:border-default focus:border-primary"
                 @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
               >
                 <option value="">All users</option>
@@ -766,7 +770,7 @@ onMounted(() => {
               <!-- Aggregate figures for the FILTERED set, inline in this row (they used to be a
                    whole strip above the card). Labels only at 2xl+ where the row has room;
                    the icons carry the meaning below that, and the pager spells the scope out. -->
-              <div class="flex items-center gap-4 border-l border-default pl-4" title="Counts cover the filtered set">
+              <div class="flex shrink-0 items-center gap-4 border-l border-default pl-4" title="Counts cover the filtered set">
                 <span
                   v-for="card in [
                     { key: 'total', label: 'Events shown', value: stats?.total ?? 0, tone: 'text-primary', glow: 'bg-primary/10' },
@@ -781,7 +785,7 @@ onMounted(() => {
                     <AuditStatIcon :kind="card.key" />
                   </span>
                   <span class="hidden text-[10px] font-medium uppercase tracking-wide text-dimmed 2xl:inline">{{ card.label }}</span>
-                  <span class="text-[13px] font-semibold tabular-nums text-default">{{ card.value.toLocaleString() }}</span>
+                  <span class="inline-block min-w-[5ch] text-[13px] font-semibold tabular-nums text-default [text-align:right]">{{ card.value.toLocaleString() }}</span>
                 </span>
               </div>
 
@@ -790,7 +794,7 @@ onMounted(() => {
                    legend no longer pushes the table down, and the table keeps its height
                    whether the panel is open or shut. A transparent backdrop + Escape close it;
                    selecting a chip never closes it (comparing neighbours is the point). -->
-              <div class="relative">
+              <div class="relative shrink-0">
                 <div class="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -871,14 +875,17 @@ onMounted(() => {
                   </p>
                 </div>
 
-              <div class="ml-auto flex items-center gap-2">
+              <div class="ml-auto flex shrink-0 items-center gap-2">
+                <!-- Always mounted (invisible when no filter is active) so switching
+                     ranges never changes this cluster's width and shoves Refresh. -->
                 <UButton
-                  v-if="anyFilterActive"
                   label="Clear filters"
                   icon="i-lucide-x"
                   color="neutral"
                   variant="ghost"
                   size="sm"
+                  :class="!anyFilterActive && 'invisible'"
+                  :disabled="!anyFilterActive"
                   @click="clearFilters"
                 />
                 <UButton
@@ -944,7 +951,7 @@ onMounted(() => {
                        real element. Keyed by id: the trail is append-only and ordered by time,
                        so Vue can reuse rows across a refresh and the animation would otherwise
                        replay on rows that did not change. -->
-                  <tr v-for="row in rows" :key="row.id" class="audit-row border-b border-default/60 last:border-0 hover:bg-elevated/50">
+                  <tr v-for="row in rows" :key="row.id" :class="['audit-row border-b border-default/60 last:border-0 hover:bg-elevated/50', !firstLoadDone && 'audit-row-in']">
                     <td class="px-3 py-2.5">
                       <!-- Local calendar date, independent of the clock column beside it. -->
                       <span class="block truncate text-sm tabular-nums text-default" :title="fullTime(row.createdAt)">
@@ -1437,13 +1444,14 @@ onMounted(() => {
 /* Row entrance. Deliberately NOT keyed to `loading`: a mount-once reveal belongs on the row
    itself, and binding it to the fetch flag replays the animation under the cursor on every
    refresh, which reads as a flicker. The delay is a fixed 18ms, not a function of page state.
-   Only opacity and a small translate: anything bigger reads as slow. */
+   Only opacity, no translate: rows must never move on a filter change, they only fade
+   once on first load. */
 @keyframes infra-audit-row {
-  from { opacity: 0; transform: translate3d(0, 6px, 0); }
-  to   { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
-.audit-row {
+.audit-row-in {
   animation: infra-audit-row 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: 18ms;
 }
@@ -1512,19 +1520,9 @@ onMounted(() => {
   .audit-action .audit-action-icon { animation: none !important; transform: none !important; opacity: 1 !important; }
 }
 
-/* Summary cards fade up once, on the element, never on a data flag. */
-@keyframes infra-audit-card {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to   { opacity: 1; transform: none; }
-}
-
-.audit-stat {
-  animation: infra-audit-card 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .audit-row,
-  .audit-stat {
+  .audit-row-in {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
