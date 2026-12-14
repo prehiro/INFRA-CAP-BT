@@ -10428,3 +10428,26 @@ saat popover terbuka; Refresh icon-only dengan title tooltip; segmented aktif fl
 rgba(128,128,128,.2); chip aktif tint aksen 16% dengan teks aksen. Penilaian vision:
 "calm, compact and professional, not cluttered or decorative" - sisa catatan hanya artefak
 lebar harness (placeholder search terpotong karena search menyusut; di 1920px muat penuh).
+
+### Toolbar Log Audit arah desain berbeda: borderless typographic (v4) (2026-12-13)
+
+HIRO: "bisa revise dengan design yang berbeda?" Arah baru dipilih yang berlawanan dengan
+pill-everything v3 dan tray bercahaya v2: borderless typographic ala halaman data
+profesional (Linear/GitHub-like). Judul menjadi micro-label caps letterspaced "ACTIVITY
+TRAIL" tanpa elemen lain. Search tanpa kotak: hanya garis bawah abu samar saat idle
+(rgba 128,128,128,.35), menguat ke border-default saat hover dan aksen tema saat fokus,
+placeholder dipersingkat "Search summary or user…". Range tanggal menjadi text tabs:
+tab aktif bold dengan underline aksen 2px (pseudo-element), nonaktif teks dimmed.
+Select actor ikut bergaris bawah transparan. Statistik polos teks: ikon berwarna semantik
+tanpa kotak tint + angka semibold tabular, dipisah hairline vertikal dari kontrol lain.
+Baris toolbar ditutup border-b sepanjang card sebagai satu-satunya garis struktur; tombol
+activity tetap satu-satunya elemen pill terisi sehingga state filter terbaca sebagai
+satu-satunya aksen keras. Popover tidak berubah perilaku (grid grup, chip tint aktif).
+CSS lama segmented control (.audit-range*) dihapus; nol referensi tersisa.
+VERIFIED: tab berpindah aria-pressed dan memuat ulang; underline aktif rgb(0,220,130) 2px;
+border fokus search rgb(0,220,130); "/" tetap memfokuskan search; tabel tidak berubah
+posisi/tinggi saat popover terbuka (204/144 di viewport harness). Penilaian vision:
+terbaca sebagai desain berbeda yang profesional (developer-tool/SaaS), trade-off affordance
+diakui dan diatasi dengan garis idle samar; catatan clipping panel bawah adalah artefak
+viewport harness 429px (panel memang scroll internal max-h 60vh). Rollback mudah: v3
+pill yang tenang ada di commit 32017be bila HIRO lebih menyukainya.

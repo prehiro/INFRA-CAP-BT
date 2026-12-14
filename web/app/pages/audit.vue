@@ -722,40 +722,39 @@ onMounted(() => {
                  below a title row PLUS a separate filter row. The action chips - the legend
                  for the table icons - live in the popover anchored to the activity button in
                  this same row, and the aggregate figures sit inline here too. -->
-            <div class="relative flex flex-wrap items-center gap-x-3 gap-y-2">
-              <div class="mr-1 flex shrink-0 items-baseline gap-2">
-                <h2 class="text-[15px] font-semibold leading-tight tracking-tight">Activity Trail</h2>
-                <span class="hidden text-[11px] text-muted md:inline">Newest first · Read-only</span>
+            <div class="relative flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-default pb-2.5">
+              <div class="mr-1 shrink-0 pb-1">
+                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">Activity Trail</p>
               </div>
 
               <div class="relative min-w-[170px] flex-1 sm:max-w-64">
-                <UIcon name="i-lucide-search" class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
+                <UIcon name="i-lucide-search" class="pointer-events-none absolute left-1 top-1/2 size-4 -translate-y-1/2 text-dimmed" />
                 <input
                   id="audit-search"
                   :value="search"
                   type="search"
-                  placeholder="Search activity…"
-                  class="h-9 w-full rounded-full border border-default bg-default pl-8 pr-9 text-sm text-default outline-none transition-shadow placeholder:text-dimmed focus:ring-2 focus:ring-primary"
+                  placeholder="Search summary or user…"
+                  class="h-9 w-full border-b-2 border-b-[rgb(128,128,128,0.35)] bg-transparent pl-6 pr-9 text-sm text-default outline-none transition-colors placeholder:text-dimmed hover:border-default focus:border-primary"
                   @input="onSearchInput"
                 >
-                <kbd class="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
+                <kbd class="pointer-events-none absolute right-1 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
               </div>
 
-              <div class="audit-range flex items-center gap-0.5 rounded-full p-1" role="group" aria-label="Date range">
+              <div class="flex items-center gap-0.5" role="group" aria-label="Date range">
                 <button
                   v-for="opt in [{ v: 'all', l: 'All time' }, { v: 'today', l: 'Today' }, { v: 'week', l: '7 days' }, { v: 'month', l: 'Month' }]"
                   :key="opt.v"
                   type="button"
                   :aria-pressed="rangeFilter === opt.v"
-                  class="audit-range-btn"
-                  :class="rangeFilter === opt.v && 'audit-range-on'"
+                  class="relative px-2 pb-1.5 pt-1 text-[13px] font-medium transition-colors"
+                  :class="rangeFilter === opt.v ? 'text-default after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-[var(--ui-primary)]' : 'text-dimmed hover:text-default'"
                   @click="rangeFilter = opt.v as 'all'"
                 >{{ opt.l }}</button>
               </div>
 
               <select
                 :value="actorFilter"
-                class="h-9 rounded-full border border-default bg-default px-3 text-sm text-default outline-none focus:ring-2 focus:ring-primary"
+                class="h-9 border-b-2 border-b-[rgb(128,128,128,0.35)] bg-transparent px-1 text-sm text-default outline-none transition-colors hover:border-default focus:border-primary"
                 @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
               >
                 <option value="">All users</option>
@@ -778,11 +777,11 @@ onMounted(() => {
                   :key="card.key"
                   class="inline-flex items-center gap-1.5"
                 >
-                  <span :class="['grid size-6 shrink-0 place-items-center rounded-md', card.glow, card.tone]">
+                  <span :class="['shrink-0', card.tone]">
                     <AuditStatIcon :kind="card.key" />
                   </span>
                   <span class="hidden text-[10px] font-medium uppercase tracking-wide text-dimmed 2xl:inline">{{ card.label }}</span>
-                  <span class="text-sm font-bold tabular-nums text-default">{{ card.value.toLocaleString() }}</span>
+                  <span class="text-[13px] font-semibold tabular-nums text-default">{{ card.value.toLocaleString() }}</span>
                 </span>
               </div>
 
@@ -1395,28 +1394,8 @@ onMounted(() => {
    so this row adds no box, wash or shadow of its own - just alignment and rhythm.
    (v2 dressed it as a glowing tray; HIRO read that as busy. Calm wins.) */
 
-/* Date-range segmented control (replaces the native select). */
-.audit-range {
-  background: rgb(128 128 128 / 0.12);
-  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.16);
-}
-.audit-range-btn {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--ui-text-dimmed);
-  transition: color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
-}
-.audit-range-btn:hover { color: var(--ui-text); }
-.audit-range-on {
-  background: rgb(128 128 128 / 0.20);
-  color: var(--ui-text);
-  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.18);
-}
-.audit-range-on:hover { color: var(--ui-text); }
+/* Date range is a text tab strip (Tailwind classes on the buttons): the active tab
+   carries a short accent underline, everything else stays borderless text. */
 
 /* Activity button: a plain pill that lifts a hair on hover; its active state is the
    soft accent tint from the class binding, nothing more. */
