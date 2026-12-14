@@ -794,16 +794,28 @@ onMounted(() => {
                 >{{ opt.l.toUpperCase() }}</button>
               </div>
 
-              <select
-                :value="actorFilter"
-                class="h-[34px] w-40 shrink-0 rounded-[4px] border border-[rgb(128,128,128,0.35)] bg-transparent px-2.5 text-[11.5px] text-default outline-none transition-colors focus:border-primary"
-                @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
-              >
-                <option value="">All users</option>
-                <option v-for="a in stats?.actors ?? []" :key="a.username" :value="a.username">
-                  {{ a.username }} ({{ a.count }})
-                </option>
-              </select>
+              <div class="relative w-40 shrink-0">
+                <select
+                  :value="actorFilter"
+                  class="h-[34px] w-full rounded-[4px] border border-[rgb(128,128,128,0.35)] bg-transparent px-2.5 pr-7 text-[11.5px] text-default outline-none transition-colors focus:border-primary"
+                  @change="actorFilter = ($event.target as HTMLSelectElement).value || undefined"
+                >
+                  <option value="">All users</option>
+                  <option v-for="a in stats?.actors ?? []" :key="a.username" :value="a.username">
+                    {{ a.username }} ({{ a.count }})
+                  </option>
+                </select>
+                <button
+                  v-if="actorFilter"
+                  type="button"
+                  class="absolute right-1.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-error transition-colors hover:bg-error/10"
+                  aria-label="Clear user filter"
+                  title="Clear user filter"
+                  @click="actorFilter = undefined"
+                >
+                  <UIcon name="i-lucide-x" class="size-3.5" />
+                </button>
+              </div>
 
               <!-- Activity filter. The button states the current filter (or All activity) and
                    opens the grouped chips as an OVERLAY popover anchored to it: opening the
@@ -914,20 +926,6 @@ onMounted(() => {
                 </div>
               </div>
 
-              <div class="mt-1.5 flex h-4 items-center justify-end">
-                <!-- Always mounted (invisible when no filter is active) in a reserved-height
-                     line, so appearing/disappearing never moves anything. -->
-                <UButton
-                  label="Clear filters"
-                  icon="i-lucide-x"
-                  color="neutral"
-                  variant="ghost"
-                  size="sm"
-                  :class="!anyFilterActive && 'invisible'"
-                  :disabled="!anyFilterActive"
-                  @click="clearFilters"
-                />
-              </div>
               </div>
             </div>
 

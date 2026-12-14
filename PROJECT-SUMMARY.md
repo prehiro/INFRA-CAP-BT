@@ -10728,3 +10728,23 @@ VERIFIED: compile HTTP 200; popover terukur scopeButtonPresent=false dan teks
 "Scope ·" tidak ada di seluruh popover; 7 grup / 24 chip utuh; tinggi popover
 turun 415px -> 350px; pick chip "Printer removed" -> clear via X -> label kembali
 "All activity", dan jalur toggle chip yang sama juga kembali ke "All activity".
+
+### X merah reset pada dropdown user + hapus baris Clear filters (2026-12-14)
+
+HIRO: "pada dropdown filter user, tampilkan icon X bewarna merah disamping kanan
+untuk reset. jadi tidak perlu pakai komponen clear filter pada bagian ini"
+(sambil menunjuk baris terreservasi mt-1.5 flex h-4 justify-end berisi tombol
+Clear filters). Perubahan: (1) select actor dibungkus div.relative w-40 shrink-0
+(lebar terkunci seperti sebelumnya) dan tombol X merah (text-error, ikon
+i-lucide-x) di-overlay absolut di tepi kanan dalam select - hanya tampil saat
+seorang user dipilih (v-if actorFilter, tanpa mengubah layout karena absolut);
+padding kanan select ditambah agar teks opsi tidak tertutup X. Klik X me-reset
+actorFilter ke undefined ("All users"). (2) Baris Clear filters terreservasi itu
+dihapus dari template. Computed anyFilterActive dan fungsi clearFilters
+DIPERTAHANKAN karena masih dipakai di tempat lain yang bukan bagian yang ditunjuk:
+teks empty-state tabel dan link teks "clear filters" di footer pagination.
+VERIFIED: compile HTTP 200; awal tidak ada X; memilih user "admin" -> X tampil
+dengan warna computed merah tema error (oklch hue 22) dan terlihat di screenshot
+di tepi kanan dalam dropdown; klik X -> nilai kembali kosong ("All users");
+rect select (160px) dan posisi tabel identik sebelum/sesudahnya; tombol
+"Clear filters" pada baris yang dihapus tidak ada lagi di DOM.
