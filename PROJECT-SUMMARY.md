@@ -10613,3 +10613,30 @@ menjalankan animasinya; count-up berjalan (sampel tengah tween 4,671 -> 1,143 ->
 9); posisi tombol activity dan tabel identik antara All time dan Today; screenshot
 dinilai vision: header duduk langsung di card tanpa panel berbatas, font sans
 default, empat sel statistik berikon tinted.
+
+### Fix flicker/bepergian toolbar Log Audit saat pilih filter activity (2026-12-14)
+
+HIRO melaporkan segmented range kadang flicker/berpindah saat memilih filter.
+Diukur dengan sampling rect sebelum-sesudah klik: klik range sendiri TIDAK
+menggeser apa pun di semua lebar. Penyebab tunggalnya adalah tombol activity:
+label filter aktif mengubah lebar alami tombol (terukur "All activity" 156px ->
+"Floor plan purged" 198px), dan karena search adalah flex-1 yang menyerap sisa
+ruang, seluruh rantai di kanannya ikut bergeser - segmented range terukur meloncat
+848px -> 807px (41px ke kiri) setiap label yang dipilih lebih panjang/pendek dari
+state sebelumnya. Itu sebabnya flickernya terasa "kadang": hanya muncul saat
+panjang label berubah.
+Perbaikan: (1) wrapper tombol activity dikunci w-[252px] shrink-0 (dari label
+katalog terpanjang "Access point restored" 21 karakter) dan tombolnya flex-1
+min-w-0 justify-center dengan label dibungkus span truncate - lebar tombol
+konstan 222px untuk label apa pun, tanpa ellipsis pada label terpanjang;
+(2) segmented range dikunci w-[290px] dengan tombol flex-1 selebar seperempat
+sama rata, sehingga lebarnya tidak lagi mengikuti isi.
+VERIFIED di browser (1600px dan 1100px/zona wrap): memilih chip terpanjang,
+terpendek ("Sign in"), tengah, clear activity, dan pindah range All time/Today -
+seg, search, select, tombol activity, refresh, dan posisi tabel TIDAK berpindah
+sama sekali (moved: NONE pada semua langkah); label terpanjang tidak terpotong
+(scrollWidth <= clientWidth).
+Catatan pengukuran sampingan: computed font-weight tombol segmented selalu 600
+termasuk state aktif - utility font-bold kalah urutan terhadap font-semibold di
+stylesheet hasil generate; tidak berdampak layout (lebar kini terkunci) dan
+dibiarkan.

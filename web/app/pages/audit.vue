@@ -782,13 +782,13 @@ onMounted(() => {
                 <kbd class="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 items-center rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-dimmed lg:flex">/</kbd>
               </div>
 
-              <div class="flex shrink-0 overflow-hidden rounded-[4px] border border-[rgb(128,128,128,0.35)]" role="group" aria-label="Date range">
+              <div class="flex w-[290px] shrink-0 overflow-hidden rounded-[4px] border border-[rgb(128,128,128,0.35)]" role="group" aria-label="Date range">
                 <button
                   v-for="opt in [{ v: 'all', l: 'All time' }, { v: 'today', l: 'Today' }, { v: 'week', l: '7 days' }, { v: 'month', l: 'Month' }]"
                   :key="opt.v"
                   type="button"
                   :aria-pressed="rangeFilter === opt.v"
-                  class="whitespace-nowrap border-r border-[rgb(128,128,128,0.35)] px-3 py-[7px] text-[10.5px] font-semibold tracking-[0.12em] transition-colors last:border-r-0"
+                  class="flex-1 whitespace-nowrap border-r border-[rgb(128,128,128,0.35)] px-3 py-[7px] text-[10.5px] font-semibold tracking-[0.12em] transition-colors last:border-r-0"
                   :class="rangeFilter === opt.v ? 'bg-primary font-bold text-[#04150c]' : 'text-dimmed hover:text-default'"
                   @click="rangeFilter = opt.v as 'all'"
                 >{{ opt.l.toUpperCase() }}</button>
@@ -810,18 +810,18 @@ onMounted(() => {
                    legend no longer pushes the table down, and the table keeps its height
                    whether the panel is open or shut. A transparent backdrop + Escape close it;
                    selecting a chip never closes it (comparing neighbours is the point). -->
-              <div class="relative flex shrink-0 items-center">
-                <div class="flex flex-1 items-center gap-1.5">
+              <div class="relative flex w-[252px] shrink-0 items-center">
+                <div class="flex w-full items-center gap-1.5">
                   <button
                     type="button"
-                    class="audit-chip audit-act-btn"
+                    class="audit-chip audit-act-btn min-w-0 flex-1 justify-center"
                     :class="actionFilter && 'audit-act-on'"
                     :aria-expanded="showActionChips"
                     @click="showActionChips = !showActionChips"
                   >
-                    <UIcon :name="actionFilter ? actionMeta(actionFilter).icon : 'i-lucide-filter'" class="size-3.5" />
-                    {{ actionFilter ? actionMeta(actionFilter).label : 'All activity' }}
-                    <UIcon name="i-lucide-chevron-down" class="size-3.5 transition-transform duration-200" :class="showActionChips && 'rotate-180'" />
+                    <UIcon :name="actionFilter ? actionMeta(actionFilter).icon : 'i-lucide-filter'" class="size-3.5 shrink-0" />
+                    <span class="min-w-0 truncate">{{ actionFilter ? actionMeta(actionFilter).label : 'All activity' }}</span>
+                    <UIcon name="i-lucide-chevron-down" class="size-3.5 shrink-0 transition-transform duration-200" :class="showActionChips && 'rotate-180'" />
                   </button>
                   <button
                     type="button"
