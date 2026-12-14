@@ -74,37 +74,37 @@ const rangeFilter = ref('all')
  * keeps its text label, and each row keeps its action word in the table.
  */
 const ACTIONS = [
-  { value: 'login', label: 'Sign in', icon: 'i-lucide-log-in', tone: 'text-primary' },
-  { value: 'login_failed', label: 'Failed sign-in', icon: 'i-lucide-shield-alert', tone: 'text-error' },
-  { value: 'record_create', label: 'Record created', icon: 'i-lucide-file-plus-2', tone: 'text-success' },
-  { value: 'record_update', label: 'Record updated', icon: 'i-lucide-file-pen-line', tone: 'text-info' },
-  { value: 'record_delete', label: 'Record deleted', icon: 'i-lucide-file-minus-2', tone: 'text-error' },
+  { value: 'login', group: 'Auth', label: 'Sign in', icon: 'i-lucide-log-in', tone: 'text-primary' },
+  { value: 'login_failed', group: 'Auth', label: 'Failed sign-in', icon: 'i-lucide-shield-alert', tone: 'text-error' },
+  { value: 'record_create', group: 'Records', label: 'Record created', icon: 'i-lucide-file-plus-2', tone: 'text-success' },
+  { value: 'record_update', group: 'Records', label: 'Record updated', icon: 'i-lucide-file-pen-line', tone: 'text-info' },
+  { value: 'record_delete', group: 'Records', label: 'Record deleted', icon: 'i-lucide-file-minus-2', tone: 'text-error' },
   // A transfer is its own event class, not a variant of delete: the row is archived and a new
   // one is born in the target logbook, so neither the red of a delete nor the green of a create
   // would be honest. Amber is the "moved" colour.
-  { value: 'record_transfer', label: 'Record transferred', icon: 'i-lucide-arrow-right-left', tone: 'text-warning' },
+  { value: 'record_transfer', group: 'Records', label: 'Record transferred', icon: 'i-lucide-arrow-right-left', tone: 'text-warning' },
   // The UPS register is its own table, so its three events read as one family: same glyph, the
   // usual create/update/delete tones.
-  { value: 'ups_create', label: 'UPS added', icon: 'i-lucide-battery-charging', tone: 'text-primary' },
-  { value: 'ups_update', label: 'UPS updated', icon: 'i-lucide-battery-charging', tone: 'text-info' },
-  { value: 'ups_delete', label: 'UPS removed', icon: 'i-lucide-battery-charging', tone: 'text-error' },
+  { value: 'ups_create', group: 'UPS', label: 'UPS added', icon: 'i-lucide-battery-charging', tone: 'text-primary' },
+  { value: 'ups_update', group: 'UPS', label: 'UPS updated', icon: 'i-lucide-battery-charging', tone: 'text-info' },
+  { value: 'ups_delete', group: 'UPS', label: 'UPS removed', icon: 'i-lucide-battery-charging', tone: 'text-error' },
   // The SATO printer register is its own table too - same family treatment as UPS.
-  { value: 'sato_printer_create', label: 'Printer added', icon: 'i-lucide-printer', tone: 'text-primary' },
-  { value: 'sato_printer_update', label: 'Printer updated', icon: 'i-lucide-printer', tone: 'text-info' },
-  { value: 'sato_printer_delete', label: 'Printer removed', icon: 'i-lucide-printer', tone: 'text-error' },
+  { value: 'sato_printer_create', group: 'Printers', label: 'Printer added', icon: 'i-lucide-printer', tone: 'text-primary' },
+  { value: 'sato_printer_update', group: 'Printers', label: 'Printer updated', icon: 'i-lucide-printer', tone: 'text-info' },
+  { value: 'sato_printer_delete', group: 'Printers', label: 'Printer removed', icon: 'i-lucide-printer', tone: 'text-error' },
   // Floor plans and their markers. A delete is reversible, so the pair reads as remove/restore.
-  { value: 'ap_floor_create', label: 'Floor plan added', icon: 'i-lucide-map', tone: 'text-primary' },
-  { value: 'ap_floor_update', label: 'Floor plan updated', icon: 'i-lucide-map', tone: 'text-info' },
-  { value: 'ap_floor_delete', label: 'Floor plan deleted', icon: 'i-lucide-trash-2', tone: 'text-error' },
-  { value: 'ap_floor_restore', label: 'Floor plan restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
-  { value: 'ap_floor_purge', label: 'Floor plan purged', icon: 'i-lucide-trash-2', tone: 'text-error' },
-  { value: 'ap_point_add', label: 'Access point added', icon: 'i-lucide-wifi', tone: 'text-primary' },
-  { value: 'ap_point_update', label: 'Access point updated', icon: 'i-lucide-wifi', tone: 'text-info' },
-  { value: 'ap_point_delete', label: 'Access point removed', icon: 'i-lucide-wifi', tone: 'text-error' },
-  { value: 'ap_point_restore', label: 'Access point restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
-  { value: 'user_create', label: 'User created', icon: 'i-lucide-user-plus', tone: 'text-success' },
-  { value: 'user_update', label: 'User updated', icon: 'i-lucide-user-cog', tone: 'text-info' },
-  { value: 'user_delete', label: 'User deleted', icon: 'i-lucide-user-minus', tone: 'text-error' }
+  { value: 'ap_floor_create', group: 'Floor plans', label: 'Floor plan added', icon: 'i-lucide-map', tone: 'text-primary' },
+  { value: 'ap_floor_update', group: 'Floor plans', label: 'Floor plan updated', icon: 'i-lucide-map', tone: 'text-info' },
+  { value: 'ap_floor_delete', group: 'Floor plans', label: 'Floor plan deleted', icon: 'i-lucide-trash-2', tone: 'text-error' },
+  { value: 'ap_floor_restore', group: 'Floor plans', label: 'Floor plan restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
+  { value: 'ap_floor_purge', group: 'Floor plans', label: 'Floor plan purged', icon: 'i-lucide-trash-2', tone: 'text-error' },
+  { value: 'ap_point_add', group: 'Access points', label: 'Access point added', icon: 'i-lucide-wifi', tone: 'text-primary' },
+  { value: 'ap_point_update', group: 'Access points', label: 'Access point updated', icon: 'i-lucide-wifi', tone: 'text-info' },
+  { value: 'ap_point_delete', group: 'Access points', label: 'Access point removed', icon: 'i-lucide-wifi', tone: 'text-error' },
+  { value: 'ap_point_restore', group: 'Access points', label: 'Access point restored', icon: 'i-lucide-archive-restore', tone: 'text-primary' },
+  { value: 'user_create', group: 'Users', label: 'User created', icon: 'i-lucide-user-plus', tone: 'text-success' },
+  { value: 'user_update', group: 'Users', label: 'User updated', icon: 'i-lucide-user-cog', tone: 'text-info' },
+  { value: 'user_delete', group: 'Users', label: 'User deleted', icon: 'i-lucide-user-minus', tone: 'text-error' }
 ] as const
 
 // The summary card for deletions reuses the ACTION colour of a delete row, not a separate
@@ -867,15 +867,10 @@ onMounted(() => {
                     <UIcon name="i-lucide-x" class="size-3.5" />
                   </button>
                 </div>
-                <div class="max-w-[760px] space-y-2">
-                    <div class="mb-2.5 rounded-lg border border-default bg-default/60 p-2">
-                      <div class="flex items-center justify-between gap-3 px-1 pb-1.5">
-                        <span class="text-[10px] font-semibold uppercase tracking-wider text-dimmed">Scope</span>
-                        <span class="text-[10px] text-dimmed">Reset to every auditable action</span>
-                      </div>
+                <div class="space-y-3">
                       <button
                         type="button"
-                        class="flex w-full items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors"
+                        class="flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors"
                         :class="!actionFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-elevated text-muted hover:text-default'"
                         :aria-pressed="!actionFilter"
                         @click="actionFilter = undefined"
@@ -885,13 +880,13 @@ onMounted(() => {
                         </span>
                         <span class="min-w-0 flex-1">
                           <span class="block truncate text-[12.5px] font-semibold">All activity</span>
-                          <span class="block truncate text-[10.5px] font-normal opacity-80">Every action across all registers</span>
+                          <span class="block truncate text-[10.5px] font-normal opacity-80">Scope · every action across all registers</span>
                         </span>
                         <UIcon v-if="!actionFilter" name="i-lucide-check" class="size-4 shrink-0" />
                       </button>
-                    </div>
-                    <div v-for="g in ACTION_GROUPS" :key="g" class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5">
-                      <span class="pt-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ g }}</span>
+                    <div class="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+                    <div v-for="g in ACTION_GROUPS" :key="g">
+                      <span class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ g }}</span>
                       <div class="flex flex-wrap items-center gap-1.5">
                       <button
                         v-for="(a, ai) in actionsInGroup(g)"
@@ -907,6 +902,7 @@ onMounted(() => {
                       </button>
                       </div>
                     </div>
+                  </div>
                   </div>
                   <p class="mt-3 border-t border-default pt-2 text-[10px] text-dimmed">
                     Click outside or press Esc to close · Selecting a chip keeps this open so neighbours stay comparable

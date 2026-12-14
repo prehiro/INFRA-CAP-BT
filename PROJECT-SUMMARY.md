@@ -10685,3 +10685,33 @@ production-ready"; klik item Scope meng-clear filter yang sedang dipilih
 (label tombol kembali "All activity", aria-pressed=true) dan tombol activity
 terukur kembali persis gaya bracket sebelumnya (h=34, radius 4px, konten
 ::before "[ ").
+
+### Dropdown filter ditulis ulang seimbang dua kolom + perbaikan group yang hilang (2026-12-14)
+
+HIRO menilai Scope versi wadah bertumpuk "jelek bro terlalu numpuk", lalu setelah
+mockup A/B/C dibuat pengarahan akhirnya: "saya mau balance ksamping biar gak numpuk
+semua di kiri" (form pilihan mockup timeout tanpa jawaban; pengarahan chat ini yang
+dikerjakan). Penyebab numpuk di kiri terukur: konten dropdown dibatasi
+max-w-[760px] rata kiri sementara panelnya selebar card (1309px), sehingga kanan
+panel kosong dan grup menumpuk vertikal di kiri.
+Perubahan layout: (1) batas lebar konten dihapus - Scope dan badan dropdown kini
+menggunakan lebar panel penuh; (2) Scope diratakan menjadi satu item baris penuh
+tanpa wadah luar dan tanpa baris header Scope/hint (kata "Scope" kini menjadi
+awalan subjudul: "Scope · every action across all registers"), chip ikon + judul
+semibold + subjudul + centang saat aktif dipertahankan; (3) grup aksi disusun grid
+dua kolom (sm:grid-cols-2, gap-x-8) dengan label grup di atas chip-chipnya,
+satu kolom di layar sempit. Panel tetap overlay (tabel tidak bergerak saat dibuka).
+TEMUAN PENTING saat verifikasi: entri ACTIONS di file ternyata TIDAK memiliki
+properti `group` sama sekali (hilang pada suatu edit lama; nuxt build tidak
+typecheck sehingga tidak ketahuan) - akibatnya ACTION_GROUPS selalu berisi satu
+grup undefined tak berlabel yang menampung semua 24 chip, dan label grup tidak
+pernah tampil di versi-versi sebelumnya. Properti `group` dikembalikan ke semua
+24 entri sesuai keluarganya: Auth (2), Records (4), UPS (3), Printers (3),
+Floor plans (5), Access points (4), Users (3).
+VERIFIED: compile HTTP 200; grid terukur 2 kolom (625.5px x2) dengan 7 grup -
+Auth@262, Records@920 (kanan melewati tengah panel 904), UPS/Printers sebaris,
+Floor plans/Access points sebaris, Users di kiri bawah; chip kanan panel mencapai
+x=1473 mendekati tepi dalam panel; posisi tabel identik sebelum/sesudah popover
+dibuka; pilih chip "Printer removed" dan clear lewat item Scope berjalan;
+screenshot dinilai vision: layout dua kolom seimbang dengan semua label grup
+terlihat, tanpa crowding/overlap di dalam dropdown.
