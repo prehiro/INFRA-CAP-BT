@@ -10715,3 +10715,16 @@ x=1473 mendekati tepi dalam panel; posisi tabel identik sebelum/sesudah popover
 dibuka; pilih chip "Printer removed" dan clear lewat item Scope berjalan;
 screenshot dinilai vision: layout dua kolom seimbang dengan semua label grup
 terlihat, tanpa crowding/overlap di dalam dropdown.
+
+### Hapus item Scope "All activity" dari dropdown filter (2026-12-14)
+
+HIRO menunjuk langsung elemen tombol Scope di dalam popover
+(div.space-y-3 > button) dan meminta dihapus. Tombol item Scope lebar penuh
+beserta teks "Scope · every action across all registers" dihapus dari template;
+dropdown kini langsung berisi grid dua kolom grup aksi. Fungsi clear filter
+tidak hilang: tombol X di samping tombol activity (selalu terpasang), klik
+kedua pada chip aktif (toggle off), dan tombol Clear filters tetap bekerja.
+VERIFIED: compile HTTP 200; popover terukur scopeButtonPresent=false dan teks
+"Scope ·" tidak ada di seluruh popover; 7 grup / 24 chip utuh; tinggi popover
+turun 415px -> 350px; pick chip "Printer removed" -> clear via X -> label kembali
+"All activity", dan jalur toggle chip yang sama juga kembali ke "All activity".

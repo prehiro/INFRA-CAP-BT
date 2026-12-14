@@ -868,22 +868,6 @@ onMounted(() => {
                   </button>
                 </div>
                 <div class="space-y-3">
-                      <button
-                        type="button"
-                        class="flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors"
-                        :class="!actionFilter ? 'border-primary/40 bg-primary/10 text-primary' : 'border-default bg-elevated text-muted hover:text-default'"
-                        :aria-pressed="!actionFilter"
-                        @click="actionFilter = undefined"
-                      >
-                        <span :class="['grid size-7 shrink-0 place-items-center rounded-md transition-colors duration-150', !actionFilter ? 'bg-primary text-white' : 'bg-primary/10 text-primary']">
-                          <UIcon name="i-lucide-layout-grid" class="size-4" />
-                        </span>
-                        <span class="min-w-0 flex-1">
-                          <span class="block truncate text-[12.5px] font-semibold">All activity</span>
-                          <span class="block truncate text-[10.5px] font-normal opacity-80">Scope · every action across all registers</span>
-                        </span>
-                        <UIcon v-if="!actionFilter" name="i-lucide-check" class="size-4 shrink-0" />
-                      </button>
                     <div class="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
                     <div v-for="g in ACTION_GROUPS" :key="g">
                       <span class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ g }}</span>
