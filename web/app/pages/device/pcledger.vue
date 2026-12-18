@@ -58,6 +58,14 @@ function showCopyPill(event?: MouseEvent) {
   window.setTimeout(() => { copyPills.value = copyPills.value.filter(p => p.id !== id) }, 1200)
 }
 
+function enableCellTitle(e: PointerEvent) {
+  // Native title is only attached while the text really overflows; a cell that fits must not
+  // pop a tooltip repeating what is already readable. Checked live so column toggles/resizes count.
+  const el = e.currentTarget as HTMLElement
+  if (el.scrollWidth > el.clientWidth + 1) el.title = el.textContent?.trim() ?? ''
+  else el.removeAttribute('title')
+}
+
 async function copyCellText(value: string, event?: MouseEvent) {
   if (!value) return
   try {
@@ -1719,6 +1727,7 @@ async function exportExcel() {
                         type="button"
                         class="pl-ellipsis pc-copy-cell w-full cursor-copy focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                         :aria-label="`Copy ${c.label}: ${c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key)}`"
+                        @pointerenter="enableCellTitle"
                         @click.stop="copyCellText(c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key), $event)"
                       >{{ c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key) }}</button>
                   </td>
