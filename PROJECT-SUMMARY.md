@@ -10812,3 +10812,13 @@ shown 17, baris pertama Record transferred Factory PC #2307.
   search matches remarks; Excel export adds the REMARKS column with adjusted widths.
 - Verified in browser: create/edit/view/delete/audit all record remarks;
   audit row shows "Remarks ... CHANGED".
+
+## Deployment package 2026-12-18 (flashdisk Migration untuk server kantor)
+
+- Rebuild `deploy/build-release.cmd` dari main 31ec570 (SPA NUXT_APP_BASE_URL=/INFRA-CAP + API publish Release).
+- Paket di `D:\WORK\PANASONIC\Web\INFRA-CAP\reff\Migration`: `deploy\web`, `deploy\api` (hanya appsettings.Production.json placeholder; appsettings dev sudah dibuang), `scripts\1-create-entities.ps1`, `scripts\2-clean-initial-data.ps1`, `scripts\entity-definitions.json`, `Panduan-Migrasi-INFRA-CAP.docx` (306 paragraf, 18 tabel, Bagian 0-11 + Lampiran A-D, bahasa Indonesia), `README-PERTAMA-BACA.txt`. Tanpa folder excel (HIRO sudah punya Excel terupdate di server).
+- `1-create-entities.ps1` DIPERBAIKI: API sekarang mewajibkan `Fields` di POST /api/entities (CreateEntityRequest), dan route tambah field pindah ke /api/fields/entity/{id}; script lama gagal 400 "The Fields field is required". Script baru mengirim entity + field sekaligus (urut sortOrder). Diuji ke DB baru: membuat pc_ledger (17), factory_pc (10), gid_list (4); skip cctv_log_book & handover_log_book (seed).
+- `2-clean-initial-data.ps1` BARU: login admin lalu hapus entity contoh customer/product/sales_order (DELETE /api/entities/{id}), semua UPS (DELETE /api/ups/{id}), semua SATO (DELETE /api/sato-printers/{id}). Prompt "Ketik YA" kecuali `-Force`. Diuji di DB baru: 3 entity + 20 UPS + 16 SATO terhapus; tersisa 5 entity kosong. Opsional di panduan: `DELETE FROM [dbo].[AuditEntries]` di SSMS agar Log Audit ikut bersih.
+- Fakta fresh-DB (terverifikasi): boot API pada DB kosong menjalankan 21 migration (15 tabel), seed admin+roles, entity cctv_log_book & handover_log_book, entity contoh customer/product/sales_order, 20 UPS + 16 SATO Printer (dua migration seed).
+- entity-definitions.json diregenerasi dari dev API: pc_ledger 17 field (termasuk asset_status), factory_pc 10 field.
+- Panduan menyertakan jawaban klarifikasi HIRO: server fresh install (IIS siap, komponen .NET sudah terpasang), Excel tidak disertakan, DB prod mulai bersih (0 record).
