@@ -10799,3 +10799,16 @@ rantai sendiri (API ready, halaman 200, proxy 401). Verifikasi UI di stack utama
 :3000: opsi dropdown user = All users/admin (4667)/operator01 (13)/staf04 (1)
 tanpa tmpdelprobe1; search "2NCD8143M" -> 17 baris tampil, statistik Events
 shown 17, baris pertama Record transferred Factory PC #2307.
+
+## SATO Printer - Remarks column (2026-12-18)
+
+- `SatoPrinter.Remarks` (string, default ''), max 500 chars, optional.
+- Migration: 20261218152522_AddSatoPrinterRemarks (applied to dev DB).
+- API: POST/PUT /api/sato-printers accepts `remarks`; PUT only overwrites when the
+  field is present (null = untouched, keeps checklist flow safe). List/detail return
+  `remarks`. Audit payloads include `remarks` and diff marks `remarks` in `changed`.
+- Frontend: Add/Edit form has a Remarks textarea (2 rows, full width); table has a
+  sortable REMARKS column (truncated, tooltip); View modal shows Remarks;
+  search matches remarks; Excel export adds the REMARKS column with adjusted widths.
+- Verified in browser: create/edit/view/delete/audit all record remarks;
+  audit row shows "Remarks ... CHANGED".

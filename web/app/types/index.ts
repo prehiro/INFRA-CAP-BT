@@ -239,6 +239,7 @@ export interface SatoPrinter {
   serialNumber: string
   location: string
   pic: string
+  remarks: string
   lastMaintenanceDate: string | null
   nextMaintenanceDate: string | null
   maintenanceChecklistJson: string | null

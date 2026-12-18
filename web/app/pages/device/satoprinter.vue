@@ -18,14 +18,14 @@ const exporting = ref(false)
 const loadError = ref('')
 const query = ref('')
 // Header sort, same pattern as PC Ledger: default "No" asc = register order as loaded.
-type SatoSortKey = 'no' | 'model' | 'serialNumber' | 'location' | 'pic' | 'status'
+type SatoSortKey = 'no' | 'model' | 'serialNumber' | 'location' | 'pic' | 'remarks' | 'status'
 const sortKey = ref<SatoSortKey>('no')
 const sortDir = ref<'asc' | 'desc'>('asc')
 
 const showEditor = ref(false)
 const editingId = ref<number | null>(null)
 const formError = ref('')
-const draft = reactive<SatoPrinterInput>({ model: '', serialNumber: '', location: '', pic: '' })
+const draft = reactive<SatoPrinterInput>({ model: '', serialNumber: '', location: '', pic: '', remarks: '' })
 
 const showDelete = ref(false)
 const deleteTarget = ref<SatoPrinter | null>(null)
@@ -150,6 +150,7 @@ async function saveMaintenanceChecklist() {
       serialNumber: maintenanceTarget.value.serialNumber,
       location: maintenanceTarget.value.location,
       pic: maintenanceTarget.value.pic,
+      remarks: maintenanceTarget.value.remarks,
       lastMaintenanceDate: today.toISOString(),
       nextMaintenanceDate: nextMaintenance.toISOString(),
       maintenanceChecklistJson: JSON.stringify(doneIds)
@@ -186,12 +187,12 @@ const visible = computed(() => {
   const list = !q
     ? [...printers.value]
     : printers.value.filter((p) =>
-        [p.model, p.serialNumber, p.location, p.pic].some((v) => (v || '').toLowerCase().includes(q))
+        [p.model, p.serialNumber, p.location, p.pic, p.remarks].some((v) => (v || '').toLowerCase().includes(q))
       )
   const key = sortKey.value
   const dir = sortDir.value === 'asc' ? 1 : -1
   const order = new Map(printers.value.map((p, i) => [p.id, i]))
-  const text = (a: SatoPrinter, b: SatoPrinter, k: 'model' | 'serialNumber' | 'location' | 'pic') =>
+  const text = (a: SatoPrinter, b: SatoPrinter, k: 'model' | 'serialNumber' | 'location' | 'pic' | 'remarks') =>
     String(a[k] ?? '').localeCompare(String(b[k] ?? ''), undefined, { sensitivity: 'base', numeric: true }) * dir
   return list.sort((a, b) => {
     if (key === 'no') return ((order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)) * dir
@@ -229,7 +230,7 @@ async function load() {
 function openAdd() {
   if (!isAdmin.value) return
   editingId.value = null
-  Object.assign(draft, { model: '', serialNumber: '', location: '', pic: '' })
+  Object.assign(draft, { model: '', serialNumber: '', location: '', pic: '', remarks: '' })
   formError.value = ''
   showEditor.value = true
 }
@@ -241,7 +242,8 @@ function openEdit(printer: SatoPrinter) {
     model: printer.model,
     serialNumber: printer.serialNumber,
     location: printer.location,
-    pic: printer.pic
+    pic: printer.pic,
+    remarks: printer.remarks ?? ''
   })
   formError.value = ''
   showEditor.value = true
@@ -261,7 +263,8 @@ async function save() {
       model: draft.model.trim(),
       serialNumber: draft.serialNumber.trim(),
       location: draft.location.trim(),
-      pic: draft.pic.trim()
+      pic: draft.pic.trim(),
+      remarks: draft.remarks.trim()
     }
     if (editingId.value === null) {
       const saved = await apiCreateSatoPrinter(payload)
@@ -346,7 +349,7 @@ async function exportExcel() {
     ws.pageMargins = { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
     ws.oddFooter = { center: { text: 'INFRA-CAP · Sato Printer Register · Page &P of &N', size: 9 } }
     ws.printTitlesRow = '1:4'
-    const WIDTHS = [6, 18, 16, 22, 20, 17, 12, 15, 15, 46]
+    const WIDTHS = [6, 18, 16, 22, 20, 34, 17, 12, 15, 15, 46]
     WIDTHS.forEach((w: number, i: number) => { ws.getColumn(i + 1).width = w })
 
     const line = { style: 'thin', color: { argb: 'FFD0D7DE' } }
@@ -387,7 +390,7 @@ async function exportExcel() {
     ws.getRow(3).height = 19
 
     // --- header (row 4) ---
-    const headers = ['No', 'Model', 'Serial Number', 'Location', 'PIC', 'Maintenance Status', 'Tasks Done', 'Last Maintenance', 'Next Maintenance', 'Completed Tasks']
+    const headers = ['No', 'Model', 'Serial Number', 'Location', 'PIC', 'Remarks', 'Maintenance Status', 'Tasks Done', 'Last Maintenance', 'Next Maintenance', 'Completed Tasks']
     headers.forEach((h, i) => {
       const c = ws.getCell(4, i + 1)
       c.value = h.toUpperCase()
@@ -421,13 +424,14 @@ async function exportExcel() {
       set(3, p.serialNumber)
       set(4, p.location).alignment = { vertical: 'middle', wrapText: true }
       set(5, p.pic).alignment = { vertical: 'middle', wrapText: true }
+      set(6, p.remarks || '—').alignment = { vertical: 'middle', wrapText: true }
 
-      const status = set(6, maintained ? 'Maintained' : 'Not Maintained')
+      const status = set(7, maintained ? 'Maintained' : 'Not Maintained')
       status.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
       status.font = { size: 11, bold: true, color: { argb: maintained ? 'FF0B7A43' : 'FFB42318' } }
       status.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: maintained ? 'FFD9F2E3' : 'FFFDE3E3' } }
 
-      set(7, p.maintenanceChecklistJson != null ? `${doneIds.length}/6` : '—').alignment = { horizontal: 'center', vertical: 'middle' }
+      set(8, p.maintenanceChecklistJson != null ? `${doneIds.length}/6` : '—').alignment = { horizontal: 'center', vertical: 'middle' }
 
       const dateCell = (col: number, iso: string | null) => {
         const c = set(col, iso ? new Date(iso) : '—')
@@ -436,14 +440,14 @@ async function exportExcel() {
         c.alignment = { horizontal: 'center', vertical: 'middle' }
         return c
       }
-      dateCell(8, p.lastMaintenanceDate)
-      const next = dateCell(9, p.nextMaintenanceDate)
+      dateCell(9, p.lastMaintenanceDate)
+      const next = dateCell(10, p.nextMaintenanceDate)
       if (isOverdue(p)) {
         next.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE8C2' } }
         next.font = { size: 11, bold: true, color: { argb: 'FFB54708' } }
       }
 
-      const tasks = set(10, p.maintenanceChecklistJson == null
+      const tasks = set(11, p.maintenanceChecklistJson == null
         ? 'Not recorded'
         : doneTasks.length
           ? doneTasks.map(t => t.description).join('; ')
@@ -521,7 +525,7 @@ onMounted(load)
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <UInput v-model="query" icon="i-lucide-search" placeholder="Search model, S/N, location, PIC..." class="w-72" :ui="{ base: 'h-9' }">
+              <UInput v-model="query" icon="i-lucide-search" placeholder="Search model, S/N, location, PIC, remarks..." class="w-72" :ui="{ base: 'h-9' }">
                 <template v-if="query" #trailing>
                   <UButton color="neutral" variant="link" icon="i-lucide-x" size="xs" aria-label="Clear search" @click="query = ''" />
                 </template>
@@ -572,6 +576,9 @@ onMounted(load)
                   <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'pic' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('pic')">
                     <span class="inline-flex min-w-0 items-center gap-1">PIC<UIcon v-if="sortKey === 'pic'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
                   </th>
+                  <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'remarks' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('remarks')">
+                    <span class="inline-flex min-w-0 items-center gap-1">Remarks<UIcon v-if="sortKey === 'remarks'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
+                  </th>
                   <th class="cursor-pointer select-none px-3 py-2.5 text-left font-semibold" :aria-sort="sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined" @click="toggleSort('status')">
                     <span class="inline-flex min-w-0 items-center gap-1">Maintenance Status<UIcon v-if="sortKey === 'status'" :name="sortDir === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="size-3" /></span>
                   </th>
@@ -589,6 +596,7 @@ onMounted(load)
                   <td class="px-3 py-2.5 font-mono text-xs text-default">{{ printer.serialNumber }}</td>
                   <td class="px-3 py-2.5 text-default">{{ printer.location }}</td>
                   <td class="px-3 py-2.5 text-default">{{ printer.pic }}</td>
+                  <td class="max-w-[220px] truncate px-3 py-2.5 text-sm text-muted" :title="printer.remarks || ''">{{ printer.remarks || '—' }}</td>
                   <td class="px-3 py-2.5 text-sm">
                     <div class="flex items-center gap-2">
                       <span
@@ -778,6 +786,17 @@ onMounted(load)
                       placeholder="PIC Name"
                       header="PIC already in the register"
                       header-bottom-gap
+                    />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="mb-1.5 block text-sm font-medium text-highlighted">Remarks</label>
+                    <UTextarea
+                      v-model="draft.remarks"
+                      class="w-full"
+                      :rows="2"
+                      maxlength="500"
+                      placeholder="Optional notes about this printer"
+                      :disabled="busy"
                     />
                   </div>
                 </div>
@@ -1043,6 +1062,8 @@ onMounted(load)
                 <dd class="truncate">{{ viewTarget.location }}</dd>
                 <dt class="text-muted">PIC</dt>
                 <dd class="truncate">{{ viewTarget.pic }}</dd>
+                <dt class="text-muted">Remarks</dt>
+                <dd class="whitespace-pre-wrap break-words">{{ viewTarget.remarks || '—' }}</dd>
                 <dt class="text-muted">Registered</dt>
                 <dd class="truncate tabular-nums">{{ formatStamp(viewTarget.createdAt) }}</dd>
               </dl>

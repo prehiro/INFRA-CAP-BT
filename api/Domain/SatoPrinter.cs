@@ -30,5 +30,8 @@ public class SatoPrinter
     /// <summary>Completed maintenance checklist task ids as a JSON array (e.g. "[1,3,6]"), or null if never recorded.</summary>
     public string? MaintenanceChecklistJson { get; set; }
 
+    /// <summary>Free-form notes about the printer (optional).</summary>
+    public string Remarks { get; set; } = string.Empty;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

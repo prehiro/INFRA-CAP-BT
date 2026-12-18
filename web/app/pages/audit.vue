@@ -323,6 +323,7 @@ const satoUnit = computed(() => {
       { label: 'Serial number', value: str(d.serialNumber), changed: changed.includes('serialNumber') },
       { label: 'Location', value: str(d.location), changed: changed.includes('location') },
       { label: 'PIC', value: str(d.pic), changed: changed.includes('pic') },
+      { label: 'Remarks', value: str(d.remarks), changed: changed.includes('remarks') },
       { label: 'Last maintenance', value: stamp(d.lastMaintenanceDate), changed: changed.includes('lastMaintenanceDate') },
       { label: 'Next maintenance', value: stamp(d.nextMaintenanceDate), changed: changed.includes('nextMaintenanceDate') },
       {

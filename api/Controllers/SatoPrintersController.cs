@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
-public record SatoPrinterInput(string? Model, string? SerialNumber, string? Location, string? Pic, DateTime? LastMaintenanceDate, DateTime? NextMaintenanceDate, string? MaintenanceChecklistJson);
+public record SatoPrinterInput(string? Model, string? SerialNumber, string? Location, string? Pic, DateTime? LastMaintenanceDate, DateTime? NextMaintenanceDate, string? MaintenanceChecklistJson, string? Remarks = null);
 
 /// <summary>The SATO printer register: list, add, edit, delete.</summary>
 [ApiController]
@@ -22,6 +22,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
     private const int MaxSerialLength = 60;
     private const int MaxLocationLength = 160;
     private const int MaxPicLength = 80;
+    private const int MaxRemarksLength = 500;
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
@@ -29,7 +30,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         var printers = await db.SatoPrinters
             .AsNoTracking()
             .OrderBy(x => x.Id)
-            .Select(x => new { x.Id, x.Model, x.SerialNumber, x.Location, x.Pic, x.LastMaintenanceDate, x.NextMaintenanceDate, x.MaintenanceChecklistJson, x.CreatedAt })
+            .Select(x => new { x.Id, x.Model, x.SerialNumber, x.Location, x.Pic, x.Remarks, x.LastMaintenanceDate, x.NextMaintenanceDate, x.MaintenanceChecklistJson, x.CreatedAt })
             .ToListAsync(ct);
         return Ok(printers);
     }
@@ -39,7 +40,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
     {
         var printer = await db.SatoPrinters.AsNoTracking()
             .Where(x => x.Id == id)
-            .Select(x => new { x.Id, x.Model, x.SerialNumber, x.Location, x.Pic, x.LastMaintenanceDate, x.NextMaintenanceDate, x.MaintenanceChecklistJson, x.CreatedAt })
+            .Select(x => new { x.Id, x.Model, x.SerialNumber, x.Location, x.Pic, x.Remarks, x.LastMaintenanceDate, x.NextMaintenanceDate, x.MaintenanceChecklistJson, x.CreatedAt })
             .SingleOrDefaultAsync(ct);
         return printer is null ? NotFound() : Ok(printer);
     }
@@ -57,6 +58,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
             SerialNumber = input.SerialNumber!.Trim(),
             Location = input.Location!.Trim(),
             Pic = input.Pic!.Trim(),
+            Remarks = (input.Remarks ?? string.Empty).Trim(),
             LastMaintenanceDate = input.LastMaintenanceDate,
             NextMaintenanceDate = input.NextMaintenanceDate,
             MaintenanceChecklistJson = input.MaintenanceChecklistJson
@@ -87,6 +89,9 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         printer.SerialNumber = input.SerialNumber!.Trim();
         printer.Location = input.Location!.Trim();
         printer.Pic = input.Pic!.Trim();
+        // The edit form posts the whole printer, so only overwrite remarks when the field was sent at all
+        // (null means "not part of this payload", e.g. the maintenance checklist flow).
+        if (input.Remarks is not null) printer.Remarks = input.Remarks.Trim();
         // The edit form does not post maintenance dates; only the checklist flow sends them.
         // Overwriting with null here would erase the maintenance history on every ordinary edit.
         if (input.LastMaintenanceDate.HasValue) printer.LastMaintenanceDate = input.LastMaintenanceDate;
@@ -132,6 +137,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
                 model = printer.Model,
                 location = printer.Location,
                 pic = printer.Pic,
+                remarks = printer.Remarks,
                 lastMaintenanceDate = Stamp(printer.LastMaintenanceDate),
                 nextMaintenanceDate = Stamp(printer.NextMaintenanceDate),
                 maintenanceChecklistJson = printer.MaintenanceChecklistJson,
@@ -170,6 +176,8 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
 
         if (string.IsNullOrWhiteSpace(input.Pic)) return "PIC is required.";
         if (input.Pic.Trim().Length > MaxPicLength) return $"PIC is too long (maximum {MaxPicLength} characters).";
+
+        if (input.Remarks is not null && input.Remarks.Trim().Length > MaxRemarksLength) return $"Remarks is too long (maximum {MaxRemarksLength} characters).";
 
         if (input.MaintenanceChecklistJson is not null && input.MaintenanceChecklistJson.Length > 500)
             return "Maintenance checklist data is too long.";
@@ -217,6 +225,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         ["serialNumber"] = x.SerialNumber,
         ["location"] = x.Location,
         ["pic"] = x.Pic,
+        ["remarks"] = x.Remarks,
         ["lastMaintenanceDate"] = Stamp(x.LastMaintenanceDate),
         ["nextMaintenanceDate"] = Stamp(x.NextMaintenanceDate),
         ["maintenanceChecklistJson"] = x.MaintenanceChecklistJson
@@ -246,6 +255,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         x.SerialNumber,
         x.Location,
         x.Pic,
+        x.Remarks,
         x.LastMaintenanceDate,
         x.NextMaintenanceDate,
         x.MaintenanceChecklistJson,
