@@ -128,6 +128,16 @@ tersebut tidak terjangkau dari kantor.
 
 ---
 
+## 5b. Isi flashdisk
+
+`build-release.cmd` menyalin `dist\web` dan `dist\api` ke `C:\Users\HIRO\Projects\dist`.
+Saat staging, tiga file dev (`api\appsettings.json`, `api\appsettings.Development.json`,
+`api\appsettings.example.json`) sudah dihapus — yang ikut flashdisk hanya
+`api\appsettings.Production.json` (masih berisi placeholder, edit di server).
+Jadi di server tidak ada connection string dev/JWT dev yang bisa kepakai.
+
+Salin folder `dist` ke flashdisk (atau zip `dist\INFRA-CAP-release-YYYYMMDD.zip`).
+
 ## 6. Update deployment berikutnya
 
 Tidak perlu rebuild. Untuk ganti file statis:
