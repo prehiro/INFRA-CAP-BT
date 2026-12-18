@@ -39,8 +39,8 @@ const links = computed<NavigationMenuItem[][]>(() => [
       children: [
         { label: 'PC Ledger', icon: 'i-andrsrxn-device-pc-cpu', to: '/device/pcledger' },
         { label: 'Standby PC', icon: 'i-streamline-flex-desktop-screensaver-sleep', to: '/device/standbypc' },
-        { label: 'Factory PC', icon: 'i-ix-pc-tower-settings', to: '/device/factorypc' },
         { label: 'Dispose', icon: 'i-lucide-monitor-x', to: '/device/dispose' },
+        { label: 'Factory PC', icon: 'i-ix-pc-tower-settings', to: '/device/factorypc' },
         { label: 'UPS', icon: 'i-lucide-battery-charging', to: '/device/ups' },
         { label: 'SATO Printer', icon: 'i-lucide-printer', to: '/device/satoprinter', class: 'sato-nav-sm' }
       ]
