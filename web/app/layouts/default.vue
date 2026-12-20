@@ -33,6 +33,7 @@ const links = computed<NavigationMenuItem[][]>(() => [
     // which is what pins them directly above the profile button.
     {
       label: 'Device Ledger',
+      value: 'device-ledger',
       icon: 'i-lucide-hard-drive',
       type: 'trigger',
       defaultOpen: true,
@@ -49,6 +50,7 @@ const links = computed<NavigationMenuItem[][]>(() => [
   [
     {
       label: 'Networks',
+      value: 'networks',
       icon: 'i-lucide-network',
       type: 'trigger',
       defaultOpen: true,
@@ -61,6 +63,7 @@ const links = computed<NavigationMenuItem[][]>(() => [
   [
     {
       label: 'Log Book',
+      value: 'log-book',
       icon: 'i-lucide-book-open',
       type: 'trigger',
       defaultOpen: true,
@@ -73,6 +76,7 @@ const links = computed<NavigationMenuItem[][]>(() => [
   [
     {
       label: 'Form',
+      value: 'form',
       icon: 'i-lucide-files',
       type: 'trigger',
       defaultOpen: true,
@@ -100,6 +104,57 @@ const links = computed<NavigationMenuItem[][]>(() => [
     { label: 'User Management', icon: 'i-lucide-users', to: '/users' }
   ] as NavigationMenuItem[][]
 ])
+
+// ---- Sidebar group open/closed state, remembered per user in this browser ----
+// The vendor accordion keeps its open values internally, so the layout binds :model-value on each
+// UNavigationMenu and writes the CLOSED group values to localStorage (empty list = all open, the
+// old behaviour). Keyed per username so two people sharing a PC do not overwrite each other, and
+// stored in the browser rather than the API: it must be there on the first painted frame.
+const { user } = useAuth()
+const NAV_STATE_PREFIX = 'infra-cap.nav-open.v1:'
+const navStateKey = computed(() =>
+  user.value?.username ? `${NAV_STATE_PREFIX}${user.value.username.toLowerCase()}` : '')
+const navClosed = ref<string[]>([])
+
+/** Values of the accordion triggers (groups that can open/close) inside each nav group. */
+const navGroupTriggers = computed(() =>
+  links.value.map((group) => group
+    .filter((item) => item.type === 'trigger' && Array.isArray(item.children) && item.children.length > 0)
+    .map((item) => String(item.value ?? ''))
+    .filter(Boolean))
+)
+
+function loadNavState() {
+  navClosed.value = []
+  if (!import.meta.client || !navStateKey.value) return
+  try {
+    const parsed = JSON.parse(localStorage.getItem(navStateKey.value) || '[]')
+    if (Array.isArray(parsed)) navClosed.value = parsed.filter((v): v is string => typeof v === 'string')
+  } catch { /* corrupt value: fall back to all open */ }
+}
+
+function saveNavState() {
+  if (!import.meta.client || !navStateKey.value) return
+  try { localStorage.setItem(navStateKey.value, JSON.stringify(navClosed.value)) } catch { /* storage unavailable */ }
+}
+
+watch(navStateKey, loadNavState, { immediate: true })
+
+function navModel(groupIndex: number) {
+  const triggers = navGroupTriggers.value[groupIndex] ?? []
+  return triggers.filter((v) => !navClosed.value.includes(v))
+}
+
+function onNavModelUpdate(groupIndex: number, value: unknown) {
+  const triggers = navGroupTriggers.value[groupIndex] ?? []
+  if (!triggers.length) return
+  const open = Array.isArray(value) ? value.map(String) : value ? [String(value)] : []
+  const next = navClosed.value.filter((v) => !triggers.includes(v))
+  for (const t of triggers) if (!open.includes(t)) next.push(t)
+  if (next.length === navClosed.value.length && next.every((v, i) => v === navClosed.value[i])) return
+  navClosed.value = next
+  saveNavState()
+}
 
 // Command palette (Cmd/Ctrl+K). Listed explicitly rather than derived from links.value
 // because links.value.flat() would include trigger items themselves, which are not
@@ -279,6 +334,8 @@ onBeforeUnmount(() => springObserver?.disconnect())
           :items="group"
           orientation="vertical"
           tooltip
+          :model-value="navModel(i)"
+          @update:model-value="onNavModelUpdate(i, $event)"
           :class="[i === links.length - 1 ? 'mt-auto' : '', { 'sidebar-compact-nav': collapsed }]"
           :ui="collapsed ? compactNavigationUi : { link: 'min-w-0' }"
           @focusin="collapsed && forwardCompactFocus($event, 'focus')"
