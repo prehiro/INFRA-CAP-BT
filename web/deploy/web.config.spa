@@ -9,6 +9,11 @@
   The critical rule: every unmatched request falls back to index.html, so that
   client-side routes like /INFRA-CAP/data/customer survive a browser refresh.
   Without this rule, refreshing any deep link returns IIS 404.
+
+  KEEP THIS FILE MINIMAL - adding entries that already exist in IIS is a hard
+  500.19 (duplicate collection entry):
+    - IIS 10 already maps .json, .woff and .woff2 MIME types - do NOT re-add them.
+    - IIS already denies .config through requestFiltering - do NOT re-add it.
 -->
 <configuration>
   <system.webServer>
@@ -35,30 +40,8 @@
       </rules>
     </rewrite>
 
-    <staticContent>
-      <!-- Fingerprinted assets under _nuxt/ are safe to cache forever. -->
-      <remove fileExtension=".json" />
-      <mimeMap fileExtension=".json" mimeType="application/json" />
-      <mimeMap fileExtension=".webmanifest" mimeType="application/manifest+json" />
-      <mimeMap fileExtension=".woff2" mimeType="font/woff2" />
-      <mimeMap fileExtension=".woff" mimeType="font/woff" />
-      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="365.00:00:00" />
-    </staticContent>
-
-    <httpProtocol>
-      <customHeaders>
-        <add name="X-Content-Type-Options" value="nosniff" />
-        <add name="X-Frame-Options" value="SAMEORIGIN" />
-      </customHeaders>
-    </httpProtocol>
-
     <security>
       <requestFiltering>
-        <!-- Deny access to dotfiles and the Nuxt source folder if accidentally deployed. -->
-        <fileExtensions allowUnlisted="true">
-          <add fileExtension=".config" allowed="false" />
-          <add fileExtension=".env" allowed="false" />
-        </fileExtensions>
         <hiddenSegments>
           <add segment="node_modules" />
           <add segment=".nuxt" />
