@@ -312,6 +312,31 @@ onBeforeUnmount(() => springObserver?.disconnect())
 </template>
 
 <style>
+/* Sidebar scrollbar: thin, quiet, and it hands width back to the label column.
+   MEASURED at 1366x768 (sidebar 208px, scroll area 639px tall vs 784px content): the stock 15px
+   Windows scrollbar shrank the label column to 192px and clipped "Device Ledger" (text 93.3px,
+   box 88px), "Network Rack" (92 -> 88) and "User Management" (120.2 -> 114).
+   A 6px scrollbar makes the column 201px and lets every label fit (checked with a Range
+   measurement, not just scrollWidth, because the truncate span is inline).
+   NOTE: `scrollbar-width: thin` is DELIBERATELY NOT set for Chromium - it would override the
+   webkit width and Chromium renders that thin bar 10px wide, which still clips "Device Ledger"
+   (93.3 > 93) and "User Management" (120.2 > 119). Firefox gets thin via the guard below.
+   Scoped to the sidebar's own scroll container (the application id + the vendor's one scroll
+   class), so no other page's scrollbar is touched. */
+#dashboard-sidebar-app-v2 .overflow-y-auto::-webkit-scrollbar { width: 6px; }
+#dashboard-sidebar-app-v2 .overflow-y-auto::-webkit-scrollbar-track { background: transparent; }
+#dashboard-sidebar-app-v2 .overflow-y-auto::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--ui-text) 28%, transparent);
+  border-radius: 9999px;
+}
+/* Firefox has no ::-webkit-scrollbar pseudo-elements; give it the equivalent thin bar there only. */
+@supports not selector(::-webkit-scrollbar) {
+  #dashboard-sidebar-app-v2 .overflow-y-auto {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--ui-text) 28%, transparent) transparent;
+  }
+}
+
 /* Compact rail only: tree guides stay outside child hit areas; expanded is untouched. */
 .sidebar-compact-nav .sidebar-compact-children { position: relative; }
 .sidebar-compact-nav .sidebar-compact-children::before {
