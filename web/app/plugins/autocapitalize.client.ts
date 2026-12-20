@@ -58,11 +58,6 @@
  */
 const EXCLUDED_PATHS = ['/login']
 
-function onExcludedPage() {
-  const path = window.location.pathname.toLowerCase()
-  return EXCLUDED_PATHS.some((p) => path === p || path.startsWith(`${p}/`))
-}
-
 const SKIP_TYPES = new Set([
   'password',
   'email',
@@ -85,6 +80,21 @@ const SKIP_TYPES = new Set([
 
 export default defineNuxtPlugin(() => {
   if (typeof document === 'undefined') return
+
+  // window.location.pathname carries the deployment base path in production
+  // (/INFRA-CAP/login), while EXCLUDED_PATHS holds ROUTER paths (/login). The base must be
+  // stripped before matching: without this the exclusion silently stops working on the
+  // deployed server only, and the login username gets turned into "Admin" (seen in prod,
+  // 2026-12-20 — dev worked because its base is "/").
+  const basePrefix = (useRuntimeConfig().app.baseURL || '/').toLowerCase().replace(/\/+$/, '')
+
+  function onExcludedPage() {
+    let path = window.location.pathname.toLowerCase()
+    if (basePrefix && (path === basePrefix || path.startsWith(`${basePrefix}/`))) {
+      path = path.slice(basePrefix.length) || '/'
+    }
+    return EXCLUDED_PATHS.some((p) => path === p || path.startsWith(`${p}/`))
+  }
 
   document.addEventListener(
     'input',
