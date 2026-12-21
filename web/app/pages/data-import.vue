@@ -127,7 +127,7 @@ const parsing = ref(false)
 const parsed = ref<PcParsed | null>(null)
 const parseError = ref('')
 const importing = ref(false)
-const importResult = ref<{ ok: number; failed: number; firstError: string } | null>(null)
+const importResult = ref<{ ok: number; failed: number; skippedExisting: number; firstError: string } | null>(null)
 
 /**
  * Dates in the register workbook are not born equal: some cells are real dates, some are Excel
@@ -197,6 +197,40 @@ function onPcFile(file: File) {
 
 const previewRows = computed(() => parsed.value?.rows.slice(0, 5) ?? [])
 
+/** The API's 400 body is { message: "Validation failed", errors: { field: "reason" } }. Show the
+ *  field reasons rather than the generic message, so a failed import says WHY a row was rejected. */
+function apiErrorText(err: any): string {
+  const errors = err?.data?.errors
+  if (errors && typeof errors === 'object') {
+    const reasons = Object.values(errors).filter((m: any) => typeof m === 'string' && m.trim())
+    if (reasons.length) return (reasons as string[]).join('; ')
+  }
+  return err?.data?.message || err?.message || 'Rejected by the API.'
+}
+
+/** Serial numbers already registered: pc_ledger.computer_sn plus factory_pc.sn. The API rejects a
+ *  new row whose serial exists in either register, so both sets are needed to skip those rows. */
+async function loadExistingSerials(entities: any[]): Promise<Set<string>> {
+  const serials = new Set<string>()
+  const sources: [string, string][] = [[PC_LEDGER_SLUG, 'computer_sn'], ['factory_pc', 'sn']]
+  for (const [slug, field] of sources) {
+    const entity = entities.find((e: any) => e.slug === slug)
+    if (!entity) continue
+    let seen = 0
+    for (let page = 1; ; page++) {
+      const result = await apiListRecords(entity.id, { page, pageSize: 500 })
+      const items: any[] = result.items ?? []
+      for (const row of items) {
+        const sn = String(row.values?.[field] ?? '').trim().toUpperCase()
+        if (sn) serials.add(sn)
+      }
+      seen += items.length
+      if (!items.length || seen >= (result.total ?? 0)) break
+    }
+  }
+  return serials
+}
+
 async function runPcImport() {
   if (!parsed.value) return
   importing.value = true
@@ -205,27 +239,35 @@ async function runPcImport() {
     const entities = await apiListEntities(true)
     const entity = entities.find((e: any) => e.slug === PC_LEDGER_SLUG)
     if (!entity) throw new Error('The pc_ledger entity was not found on the API.')
+    // HIRO (2026-12-21): a row whose serial is already registered is SKIPPED (not sent), instead of
+    // letting the API reject it as a duplicate. Matched case-insensitively on the trimmed serial.
+    const existingSerials = await loadExistingSerials(entities)
     let ok = 0
     let failed = 0
+    let skippedExisting = 0
     let firstError = ''
     for (const values of parsed.value.rows) {
+      const sn = String(values.computer_sn ?? '').trim().toUpperCase()
+      if (sn && existingSerials.has(sn)) { skippedExisting++; continue }
       try {
         await apiCreateRecord(entity.id, values)
         ok++
+        // A serial that appears twice in the same file is skipped on its second row too.
+        if (sn) existingSerials.add(sn)
       } catch (err: any) {
         failed++
-        if (!firstError) firstError = err?.data?.message || err?.message || 'Rejected by the API.'
+        if (!firstError) firstError = apiErrorText(err)
       }
     }
-    importResult.value = { ok, failed, firstError }
+    importResult.value = { ok, failed, skippedExisting, firstError }
     toast.add({
       title: failed ? 'Import finished with errors' : 'Import finished',
-      description: `${ok} record(s) imported${failed ? `, ${failed} failed` : ''}.`,
+      description: `${ok} record(s) imported${skippedExisting ? `, ${skippedExisting} already present` : ''}${failed ? `, ${failed} failed` : ''}.`,
       icon: failed ? 'i-lucide-triangle-alert' : 'i-lucide-circle-check',
       color: failed ? 'warning' : 'primary'
     })
   } catch (err: any) {
-    importResult.value = { ok: 0, failed: parsed.value.rows.length, firstError: err?.message || 'Import failed.' }
+    importResult.value = { ok: 0, failed: parsed.value.rows.length, skippedExisting: 0, firstError: apiErrorText(err) }
   } finally {
     importing.value = false
   }
@@ -418,24 +460,36 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
 
           <div class="px-4 py-4">
             <WorkbookDropzone label="PC Ledger" :file-name="parsed?.fileName" :busy="parsing || importing" @select="onPcFile" />
-            <div v-if="parsed" class="flex justify-end">
-              <UButton color="neutral" variant="ghost" icon="i-lucide-x" label="Clear file" :disabled="parsing || importing" @click="parsed = null; parseError = ''; importResult = null" />
-            </div>
 
             <UAlert v-if="parseError" color="error" variant="soft" icon="i-lucide-circle-alert" :title="parseError" class="mt-3" />
 
             <template v-if="parsed">
-              <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
-                <dt class="text-muted">Sheet</dt>
-                <dd class="font-medium">{{ parsed.sheetName }}</dd>
-                <dt class="text-muted">Data read from</dt>
-                <dd class="font-medium">Row 11, columns B-P</dd>
-                <dt class="text-muted">Rows to import</dt>
-                <dd class="font-medium">{{ parsed.rows.length }} of {{ Math.max(0, parsed.lastRow - 10) }} row(s)</dd>
-                <dt v-if="parsed.skipped" class="text-muted">Empty rows skipped</dt>
-                <dd v-if="parsed.skipped" class="font-medium">{{ parsed.skipped }}</dd>
-                <dt v-if="parsed.datesSkipped" class="text-muted">Unreadable dates dropped</dt>
-                <dd v-if="parsed.datesSkipped" class="font-medium">{{ parsed.datesSkipped }}</dd>
+              <!-- File summary as stat tiles, the same treatment as the GID tab: one tile per fact,
+                   the importable count accented, skipped/dropped counts amber when non-zero and
+                   dimmed at zero so every tile keeps its shape. "Data read from" (row 11, B-P) is
+                   static and already stated in the card header, so it is not a tile. Cancelling
+                   the parsed file lives in the action row as "Cancel Import", beside Import. -->
+              <p class="mt-4 text-[11px] font-semibold uppercase tracking-wide text-dimmed">File summary</p>
+              <dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div class="flex flex-col rounded-lg border border-default bg-default/40 px-3 py-2">
+                  <dt class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">Sheet</dt>
+                  <dd class="mt-auto truncate pt-1 text-sm font-semibold leading-7" :title="parsed.sheetName">{{ parsed.sheetName }}</dd>
+                </div>
+                <div class="flex flex-col rounded-lg border border-default bg-default/40 px-3 py-2">
+                  <dt class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">Rows to import</dt>
+                  <dd class="mt-auto flex items-baseline gap-1.5 pt-1 leading-7">
+                    <span class="text-xl font-semibold tabular-nums text-primary">{{ parsed.rows.length }}</span>
+                    <span class="truncate text-xs font-medium text-muted">of {{ Math.max(0, parsed.lastRow - 10) }} row(s)</span>
+                  </dd>
+                </div>
+                <div class="flex flex-col rounded-lg border border-default bg-default/40 px-3 py-2">
+                  <dt class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">Empty rows skipped</dt>
+                  <dd class="mt-auto pt-1 text-xl font-semibold leading-7 tabular-nums" :class="parsed.skipped ? 'text-warning' : 'text-dimmed'">{{ parsed.skipped }}</dd>
+                </div>
+                <div class="flex flex-col rounded-lg border border-default bg-default/40 px-3 py-2">
+                  <dt class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">Unreadable dates dropped</dt>
+                  <dd class="mt-auto pt-1 text-xl font-semibold leading-7 tabular-nums" :class="parsed.datesSkipped ? 'text-warning' : 'text-dimmed'">{{ parsed.datesSkipped }}</dd>
+                </div>
               </dl>
 
               <div class="mt-4 overflow-x-auto rounded-lg border border-default">
@@ -464,14 +518,24 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
                 Preview: first {{ previewRows.length }} row(s). The No column shows - because the system assigns it on import.
               </p>
 
-              <div class="mt-4">
+              <div class="mt-4 flex items-center gap-2">
                 <UButton
                   color="primary"
+                  class="record-save-hover"
                   icon="i-lucide-check"
                   :label="`Import ${parsed.rows.length} record(s)`"
                   :loading="importing"
                   :disabled="!parsed.rows.length"
                   @click="runPcImport"
+                />
+                <UButton
+                  color="red"
+                  variant="ghost"
+                  icon="basil:cancel-outline"
+                  label="Cancel Import"
+                  class="cancel-hover"
+                  :disabled="parsing || importing"
+                  @click="parsed = null; parseError = ''; importResult = null"
                 />
               </div>
 
@@ -481,7 +545,7 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
                 :color="importResult.failed ? 'warning' : 'success'"
                 variant="soft"
                 :icon="importResult.failed ? 'i-lucide-triangle-alert' : 'i-lucide-circle-check'"
-                :title="`${importResult.ok} imported, ${importResult.failed} failed`"
+                :title="`${importResult.ok} imported, ${importResult.skippedExisting} already present, ${importResult.failed} failed`"
                 :description="importResult.firstError || undefined"
               />
             </template>
@@ -515,22 +579,33 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
 
           <div class="px-4 py-4">
             <WorkbookDropzone label="GID list" :file-name="gidParsed?.fileName" :busy="gidParsing || gidImporting" @select="onGidFile" />
-            <div v-if="gidParsed" class="flex justify-end">
-              <UButton color="neutral" variant="ghost" icon="i-lucide-x" label="Clear file" :disabled="gidParsing || gidImporting" @click="resetGidParsed" />
-            </div>
 
             <UAlert v-if="gidParseError" color="error" variant="soft" icon="i-lucide-circle-alert" :title="gidParseError" class="mt-3" />
 
             <template v-if="gidParsed">
-              <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
-                <dt class="text-muted">Sheet</dt>
-                <dd class="font-medium">{{ gidParsed.sheetName }}</dd>
-                <dt class="text-muted">Columns used</dt>
-                <dd class="font-medium">A, C, E, H</dd>
-                <dt class="text-muted">Rows with a Global ID</dt>
-                <dd class="font-medium">{{ gidParsed.rows.length }}</dd>
-                <dt v-if="gidParsed.skipped" class="text-muted">Rows skipped (no Global ID)</dt>
-                <dd v-if="gidParsed.skipped" class="font-medium">{{ gidParsed.skipped }}</dd>
+              <!-- File summary as stat tiles (was a plain key/value list): each fact gets its own
+                   tile, the two counts are accented, and Skipped is always shown (0 dimmed) so
+                   every tile keeps the same shape. The values and wording are the original ones.
+                   Cancelling the parsed file lives in the action row as "Cancel Import", beside
+                   the Import button and using the app's red cancel-hover treatment. -->
+              <p class="mt-4 text-[11px] font-semibold uppercase tracking-wide text-dimmed">File summary</p>
+              <dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div class="flex flex-col rounded-lg border border-default bg-default/40 px-3 py-2">
+                  <dt class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">Sheet</dt>
+                  <dd class="mt-auto truncate pt-1 text-sm font-semibold leading-7" :title="gidParsed.sheetName">{{ gidParsed.sheetName }}</dd>
+                </div>
+                <div class="flex flex-col rounded-lg border border-default bg-default/40 px-3 py-2">
+                  <dt class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">Columns used</dt>
+                  <dd class="mt-auto pt-1 text-sm font-semibold leading-7">A, C, E, H</dd>
+                </div>
+                <div class="flex flex-col rounded-lg border border-default bg-default/40 px-3 py-2">
+                  <dt class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">Rows with a Global ID</dt>
+                  <dd class="mt-auto pt-1 text-xl font-semibold leading-7 tabular-nums text-primary">{{ gidParsed.rows.length }}</dd>
+                </div>
+                <div class="flex flex-col rounded-lg border border-default bg-default/40 px-3 py-2">
+                  <dt class="text-[11px] font-semibold uppercase tracking-wide text-dimmed">Rows skipped (no Global ID)</dt>
+                  <dd class="mt-auto pt-1 text-xl font-semibold leading-7 tabular-nums" :class="gidParsed.skipped ? 'text-warning' : 'text-dimmed'">{{ gidParsed.skipped }}</dd>
+                </div>
               </dl>
 
               <div class="mt-4 overflow-x-auto rounded-lg border border-default">
@@ -551,14 +626,24 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
               </div>
               <p class="mt-1 text-[11px] text-muted">Preview: first {{ gidPreview.length }} row(s).</p>
 
-              <div class="mt-4">
+              <div class="mt-4 flex items-center gap-2">
                 <UButton
                   color="primary"
+                  class="record-save-hover"
                   icon="i-lucide-check"
                   :label="`Import ${gidParsed.rows.length} GID row(s)`"
                   :loading="gidImporting"
                   :disabled="!gidParsed.rows.length"
                   @click="runGidImport"
+                />
+                <UButton
+                  color="red"
+                  variant="ghost"
+                  icon="basil:cancel-outline"
+                  label="Cancel Import"
+                  class="cancel-hover"
+                  :disabled="gidParsing || gidImporting"
+                  @click="resetGidParsed"
                 />
               </div>
 

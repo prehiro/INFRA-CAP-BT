@@ -3,16 +3,14 @@ const props = withDefaults(defineProps<{ busy?: boolean; fileName?: string; labe
 const emit = defineEmits<{ select: [file: File] }>()
 const input = ref<HTMLInputElement | null>(null)
 const depth = ref(0)
-const error = ref('')
 const active = computed(() => depth.value > 0 && !props.busy)
 function accept(files: File[]) {
   depth.value = 0
-  if (props.busy || !files.length) return
-  if (files.length !== 1) { error.value = 'Please choose one workbook at a time.'; return }
+  // One .xlsx/.xlsm, non-empty. Anything else is ignored silently: the dropzone's status
+  // line was removed from the markup, so there is nowhere to show a reason any more.
+  if (props.busy || files.length !== 1) return
   const file = files[0]!
-  if (!/\.(xlsx|xlsm)$/i.test(file.name)) { error.value = 'Unsupported file. Choose an .xlsx or .xlsm workbook.'; return }
-  if (!file.size) { error.value = 'This file is empty. Choose a valid workbook.'; return }
-  error.value = ''
+  if (!/\.(xlsx|xlsm)$/i.test(file.name) || !file.size) return
   emit('select', file)
 }
 function picked(event: Event) {
@@ -33,7 +31,6 @@ function drop(event: DragEvent) {
   // Ignore folders rather than treating a directory as a corrupt workbook.
   if (Array.from(transfer?.items ?? []).some(item => item.webkitGetAsEntry?.()?.isDirectory)) {
     depth.value = 0
-    if (!props.busy) error.value = 'Folders are not supported. Drop a single workbook.'
     return
   }
   accept(Array.from(transfer?.files ?? []))
@@ -60,7 +57,6 @@ watch(() => props.busy, () => { depth.value = 0 })
       <input ref="input" type="file" accept=".xlsx,.xlsm" class="hidden" :disabled="busy" :aria-label="`Choose ${label} workbook`" @change="picked">
       <UButton icon="i-lucide-upload" :label="fileName ? 'Choose another file' : 'Choose Excel file'" class="record-save-hover shrink-0" :disabled="busy" @click="input?.click()" />
     </div>
-    <p class="min-h-5 pt-1 text-xs text-error" role="status" aria-live="polite">{{ error }}</p>
   </div>
 </template>
 
