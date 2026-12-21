@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { layoutTreemap } from '~/utils/treemapLayout'
 /**
  * Treemap card - "PC per Model": one tile per model, the tile's AREA being that model's share of the
  * active PC list. A treemap earns its place over a pie here because a pie with twelve slices is
@@ -10,9 +11,9 @@
  * tiles are absolutely positioned divs in that pixel space - HTML tiles, not SVG, because the labels
  * then wrap and ellipsize by themselves instead of being hand-truncated text nodes.
  *
- * SQUARIFY (Bruls et al.): walk the items largest-first, keep adding the next one to the current row
- * while the row's worst aspect ratio improves, then lay that row along the shorter side. That is what
- * keeps tiles close to square instead of long thin strips.
+ * The pixel rects come from `~/utils/treemapLayout` (exact minimax guillotine partition for up to
+ * 12 models, greedy squarify beyond that). The layout used to be greedy squarify only, which left
+ * the 6-unit G11 model in a tall flanking column beside stacked rows - see that file's header.
  *
  * COLOURS come from the same array as ChassisMixCard so the two cards read as one set, and index by
  * rank (largest tile first) so two neighbouring tiles never share a colour.
@@ -41,77 +42,6 @@ const props = withDefaults(defineProps<{
 const COLORS = ['var(--ui-primary)', '#38BDF8', '#A78BFA', '#F59E0B', '#F472B6', '#2DD4BF', '#F87171']
 
 const hovered = ref<number | null>(null)
-
-/** Aspect ratio of the worst-shaped cell in a row laid along `side`. 1 is a perfect square. */
-function worstRatio(row: number[], side: number): number {
-  const sum = row.reduce((n, a) => n + a, 0)
-  const thickness = sum / side
-  return row.reduce((worst, area) => {
-    const aspect = Math.max((thickness * thickness) / area, area / (thickness * thickness))
-    return Math.max(worst, aspect)
-  }, 0)
-}
-
-/** Squarified treemap. Returns one pixel rect per item, in the same order as `items`. */
-function squarify(items: { value: number }[], width: number, height: number): Rect[] {
-  const total = items.reduce((n, i) => n + i.value, 0)
-  if (!total || width <= 0 || height <= 0) return []
-
-  const areas = items.map(i => (i.value / total) * width * height)
-  const out: Rect[] = []
-  let x = 0
-  let y = 0
-  let w = width
-  let h = height
-  let i = 0
-
-  while (i < areas.length) {
-    const side = Math.min(w, h)
-    const row: number[] = []
-    let sum = 0
-    let best = Number.POSITIVE_INFINITY
-    let j = i
-
-    while (j < areas.length) {
-      const area = areas[j]!
-      const score = worstRatio([...row, area], side)
-      // Stop before the ratio gets worse than the row we already have.
-      if (row.length && score > best) break
-      row.push(area)
-      sum += area
-      best = score
-      j++
-    }
-
-    if (w >= h) {
-      // Shorter side is vertical: a full-height strip on the left, cells stacked top to bottom.
-      const thickness = sum / h
-      let cy = y
-      for (const area of row) {
-        const cell = area / thickness
-        out.push({ x, y: cy, w: thickness, h: cell })
-        cy += cell
-      }
-      x += thickness
-      w -= thickness
-    }
-    else {
-      // Shorter side is horizontal: a full-width strip on top, cells side by side.
-      const thickness = sum / w
-      let cx = x
-      for (const area of row) {
-        const cell = area / thickness
-        out.push({ x: cx, y, w: cell, h: thickness })
-        cx += cell
-      }
-      y += thickness
-      h -= thickness
-    }
-    i = j
-  }
-
-  return out
-}
 
 const root = ref<HTMLElement | null>(null)
 const box = ref({ w: 0, h: 0 })
@@ -144,7 +74,7 @@ const tiles = computed<Tile[]>(() => {
   if (!w || !h || !props.items.length) return []
 
   const sorted = [...props.items].sort((a, b) => b.value - a.value)
-  const rects = squarify(sorted, w, h)
+  const rects = layoutTreemap(sorted.map(i => i.value), w, h)
   const total = props.total || sorted.reduce((n, i) => n + i.value, 0)
 
   return sorted.map((it, i) => ({
@@ -212,7 +142,8 @@ const tiles = computed<Tile[]>(() => {
         >
           <UTooltip :text="`${tile.label} · ${tile.value} unit · ${tile.pct.toFixed(1)}%`">
             <div
-              class="flex h-full w-full flex-col justify-between overflow-hidden rounded-[3px] p-1.5 transition-opacity duration-200"
+              class="flex h-full w-full flex-col justify-between overflow-hidden rounded-[3px] transition-opacity duration-200"
+              :class="tile.h >= 20 ? 'p-1.5' : 'px-1 py-0.5'"
               :style="{ backgroundColor: tile.color, opacity: hovered !== null && hovered !== tile.index ? 0.35 : 1 }"
               @mouseenter="hovered = tile.index"
               @mouseleave="hovered = null"
@@ -224,8 +155,9 @@ const tiles = computed<Tile[]>(() => {
                 class="truncate text-[11px] font-medium leading-tight text-zinc-900/80"
               >{{ tile.label }}</span>
               <span
-                v-if="tile.h >= 18"
-                class="text-[13px] font-semibold leading-none tabular-nums text-zinc-900"
+                v-if="tile.h >= 14"
+                class="font-semibold leading-none tabular-nums text-zinc-900"
+                :class="tile.h >= 20 ? 'text-[13px]' : 'text-[11px]'"
               >{{ tile.value }}</span>
             </div>
           </UTooltip>
