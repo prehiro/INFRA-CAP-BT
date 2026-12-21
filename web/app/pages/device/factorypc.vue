@@ -15,6 +15,7 @@
  * in its numbered-slug set and which carries a required+unique field named `nomor`.
  */
 import type { EntityMeta, RecordRow } from '~/types'
+import { chassisTagClass } from '~/utils/chassisTag'
 
 const ENTITY_SLUG = 'factory_pc'
 /** Worksheet tab for the standalone Factory PC export. */
@@ -1347,7 +1348,10 @@ async function exportExcel() {
                       :aria-label="`Copy ${c.label}: ${c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key)}`"
                       @pointerenter="enableCellTitle"
                       @click.stop="copyCellText(c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key), $event)"
-                    >{{ c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key) }}</button>
+                    >
+                      <span v-if="c.key === 'chassis' && chassisTagClass(cell(row, c.key))" :class="chassisTagClass(cell(row, c.key))">{{ cell(row, c.key) }}</span>
+                      <template v-else>{{ c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key) }}</template>
+                    </button>
                   </td>
                   <!-- Matched to the CCTV register's Actions cell: centred, and the two buttons
                        sit directly in the cell with no flex wrapper. The `gap-1` wrapper is gone

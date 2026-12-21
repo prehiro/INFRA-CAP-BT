@@ -518,3 +518,35 @@
    One rule at the toast root keeps every timer bar the same accent, whatever the toast is saying. */
 [data-slot="progress"] [data-slot="indicator"] { background-color: var(--ui-primary) !important; }
 [data-slot="progress"] [data-slot="base"] { background-color: color-mix(in oklab, var(--ui-primary) 20%, transparent); }
+/* ---------------------------------------------------------------------------
+   Chassis tags in the Device Ledger registers (PC Ledger / Standby PC / Plan Dispose / Factory PC).
+
+   Desktop, Notebook and Tablet each get their own hue so the chassis column can be scanned at a
+   glance. Opt-in via the class: fixed palette (NOT the selectable accent, which must not recolour a
+   data label). Light mode uses the 700 inks on a 12% tint; dark mode switches to the 300 inks on a
+   hue-scaled tint so the label stays readable on the near-black elevated surface.
+   Sized to sit INSIDE the 21px cell line-height (10.5px * 1.2 + 2*2px padding + 2px border = 18.6px)
+   so the 43px row height stays put. No leading dot: the chassis column only gives its cell button
+   68px of content width at the 1200px table floor and a dot pushed "Notebook" past the clip edge.
+   Unknown or empty values ("0", blank) get no class and stay plain text.
+--------------------------------------------------------------------------- */
+.chassis-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--chassis-hue) 34%, transparent);
+  background: color-mix(in oklab, var(--chassis-hue) 12%, transparent);
+  color: var(--chassis-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.chassis-tag--desktop { --chassis-hue: #0ea5e9; --chassis-ink: #0369a1; }
+.chassis-tag--notebook { --chassis-hue: #8b5cf6; --chassis-ink: #6d28d9; }
+.chassis-tag--tablet { --chassis-hue: #f59e0b; --chassis-ink: #b45309; }
+.dark .chassis-tag--desktop { --chassis-hue: #38bdf8; --chassis-ink: #7dd3fc; }
+.dark .chassis-tag--notebook { --chassis-hue: #a78bfa; --chassis-ink: #c4b5fd; }
+.dark .chassis-tag--tablet { --chassis-hue: #fbbf24; --chassis-ink: #fcd34d; }

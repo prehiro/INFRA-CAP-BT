@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { loadNextPcHostname } from '~/utils/pcHostnames'
+import { chassisTagClass } from '~/utils/chassisTag'
 
 /**
  * PC Ledger — the app's replacement for the manual Excel sheet (IT FORM SG031, sheet "Ledger").
@@ -1729,7 +1730,10 @@ async function exportExcel() {
                         :aria-label="`Copy ${c.label}: ${c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key)}`"
                         @pointerenter="enableCellTitle"
                         @click.stop="copyCellText(c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key), $event)"
-                      >{{ c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key) }}</button>
+                      >
+                        <span v-if="c.key === 'chassis' && chassisTagClass(cell(row, c.key))" :class="chassisTagClass(cell(row, c.key))">{{ cell(row, c.key) }}</span>
+                        <template v-else>{{ c.key === 'tanggal' ? fmtDate(row.values?.[c.key]) : cell(row, c.key) }}</template>
+                      </button>
                   </td>
                   <!-- Actions sit directly in the cell with no flex wrapper or gap.
                        `pl-actions` brings CCTV's narrower
