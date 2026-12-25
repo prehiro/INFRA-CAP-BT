@@ -556,7 +556,10 @@ const cell = (r: RecordRow, key: string): string => {
  * see, nothing else.
  */
 function haystack(r: RecordRow): string {
-  return COLUMNS.map((c) => cell(r, c.key)).join(' ').toLowerCase()
+  // visibleColumns, not COLUMNS: the principle in the comment above is "search what the user
+  // can see", and this once searched all 15 columns - a match made in a hidden column put a
+  // row on screen whose visible cells contain none of the search text, which reads as ngawur.
+  return visibleColumns.value.map((c) => cell(r, c.key)).join(' ').toLowerCase()
 }
 
 // Keep one physical PC Ledger record. Archived pages are status-filtered views of its
@@ -900,6 +903,8 @@ onMounted(() => {
 const showForm = ref(false)
 const editingId = ref<number | null>(null)
 const originalIdentity = ref<Record<string, unknown>>({})
+/** Values the edited row held when the form opened - see payload(). */
+const editingRowValues = ref<Record<string, unknown>>({})
 const form = reactive<Record<string, any>>({})
 const formError = ref('')
 // Edit keeps its dimensions when a warning appears; reveal the new alert inside the scroll body.
@@ -1213,6 +1218,7 @@ function openCreate() {
   clearTimeout(statusBurstTimer)
   statusBurst.value = null
   originalIdentity.value = {}
+  editingRowValues.value = {}
   formError.value = ''
   blankForm()
   showForm.value = true
@@ -1223,6 +1229,9 @@ function openEdit(row: RecordRow) {
   clearTimeout(statusBurstTimer)
   statusBurst.value = null
   formError.value = ''
+  // Open-time snapshot of the stored values, so payload() can tell a field the user CLEARED
+  // apart from a field that was empty all along (see payload).
+  editingRowValues.value = { ...row.values }
   blankForm()
   for (const k of Object.keys(LABELS)) {
     form[k] = k === 'tanggal' ? toDateInput(row.values?.[k]) : (row.values?.[k] ?? '')
@@ -1252,9 +1261,19 @@ function detailValue(row: RecordRow, key: string): string {
  */
 function payload(): Record<string, any> {
   const values: Record<string, any> = {}
+  const editing = editingId.value !== null
   for (const [k, v] of Object.entries(form)) {
     if (k === 'nomor') continue
-    if (v === '' || v === null || v === undefined) continue
+    if (v === '' || v === null || v === undefined) {
+      // On EDIT a blank must still be SENT when it is a field the user cleared: the API only
+      // touches the keys the payload carries (verified against the dev API - a PUT that omits
+      // a key keeps the old value, a PUT with '' clears it), so dropping blanks here meant a
+      // cleared cell silently reappeared after Save. Only fields that HELD a value at open
+      // time go out blank, so an edit does not write empty values for fields that were
+      // empty all along. A create keeps skipping blanks - there is nothing to clear.
+      const hadValue = String(editingRowValues.value[k] ?? '').trim() !== ''
+      if (!(editing && hadValue)) continue
+    }
     values[k] = k === 'tanggal' ? String(v).slice(0, 10) : v
   }
   if (editingId.value !== null && (editAssetStatus.value || originalAssetStatus.value)) {
