@@ -373,6 +373,31 @@ async function loadRows() {
   total.value = page.total
 }
 
+/**
+ * NEW form only: land the caret in Employee No the moment the dialog opens, so New Record is
+ * keyboard-ready (HIRO request 2026-12-21). Edit opens on the row's own values and is left
+ * alone. Retried once on the next frame because UModal teleports its content into <body>
+ * during the open transition. Employee No and PIC Name share one placeholder, and Employee
+ * No comes first in the Requestor grid, so the FIRST match is the right field.
+ */
+watch(showForm, (open) => {
+  if (!open || editing.value) return
+  // These logbook dialogs mount their content during the open transition, and the dialog's own
+  // focus management can land after an early focus attempt and steal it back - so poll for the
+  // field on animation frames, focus as soon as it exists, then re-check once after the dialog
+  // has settled and take the focus back if it was stolen.
+  const field = () => document.querySelector<HTMLInputElement>(
+    '.cctv-record-modal[data-state="open"] input[placeholder="Type to search the GID list"]')
+  let tries = 0
+  const step = () => {
+    const el = field()
+    if (el) el.focus()
+    else if (++tries < 30) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+  window.setTimeout(() => { const el = field(); if (el && document.activeElement !== el) el.focus() }, 350)
+})
+
 async function openCreate() {
   resetForm()
   // Date is fixed to today and the time fields are pre-seeded with the current clock, so the
