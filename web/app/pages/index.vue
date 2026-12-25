@@ -14,8 +14,9 @@
  * WHY TWO DOUGHNUTS AND NOT ONE
  * They answer different questions and count different populations: All Capacitor PC's is pc_ledger +
  * Factory PC (463), Active PC's is only the ACTIVE rows of the pc_ledger list (447 - the count the
- * PC Ledger page's own header shows). They are separate fetches on
- * purpose - one shared fetch is what made the two cards drift apart the last time they shared state.
+ * PC Ledger page's own header shows). They share ONE fetch (see the watcher below) but keep separate
+ * DERIVED state: what drifted apart last time was two cards sharing mutable state, and two immutable
+ * projections of one response cannot drift.
  *
  * TILE SPANS
  * Two doughnuts and two one-column cards up top, then a double-width treemap; the second row is UPS,
@@ -124,43 +125,10 @@ function mergeChassis(ledger: DistItem[], factory: DistItem[]) {
     .sort((a, b) => b.count - a.count)
 }
 
-// A plain $fetch rather than useFetch: the entity id only exists once /entities has answered, and a
-// URL whose identity changes is exactly what useFetch does not want.
-watch(pcLedgerId, async (id) => {
-  if (!id) return
-  chassisState.value = 'loading'
-  const opts = { baseURL: useRuntimeConfig().public.apiBase, headers: authHeaders.value }
-  const fid = factoryId.value
-  try {
-    // Two questions, answered in parallel: what the fleet is made of (split by register, for the
-    // tooltip) and how many of each chassis the Factory PC entity holds. Each call fails on its own -
-    // a prod database without asset_status must not cost us the doughnut.
-    const [mix, factoryMix] = await Promise.all([
-      $fetch<Distribution>(`/records/${id}/distribution?field=chassis&splitBy=asset_status`, opts).catch(() => null),
-      fid
-        ? $fetch<Distribution>(`/records/${fid}/distribution?field=chassis`, opts).catch(() => null)
-        : Promise.resolve(null)
-    ])
-    if (!mix) {
-      chassisState.value = 'error'
-      return
-    }
-    chassis.value = mergeChassis(mix.items, factoryMix?.items ?? [])
-    chassisTotal.value = chassis.value.reduce((n, i) => n + i.count, 0)
-    chassisState.value = 'ready'
-  }
-  catch {
-    // A failed pie must not take the rest of the dashboard with it - the tile says so and moves on.
-    chassisState.value = 'error'
-  }
-}, { immediate: true })
-
 /**
- * The second doughnut: the PC Ledger list, active rows only (447), split by chassis.
- *
- * It is deliberately a separate fetch from `chassis` above - that one counts the fleet (pc_ledger +
- * Factory PC = 463) and merging the two is what made the cards drift. No `parts`: the slice is already
- * a single register, so the tooltip has nothing to break it down into.
+ * The second doughnut: the PC Ledger list, active rows only (447), split by chassis - the same response
+ * as the fleet doughnut above, filtered to the active slices. No `parts`: the slice is already a
+ * single register, so the tooltip has nothing to break it down into.
  */
 const activeChassis = ref<{ value: string, count: number }[]>([])
 const activeTotal = ref(0)
@@ -179,23 +147,49 @@ function activeOnly(rows: DistItem[]) {
     .filter(i => i.count > 0)
 }
 
-// Same shape as the fetch above, but split by asset_status so only the active rows can be kept.
+/**
+ * ONE watcher feeds BOTH doughnuts. They used to be two watchers that each fetched the exact same
+ * URL - `/records/{id}/distribution?field=chassis&splitBy=asset_status` - so every dashboard load paid
+ * the EAV group-by twice (~130-250 ms of SQL work each, and two chances to catch the remote dev SQL
+ * server's multi-second link stall instead of one). The split that keeps the cards independent is the
+ * derivation, not the request: the fleet doughnut merges in the Factory PC counts, the Domain-Joined
+ * doughnut keeps only the active slices of the same immutable response. If the fetch fails both cards
+ * say so together - which is also what the old code did, because both watchers hit the same URL.
+ */
 watch(pcLedgerId, async (id) => {
   if (!id) return
+  chassisState.value = 'loading'
   activeState.value = 'loading'
-  const res = await $fetch<Distribution>(
-    `/records/${id}/distribution?field=chassis&splitBy=asset_status`,
-    { baseURL: useRuntimeConfig().public.apiBase, headers: authHeaders.value }
-  ).catch(() => null)
-
-  if (!res) {
-    activeState.value = 'error'
-    return
+  const opts = { baseURL: useRuntimeConfig().public.apiBase, headers: authHeaders.value }
+  const fid = factoryId.value
+  try {
+    // Two questions, answered in parallel: what the fleet is made of (split by register, for the
+    // tooltip) and how many of each chassis the Factory PC entity holds. Each call fails on its own -
+    // a prod database without asset_status must not cost us the doughnut.
+    const [mix, factoryMix] = await Promise.all([
+      $fetch<Distribution>(`/records/${id}/distribution?field=chassis&splitBy=asset_status`, opts).catch(() => null),
+      fid
+        ? $fetch<Distribution>(`/records/${fid}/distribution?field=chassis`, opts).catch(() => null)
+        : Promise.resolve(null)
+    ])
+    if (!mix) {
+      chassisState.value = 'error'
+      activeState.value = 'error'
+      return
+    }
+    chassis.value = mergeChassis(mix.items, factoryMix?.items ?? [])
+    chassisTotal.value = chassis.value.reduce((n, i) => n + i.count, 0)
+    chassisState.value = 'ready'
+    activeChassis.value = activeOnly(mix.items)
+    // Summed from the slices, not taken from mix.total: that one is the whole entity (453).
+    activeTotal.value = activeChassis.value.reduce((n, i) => n + i.count, 0)
+    activeState.value = 'ready'
   }
-  activeChassis.value = activeOnly(res.items)
-  // Summed from the slices, not taken from res.total: that one is the whole entity (453).
-  activeTotal.value = activeChassis.value.reduce((n, i) => n + i.count, 0)
-  activeState.value = 'ready'
+  catch {
+    // A failed pie must not take the rest of the dashboard with it - the tile says so and moves on.
+    chassisState.value = 'error'
+    activeState.value = 'error'
+  }
 }, { immediate: true })
 
 const models = ref<{ label: string, value: number }[]>([])

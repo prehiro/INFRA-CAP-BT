@@ -111,6 +111,9 @@ const links = computed<NavigationMenuItem[][]>(() => [
 // old behaviour). Keyed per username so two people sharing a PC do not overwrite each other, and
 // stored in the browser rather than the API: it must be there on the first painted frame.
 const { user } = useAuth()
+// Warms the dashboard's API reads while the user is anywhere else (idle, off the login path, no
+// caching) - see composables/useDashboardPrefetch.ts for the reasoning.
+useDashboardPrefetch()
 const NAV_STATE_PREFIX = 'infra-cap.nav-open.v1:'
 const navStateKey = computed(() =>
   user.value?.username ? `${NAV_STATE_PREFIX}${user.value.username.toLowerCase()}` : '')
