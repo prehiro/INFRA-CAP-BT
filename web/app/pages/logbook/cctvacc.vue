@@ -1177,11 +1177,14 @@ onMounted(init)
           </p>
           <div class="flex items-center gap-2">
           <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" @click="showForm = false" />
-          <UButton type="submit" :class="{ 'record-save-hover': editing }" :loading="saving"
+          <!-- `record-save-hover` on BOTH modes: the sheen/icon motion is the approved save idiom
+                 (fact: the Edit button has had it since 2026-10-15); the New form's Save Row gets the
+                 same motion, with the check glyph bobbing through the shared leadingIcon slot. -->
+              <UButton type="submit" class="record-save-hover" :loading="saving"
                    :label="editing ? 'Save Changes' : 'Save Row'">
             <template #leading>
               <SaveIcon v-if="editing" />
-              <svg v-else xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+              <svg v-else class="save-icon" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
             </template>
           </UButton>
           </div>
