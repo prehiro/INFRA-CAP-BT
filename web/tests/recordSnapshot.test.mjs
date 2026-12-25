@@ -21,7 +21,7 @@ function context() {
   return {ctx,calls,initial:rows,saved}
 }
 for (const page of ['pcledger','factorypc']) {
-  const source=await readFile(new URL(`../app/pages/${page}.vue`,import.meta.url),'utf8')
+  const source=await readFile(new URL(`../app/pages/device/${page}.vue`,import.meta.url),'utf8')
   const start=source.indexOf('async function save() {'), end=source.indexOf('/* ---------------- delete',start)
   const handler=source.slice(start,end).replaceAll('catch (e: any)','catch (e)').replaceAll('entityId.value!','entityId.value')
   function save(ctx) { return new Function(...Object.keys(ctx),handler+'\nreturn save')(...Object.values(ctx)) }
