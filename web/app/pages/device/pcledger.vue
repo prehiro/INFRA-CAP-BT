@@ -1195,6 +1195,21 @@ async function ensureGidCandidates() {
 
 watch(showForm, (isOpen) => { if (isOpen) ensureGidCandidates() })
 
+/**
+ * NEW form only: land the caret in Staff Name the moment the dialog opens, so Add Record is
+ * keyboard-ready (HIRO request 2026-12-21). Edit opens on the row's own values and is left
+ * alone. Retried once on the next frame because UModal teleports its content into <body>
+ * during the open transition.
+ */
+watch(showForm, (open) => {
+  if (!open || editingId.value !== null) return
+  nextTick(() => {
+    const focus = () => document.querySelector<HTMLInputElement>(
+      '.pl-record-modal[data-state="open"] input[placeholder="Search or enter a staff name"]')?.focus()
+    if (!focus()) requestAnimationFrame(focus)
+  })
+})
+
 /** One pick fills all three - that is the whole point of importing the list. The suggestion carries
  *  the list row in `fill`, so the three fields come from one source instead of three lookups. */
 function applyGidSuggestion(s: any) {

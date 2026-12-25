@@ -146,6 +146,21 @@ async function load() {
   }
 }
 
+/**
+ * NEW form only: land the caret in Brand the moment the dialog opens, so Add UPS is
+ * keyboard-ready (HIRO request 2026-12-21). Edit opens on the unit's own values and is left
+ * alone. Retried once on the next frame because UModal teleports its content into <body>
+ * during the open transition.
+ */
+watch(showEditor, (open) => {
+  if (!open || editingId.value !== null) return
+  nextTick(() => {
+    const focus = () => document.querySelector<HTMLInputElement>(
+      '.network-modal-glow[data-state="open"] input[placeholder="e.g. APC"]')?.focus()
+    if (!focus()) requestAnimationFrame(focus)
+  })
+})
+
 function openAdd() {
   if (!isAdmin.value) return
   editingId.value = null

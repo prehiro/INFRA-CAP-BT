@@ -932,6 +932,21 @@ function blankForm() {
   form.status = 'Active'
 }
 
+/**
+ * NEW form only: land the caret in PIC the moment the dialog opens, so Add Record is
+ * keyboard-ready (HIRO request 2026-12-21). Edit opens on the row's own values and is left
+ * alone. Retried once on the next frame because UModal teleports its content into <body>
+ * during the open transition.
+ */
+watch(showForm, (open) => {
+  if (!open || editingId.value !== null) return
+  nextTick(() => {
+    const focus = () => document.querySelector<HTMLInputElement>(
+      '.pl-record-modal[data-state="open"] input[placeholder="Name of person in charge"]')?.focus()
+    if (!focus()) requestAnimationFrame(focus)
+  })
+})
+
 function openCreate() {
   editingId.value = null
   editTransferStatus.value = ''
