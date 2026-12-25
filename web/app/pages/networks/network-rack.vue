@@ -1377,12 +1377,6 @@ watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSug
 @media (prefers-reduced-motion: reduce) {
   .ap-rack-led { animation: none; opacity: .62; }
 }
-.ap-modal-icon-active :deep(.ap-upload-glyph) { animation: ap-upload-rise 2.2s ease-in-out .42s infinite; }
-@keyframes ap-upload-rise {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  40% { transform: translate3d(0, -3px, 0); }
-  72% { transform: translate3d(0, 1px, 0); }
-}
 .ap-file-trigger { cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
 .ap-file-trigger :deep(.ap-choose-icon) { transition: transform 180ms ease; }
 .ap-file-trigger.ap-file-disabled { cursor: not-allowed; opacity: .5; }
@@ -1392,7 +1386,6 @@ watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSug
   .ap-file-trigger:not(.ap-file-disabled):hover :deep(.ap-choose-icon) { transform: translate3d(0, -2px, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ap-modal-icon-active :deep(.ap-upload-glyph) { animation: none; }
   .ap-file-trigger, .ap-file-trigger :deep(.ap-choose-icon) { transition: none; transform: none !important; }
 }
 
@@ -1436,20 +1429,13 @@ watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSug
 .ap-floor-tab { transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
 .ap-close-action :deep([data-slot='leadingIcon']) { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
 .ap-rack-marker { transition: box-shadow 200ms ease; }
-.ap-modal-icon-active { animation: ap-icon-arrive 420ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes ap-icon-arrive {
-  from { transform: scale(.88) rotate(-9deg); opacity: .55; }
-  to { transform: scale(1) rotate(0); opacity: 1; }
-}
 @media (hover: hover) and (pointer: fine) {
   .ap-close-action:not(:disabled):hover :deep([data-slot='leadingIcon']) { transform: scale(1.14) rotate(12deg); }
   .ap-rack-marker:hover:not(:active) { box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-primary) 35%, transparent); }
 }
 .ap-rack-marker:focus-visible { box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-primary) 35%, transparent); }
-.ap-stable-action.record-delete-hover:not(:disabled):not([aria-disabled='true']):is(:hover, :focus-visible) { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .ap-floor-tab, .ap-close-action :deep([data-slot='leadingIcon']), .ap-rack-marker { transition: none; transform: none !important; }
-  .ap-modal-icon-active { animation: none; }
 }
 
 /* Rack marker visual */
