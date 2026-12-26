@@ -8,7 +8,10 @@ import type { SatoPrinterInput, SatoPrinter } from '~/types'
  * Location | PIC, 16 units. Same register shape as the UPS page: a standalone table, admin-only
  * writes, duplicate serials refused by the API.
  */
-const { isAdmin , canWrite} = useAuth()
+const { canWrite } = useAuth()
+// Write-granted non-admins must reach the editor too, so the action gates follow the
+// sato write claim instead of the Admin role (network pages already do this with canWrite('network')).
+const isAdmin = computed(() => canWrite('sato'))
 const toast = useToast()
 
 const printers = ref<SatoPrinter[]>([])

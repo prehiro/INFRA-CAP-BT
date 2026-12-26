@@ -8,7 +8,10 @@ import type { UpsInput, UpsUnit } from '~/types'
  * Physical Condition and Lamp Indicator - and HIRO asked for the register WITHOUT it. Condition is
  * therefore not part of the model at all: no column, no field, no hidden input.
  */
-const { isAdmin , canWrite} = useAuth()
+const { canWrite } = useAuth()
+// Write-granted non-admins must reach the editor too, so the action gates follow the
+// sato write claim instead of the Admin role (network pages already do this with canWrite('network')).
+const isAdmin = computed(() => canWrite('ups'))
 const toast = useToast()
 
 const units = ref<UpsUnit[]>([])

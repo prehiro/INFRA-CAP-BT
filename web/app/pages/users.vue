@@ -2,7 +2,7 @@
 import type { Role, User } from '~/types'
 
 const toast = useToast()
-const { user: me, isAdmin, refreshUser } = useAuth()
+const { user: me, isAdmin, canRead, canWrite, refreshUser } = useAuth()
 
 const users = ref<User[]>([])
 
@@ -356,7 +356,10 @@ function fmtDate(v: string): string {
 }
 
 onMounted(() => {
-  if (isAdmin.value) load()
+  // Iteration 6: the page used to load only for role-Admin, but the permission rework made
+  // user_mgmt a VIEW claim - anyone holding it sees the register (writes stay gated by
+  // canWrite on the buttons, and the API enforces the real line anyway).
+  if (me.value && canRead('user_mgmt')) load()
 })
 </script>
 <template>
@@ -372,7 +375,7 @@ onMounted(() => {
         <!-- Non-Admins get the shared RestrictedAccess panel: what the page holds, the role that
              blocked them, and two ways forward. Was a bare warning UAlert. -->
         <RestrictedAccess
-          v-if="!isAdmin"
+          v-if="!canRead('user_mgmt')"
           title="User Management"
           description="Only an Admin can view and manage users. Ask an Admin to grant your account access."
           :features="[
@@ -407,7 +410,7 @@ onMounted(() => {
                   placeholder="Search..."
                   class="w-48"
                 />
-                <UButton icon="i-lucide-plus" label="Add User" class="record-add-hover" @click="openCreate" />
+                <UButton v-if="canWrite('user_mgmt')" icon="i-lucide-plus" label="Add User" class="record-add-hover" @click="openCreate" />
               </div>
             </div>
           </div>
@@ -542,7 +545,10 @@ onMounted(() => {
                           <UIcon name="i-lucide-shield-check" class="size-4" data-slot="leadingIcon" />
                         </template>
                       </UButton>
+                      <!-- Row Edit/Delete behind the user_mgmt WRITE claim; the shield (view)
+                           stays for everyone who can see the register. -->
                       <UButton
+                        v-if="canWrite('user_mgmt')"
                         size="xs"
                         color="neutral"
                         variant="ghost"
@@ -561,7 +567,7 @@ onMounted(() => {
                            every admin out (recoverable only by editing the database). Deleting
                            yourself is never a real workflow anyway; another admin removes you. -->
                       <UButton
-                        v-if="u.username !== 'admin' && u.id !== me?.id"
+                        v-if="canWrite('user_mgmt') && u.username !== 'admin' && u.id !== me?.id"
                         size="xs"
                         color="error"
                         variant="ghost"
