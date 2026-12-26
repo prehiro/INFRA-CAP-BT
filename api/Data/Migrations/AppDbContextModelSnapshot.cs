@@ -639,6 +639,33 @@ namespace Api.Data.Migrations
                     b.ToTable("UpsUnits");
                 });
 
+            modelBuilder.Entity("Api.Domain.UserPermission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("CanWrite")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PermissionKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "PermissionKey")
+                        .IsUnique();
+
+                    b.ToTable("UserPermissions");
+                });
+
             modelBuilder.Entity("Api.Domain.AppUserRole", b =>
                 {
                     b.HasOne("Api.Domain.AppRole", "Role")
@@ -730,6 +757,17 @@ namespace Api.Data.Migrations
                     b.Navigation("Field");
 
                     b.Navigation("Record");
+                });
+
+            modelBuilder.Entity("Api.Domain.UserPermission", b =>
+                {
+                    b.HasOne("Api.Domain.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Api.Domain.AppRole", b =>

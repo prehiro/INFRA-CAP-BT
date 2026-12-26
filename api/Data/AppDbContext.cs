@@ -21,6 +21,7 @@ public class AppDbContext : DbContext
     public DbSet<NetworkSwitch> NetworkSwitches => Set<NetworkSwitch>();
     public DbSet<UpsUnit> UpsUnits => Set<UpsUnit>();
     public DbSet<SatoPrinter> SatoPrinters => Set<SatoPrinter>();
+    public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -43,6 +44,16 @@ public class AppDbContext : DbContext
             e.HasKey(x => new { x.UserId, x.RoleId });
             e.HasOne(x => x.User).WithMany(u => u.UserRoles).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Role).WithMany(r => r.UserRoles).HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Iteration 1: per-user page permissions. One row per (user, key); row = view,
+        // CanWrite = write. Admin-role users never get rows (implicit full access), so this
+        // table can never lock an Admin out. Unique index: one row per user per key.
+        b.Entity<UserPermission>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.PermissionKey }).IsUnique();
+            e.Property(x => x.PermissionKey).HasMaxLength(50).IsRequired();
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<DynamicEntity>(e =>
