@@ -48,7 +48,15 @@ public class AuthController : ControllerBase
         }
 
         var roles = user.UserRoles.Select(ur => ur.Role.Name).ToList();
-        var t = _tokens.Create(user, roles);
+
+        // Iteration 2: load this user's stored page permissions (Admins are skipped - their
+        // access is implicit) and put them on the JWT. One query at login, none per request.
+        var isAdmin = roles.Contains("Admin", StringComparer.OrdinalIgnoreCase);
+        var permissions = isAdmin
+            ? null
+            : await _db.UserPermissions.Where(p => p.UserId == user.Id).ToListAsync();
+
+        var t = _tokens.Create(user, roles, permissions);
         await _audit.LogAsync(
             AuditActions.Login,
             "Authentication",
