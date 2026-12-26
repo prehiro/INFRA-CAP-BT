@@ -435,8 +435,14 @@ onMounted(() => {
                           <PencilIcon class="size-4" data-slot="leadingIcon" />
                         </template>
                       </UButton>
+                      <!-- Hidden for the built-in `admin`, and for the SIGNED-IN account:
+                           deactivating the last active Admin is already guarded on the Status
+                           switch, but deleting YOUR OWN account had no guard at all - a
+                           differently-named sole active Admin could remove themselves and lock
+                           every admin out (recoverable only by editing the database). Deleting
+                           yourself is never a real workflow anyway; another admin removes you. -->
                       <UButton
-                        v-if="u.username !== 'admin'"
+                        v-if="u.username !== 'admin' && u.id !== me?.id"
                         size="xs"
                         color="error"
                         variant="ghost"

@@ -388,7 +388,9 @@ const recordFields = computed<AuditFieldDto[]>(() => {
   }
   const picked = KEY_FIELDS
     .map(name => all.find(f => f.name === name))
-    .filter((f): f is DeletedFieldDto => Boolean(f))
+    // AuditFieldDto, not a name that does not exist: nuxt build does not typecheck, so a phantom
+  // type guard silently resolves loose - the same trap as NetworkRackDetail once was.
+    .filter((f): f is AuditFieldDto => Boolean(f))
   return picked.length ? picked : all
 })
 
@@ -1600,7 +1602,6 @@ onMounted(() => {
     transform: none !important;
   }
   .audit-chip { transition: none !important; }
-  .audit-chips-panel { transition: none !important; }
 }
 
 /* -------------------------------------------------------------------------------------------
