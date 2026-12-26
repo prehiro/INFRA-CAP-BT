@@ -556,9 +556,40 @@ function openEditRack(rack: NetworkRackSummary) {
   Object.assign(rackDraft, { name: rack.name, x: rack.x, y: rack.y, sizeU: rack.sizeU ?? 42 })
   rackError.value = ''; showRackEditor.value = true
 }
+/**
+ * Units of a rack detail that are OCCUPIED: every switch position span ("U41" or "U41-U42",
+ * plain or en dash) plus the UPS reservation the 3D panel owns (U01..U02 for 3000VA, U01..U03
+ * for 5000VA). Deliberately the SAME span parsing the dashboard's racks/summary endpoint runs
+ * server-side; the guard reports the HIGHEST occupied unit, because a cabinet shorter than its
+ * topmost occupant is the impossible state (switches parked at U27..U41 in a 19U box).
+ */
+function highestOccupiedUnit(detail: NetworkRackDetail): number {
+  const used = new Set<number>()
+  for (const sw of detail.switches) {
+    const m = /u\s*(\d+)\s*(?:[-\u2013]\s*(?:u\s*)?(\d+))?/i.exec(sw.position)
+    if (!m) continue
+    const a = Math.max(1, Number(m[1]))
+    const b = m[2] ? Math.max(1, Number(m[2])) : a
+    for (let u = Math.min(a, b); u <= Math.max(a, b); u++) used.add(u)
+  }
+  let upsModel = ''
+  try { upsModel = (JSON.parse(detail.hudSettings || '{}') as { upsModel?: string })?.upsModel ?? '' } catch {}
+  const ups = upsModel === '3000' ? 2 : upsModel === '5000' ? 3 : 0
+  for (let u = 1; u <= ups; u++) used.add(u)
+  return used.size ? Math.max(...used) : 0
+}
+
 async function saveRack() {
   if (!isAdmin.value || !floor.value || busy.value) return
   if (!rackDraft.name.trim()) { rackError.value = 'Rack name is required.'; return }
+  // Shrink guard (Edit only): the rack's units that hold switches or the UPS cannot be cut off.
+  if (editingRackId.value !== null && selectedRackDetail.value && selectedRackDetail.value.id === editingRackId.value) {
+    const topUsed = highestOccupiedUnit(selectedRackDetail.value)
+    if (topUsed > 0 && rackDraft.sizeU < topUsed) {
+      rackError.value = `Cannot shrink to ${rackDraft.sizeU}U - this rack is occupied up to U${String(topUsed).padStart(2, '0')} (switches + UPS).`
+      return
+    }
+  }
   const floorId = floor.value.id
   busy.value = true; rackError.value = ''
   try {
@@ -569,7 +600,17 @@ async function saveRack() {
     if (editingRackId.value === null) racks.value.push(saved)
     else {
       const idx = racks.value.findIndex(r => r.id === editingRackId.value)
-      if (idx >= 0) racks.value[idx] = saved
+      // The editor never touches switches, but the PUT response reports switchCount: 0 (the
+      // endpoint does not recount), so keep the live summary's count instead of resetting the
+      // marker badge to zero after a plain rename/resize.
+      if (idx >= 0) racks.value[idx] = { ...saved, switchCount: racks.value[idx].switchCount }
+      // The per-rack detail cache (and selectedRackDetail, which IS the cached object when one
+      // exists) still carries the old name/sizeU - patch it so re-opening the modal paints the
+      // rename instead of a stale header and a 3D cabinet built to the old height.
+      const cached = rackDetailCache.get(saved.id)
+      if (cached) { cached.name = saved.name; cached.sizeU = saved.sizeU }
+      if (selectedRackDetail.value && selectedRackDetail.value.id === saved.id && selectedRackDetail.value !== cached)
+        selectedRackDetail.value = { ...selectedRackDetail.value, name: saved.name, sizeU: saved.sizeU }
     }
     selectedRackId.value = saved.id
     showRackEditor.value = false
@@ -1287,6 +1328,11 @@ watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSug
               </div>
               <p class="truncate text-xs text-muted">{{ floor?.name }} · {{ rackSizeHeight(headerRack.sizeU) }} cabinet</p>
             </div>
+            <!-- Edit rack (rename / sizeU) - rewires the scaffold kept since the footer was emptied. Same ghost
+                 header-button family as Delete and Close: a pencil that tilts like a pen on hover. -->
+            <UButton v-if="isAdmin && selectedRackDetail" type="button" icon="i-lucide-pencil" variant="ghost" color="neutral" size="sm"
+              class="ap-edit-action" :disabled="busy" :aria-label="`Edit ${headerRack.name}`" :title="`Edit ${headerRack.name}`"
+              @click="openEditRack(selectedRackDetail)" />
             <UButton v-if="isAdmin && selectedRackDetail" type="button" icon="i-lucide-trash-2" variant="ghost" color="error" size="sm"
               :disabled="busy" :aria-label="`Delete ${headerRack.name}`" :title="`Delete ${headerRack.name}`"
               @click="deleteRack(selectedRackDetail)" />
@@ -1427,15 +1473,16 @@ watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSug
 .ap-floor-nav:hover { color: var(--ui-primary); border-color: color-mix(in srgb, var(--ui-primary) 55%, transparent); background: color-mix(in srgb, var(--ui-primary) 12%, transparent); }
 .ap-floor-list::-webkit-scrollbar { display: none; }
 .ap-floor-tab { transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
-.ap-close-action :deep([data-slot='leadingIcon']) { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.ap-close-action :deep([data-slot='leadingIcon']), .ap-edit-action :deep([data-slot='leadingIcon']) { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
 .ap-rack-marker { transition: box-shadow 200ms ease; }
 @media (hover: hover) and (pointer: fine) {
   .ap-close-action:not(:disabled):hover :deep([data-slot='leadingIcon']) { transform: scale(1.14) rotate(12deg); }
+  .ap-edit-action:not(:disabled):hover :deep([data-slot='leadingIcon']) { transform: scale(1.14) rotate(15deg); }
   .ap-rack-marker:hover:not(:active) { box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-primary) 35%, transparent); }
 }
 .ap-rack-marker:focus-visible { box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-primary) 35%, transparent); }
 @media (prefers-reduced-motion: reduce) {
-  .ap-floor-tab, .ap-close-action :deep([data-slot='leadingIcon']), .ap-rack-marker { transition: none; transform: none !important; }
+  .ap-floor-tab, .ap-close-action :deep([data-slot='leadingIcon']), .ap-edit-action :deep([data-slot='leadingIcon']), .ap-rack-marker { transition: none; transform: none !important; }
 }
 
 /* Rack marker visual */
