@@ -328,7 +328,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     /// marker - and walking floor by floor would be one request per floor for a picture of the whole
     /// building. UsedU counts the UPS reservation too, so a rack with a 3000VA unit never reads empty.
     /// </summary>
-    [RequirePermission(PermissionKeys.Network)]
+    // Dashboard aggregate (Rack Capacity card): every user sees the dashboard (HIRO).
+    [Authorize]
     [HttpGet("~/api/network/racks/summary")]
     [Authorize]
     public async Task<IActionResult> Summary(CancellationToken ct)

@@ -82,7 +82,9 @@ public class RecordsController : ControllerBase
         [FromQuery] string field,
         [FromQuery] string? splitBy = null)
     {
-        if (await DeniedAsync(entityId, write: false)) return Forbid();
+        // Deliberately NOT claim-gated: this returns aggregate COUNTS only, and the dashboard
+        // chassis/model cards read it - every user sees the dashboard (HIRO, 2026-12-26). The
+        // row-level reads (List/Get) stay gated by the entity view claim.
         return Ok(await _svc.FieldDistributionAsync(entityId, field, splitBy));
     }
 

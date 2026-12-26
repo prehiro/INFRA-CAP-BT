@@ -19,7 +19,54 @@ import { apiListRoles, apiListUsers } from '~/composables/useApi'
  * it. Putting it in the sidebar footer instead makes it overflow the 64px collapsed
  * sidebar and get covered by the content area, so expand stops working.
  */
-const links = computed<NavigationMenuItem[][]>(() => [
+// Iteration 4 (permission rework): the sidebar only renders what the signed-in user can VIEW.
+// The API expands Admin-role users to the full catalogue, so admins see everything as before.
+// The Dashboard is deliberately exempt (HIRO: "biarkan semua user dapat melihat semua data di
+// dashboard") - every signed-in user sees it and its aggregate data, permission list or not.
+// A trigger group whose children are all filtered out is dropped entirely (an empty collapsible
+// header would be a dead control).
+const { canRead } = useAuth()
+
+/** Permission key per destination. Anything not listed here is admin-area (audit_log etc.) below. */
+const PAGE_KEYS: Record<string, string> = {
+  '/device/pcledger': 'pc_ledger',
+  '/device/standbypc': 'pc_ledger',
+  '/device/dispose': 'pc_ledger',
+  '/device/factorypc': 'factory_pc',
+  '/device/ups': 'ups',
+  '/device/satoprinter': 'sato',
+  '/networks/access-point': 'network',
+  '/networks/network-rack': 'network',
+  '/logbook/cctvacc': 'cctv_log',
+  '/logbook/handover': 'handover_log',
+  '/form/issuedform': 'handover_log',
+  '/form/noa': 'handover_log',
+  '/data-import': 'data_import',
+  '/audit': 'audit_log',
+  '/users': 'user_mgmt'
+}
+
+function itemAllowed(item: NavigationMenuItem): boolean {
+  if (!item.to) return true // trigger headers: decided by their children
+  const key = PAGE_KEYS[String(item.to)]
+  return !key || canRead(key)
+}
+
+function groupAllowed(group: NavigationMenuItem[]): NavigationMenuItem[] {
+  const kept = group
+    .map((item) => {
+      if (item.type === 'trigger' && Array.isArray(item.children)) {
+        const children = item.children.filter(itemAllowed)
+        return children.length ? { ...item, children } : null
+      }
+      return itemAllowed(item) ? item : null
+    })
+    .filter((i): i is NavigationMenuItem => i !== null)
+  return kept
+}
+
+const links = computed<NavigationMenuItem[][]>(() => {
+  const rawGroups: NavigationMenuItem[][] = [
   [
     { label: 'Dashboard', icon: 'i-lucide-layout-dashboard', to: '/' }
   ],
@@ -102,8 +149,11 @@ const links = computed<NavigationMenuItem[][]>(() => [
     { label: 'Data Import', icon: 'i-lucide-file-up', to: '/data-import' },
     { label: 'Log Audit', icon: 'i-lucide-scroll-text', to: '/audit' },
     { label: 'User Management', icon: 'i-lucide-users', to: '/users' }
-  ] as NavigationMenuItem[][]
-])
+  ]
+  ]
+  // Filter every group through the permission map before it reaches the sidebar/palette.
+  return rawGroups.map(groupAllowed)
+})
 
 // ---- Sidebar group open/closed state, remembered per user in this browser ----
 // The vendor accordion keeps its open values internally, so the layout binds :model-value on each
@@ -167,6 +217,8 @@ const groups = computed(() => [
   {
     id: 'nav',
     label: 'Navigation',
+    // Same PAGE_KEYS filter as the sidebar: the palette must never offer a page the sidebar
+    // refuses to render. Dashboard stays for everyone (HIRO: all users see the dashboard).
     items: [
       { label: 'Dashboard', icon: 'i-lucide-layout-dashboard', to: '/' },
       { label: 'PC Ledger', icon: 'i-andrsrxn-device-pc-cpu', to: '/device/pcledger' },
@@ -183,7 +235,10 @@ const groups = computed(() => [
       { label: 'NOA', icon: 'i-lucide-file-text', to: '/form/noa' },
       { label: 'User Management', icon: 'i-lucide-users', to: '/users' },
       { label: 'Log Audit', icon: 'i-lucide-scroll-text', to: '/audit' }
-    ]
+    ].filter((item) => {
+      const key = PAGE_KEYS[String(item.to)]
+      return !key || canRead(key)
+    })
   }
 ])
 

@@ -73,6 +73,12 @@ export interface Role {
   description: string
 }
 
+/** One page-permission grant: the pair's existence means VIEW, canWrite adds WRITE. */
+export interface Permission {
+  key: string
+  canWrite: boolean
+}
+
 export interface User {
   id: number
   username: string
@@ -82,6 +88,8 @@ export interface User {
   createdAt: string
   createdBy: string
   roles: Role[]
+  /** Page permissions; the API expands Admin-role users to the FULL catalogue, write everywhere. */
+  permissions?: Permission[]
 }
 
 export interface LoginResponse {

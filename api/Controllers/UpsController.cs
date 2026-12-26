@@ -28,7 +28,8 @@ public class UpsController(AppDbContext db, AuditService audit) : ControllerBase
     private const string FixedAsset = "Fixed Asset";
     private const string NonFixedAsset = "Non Fixed Asset";
 
-    [RequirePermission(PermissionKeys.Ups)]
+    // The dashboard UPS fleet card reads this list; dashboard is visible to all users (HIRO).
+    [Authorize]
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
@@ -40,7 +41,7 @@ public class UpsController(AppDbContext db, AuditService audit) : ControllerBase
         return Ok(units);
     }
 
-    [RequirePermission(PermissionKeys.Ups)]
+    [Authorize]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {

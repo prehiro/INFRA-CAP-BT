@@ -4,7 +4,8 @@ namespace Api.Contracts;
 public record LoginRequest(string Username, string Password);
 public record CreateUserRequest(string Username, string Password, string Email, string FullName, bool IsActive, List<int> RoleIds);
 public record UpdateUserRequest(string? Email, string? FullName, bool? IsActive, string? Password, List<int>? RoleIds);
-public record UserDto(int Id, string Username, string Email, string FullName, bool IsActive, DateTime CreatedAt, string CreatedBy, List<RoleDto> Roles);
+public record PermissionDto(string Key, bool CanWrite);
+public record UserDto(int Id, string Username, string Email, string FullName, bool IsActive, DateTime CreatedAt, string CreatedBy, List<RoleDto> Roles, List<PermissionDto> Permissions);
 public record RoleDto(int Id, string Name, string Description);
 public record LoginResponse(string Token, DateTime ExpiresAt, UserDto User);
 

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Iteration 4: running an import needs the data_import WRITE claim; previewing stays view.
+const { canWrite } = useAuth()
 import type { NavigationMenuItem } from '@nuxt/ui'
 import ExcelJS from 'exceljs'
 
@@ -523,7 +525,7 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
                   color="primary"
                   class="record-save-hover"
                   icon="i-lucide-check"
-                  :label="`Import ${parsed.rows.length} record(s)`"
+                  v-if="canWrite('data_import')" :label="`Import ${parsed.rows.length} record(s)`"
                   :loading="importing"
                   :disabled="!parsed.rows.length"
                   @click="runPcImport"
@@ -631,7 +633,7 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
                   color="primary"
                   class="record-save-hover"
                   icon="i-lucide-check"
-                  :label="`Import ${gidParsed.rows.length} GID row(s)`"
+                  v-if="canWrite('data_import')" :label="`Import ${gidParsed.rows.length} GID row(s)`"
                   :loading="gidImporting"
                   :disabled="!gidParsed.rows.length"
                   @click="runGidImport"

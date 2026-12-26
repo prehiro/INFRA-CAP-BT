@@ -146,7 +146,7 @@ const HIDDEN_FIELDS = ['waktu_diminta', 'nomor'] as const
 const SIGN_FIELDS = ['tanda_pemohon', 'tanda_isd'] as const
 
 /** The signed-in user, used to prefill "PIC by ISD" so nobody has to type their own name. */
-const { user: me } = useAuth()
+const { user: me , canWrite} = useAuth()
 
 /** yyyy-mm-dd for today, in LOCAL time. */
 function todayIso(): string {
@@ -728,7 +728,7 @@ onMounted(init)
                    :loading="exporting" @click="exportExcel">
             <template #leading><ToolbarStrokeIcon :name="exporting ? 'loading' : 'excel'" /></template>
           </UButton>
-          <UButton label="Add Record" class="record-add-hover" @click="openCreate">
+          <UButton v-if="canWrite('cctv_log')" label="Add Record" class="record-add-hover" @click="openCreate">
             <template #leading><ChannelAddIcon /></template>
           </UButton>
         </div>
@@ -921,10 +921,10 @@ onMounted(init)
                 </template>
               </td>
               <td class="border-b border-default/60 px-1 py-2 text-center whitespace-nowrap print:hidden">
-                <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-default hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent hover:aria-disabled:bg-transparent dark:hover:aria-disabled:bg-transparent p-1 pencil-hover" aria-label="Edit" @click="openEdit(r)">
+                <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-default hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent hover:aria-disabled:bg-transparent dark:hover:aria-disabled:bg-transparent p-1 pencil-hover" aria-label="Edit" v-if="canWrite('cctv_log')" @click="openEdit(r)">
                       <PencilIcon class="size-4" data-slot="leadingIcon" />
                     </button>
-                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-error hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:bg-transparent aria-disabled:bg-transparent dark:disabled:bg-transparent dark:aria-disabled:bg-transparent p-1 trash-bin-hover" aria-label="Delete" @click="askDelete(r)">
+                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-error hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:bg-transparent aria-disabled:bg-transparent dark:disabled:bg-transparent dark:aria-disabled:bg-transparent p-1 trash-bin-hover" aria-label="Delete" v-if="canWrite('cctv_log')" @click="askDelete(r)">
                       <TrashBinIcon class="size-4" data-slot="leadingIcon" />
                     </button>
                          </td>

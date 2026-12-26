@@ -8,7 +8,7 @@ import type { SatoPrinterInput, SatoPrinter } from '~/types'
  * Location | PIC, 16 units. Same register shape as the UPS page: a standalone table, admin-only
  * writes, duplicate serials refused by the API.
  */
-const { isAdmin } = useAuth()
+const { isAdmin , canWrite} = useAuth()
 const toast = useToast()
 
 const printers = ref<SatoPrinter[]>([])
@@ -558,7 +558,7 @@ onMounted(load)
               </UButton>
 
               <UButton
-                v-if="isAdmin"
+                v-if="canWrite('sato')"
                 color="primary"
                 label="Add printer" class="record-add-hover stable-hover-hitbox"
                 @click="openAdd"
@@ -670,26 +670,25 @@ onMounted(load)
                           </svg>
                         </span>
                       </button>
-                      <button v-if="isAdmin"
+                      <button
                         type="button"
                         data-slot="base"
                         class="inline-flex items-center rounded-md p-1 text-xs font-medium text-default transition-colors hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 disabled:cursor-not-allowed disabled:opacity-75 pencil-hover"
                         :aria-label="`Edit printer ${printer.serialNumber}`"
                         title="Edit"
                         :disabled="busy"
-                        @click="openEdit(printer)"
+                        v-if="canWrite('sato')" @click="openEdit(printer)"
                       >
                         <PencilIcon class="size-4" data-slot="leadingIcon" />
                       </button>
                       <button
-                        v-if="isAdmin"
                         type="button"
                         data-slot="base"
                         class="inline-flex items-center rounded-md p-1 text-xs font-medium text-error transition-colors hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:cursor-not-allowed disabled:opacity-75 trash-bin-hover"
                         :aria-label="`Delete printer ${printer.serialNumber}`"
                         title="Delete"
                         :disabled="busy"
-                        @click="askDelete(printer)"
+                        v-if="canWrite('sato')" @click="askDelete(printer)"
                       >
                         <TrashBinIcon class="size-4" data-slot="leadingIcon" />
                       </button>
@@ -1031,7 +1030,7 @@ onMounted(load)
 
             <div class="flex items-center justify-end gap-2 border-t border-default px-5 py-3">
               <UButton color="neutral" variant="ghost" label="Close" @click="showMaintenanceDetails = false" />
-              <UButton v-if="isAdmin" color="primary" label="Record maintenance" class="maintenance-check-hover" @click="openChecklistFromDetails">
+              <UButton v-if="canWrite('sato')" color="primary" label="Record maintenance" class="maintenance-check-hover" @click="openChecklistFromDetails">
                 <template #leading>
                   <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" /><path d="m9 14 2 2 4-4" /></svg>
                 </template>

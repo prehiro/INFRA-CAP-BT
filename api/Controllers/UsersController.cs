@@ -22,7 +22,21 @@ public class UsersController : ControllerBase
     {
         var users = await _db.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
             .OrderBy(u => u.Username).ToListAsync();
-        return Ok(users.Select(AuthController.ToDto).ToList());
+        // Iteration 4: one extra query feeds every user's permissions into the list - the User
+        // Management checkbox matrix (Iteration 5) reads them from here, and it also lets the page
+        // show "Admin (full access)" without a role special case on the frontend.
+        var allPerms = await _db.UserPermissions.ToListAsync();
+        var adminIds = users
+            .Where(u => u.UserRoles.Any(ur => ur.Role.Name == "Admin"))
+            .Select(u => u.Id).ToHashSet();
+        return Ok(users.Select(u =>
+        {
+            var full = adminIds.Contains(u.Id)
+                ? PermissionKeys.All.Select(k => new PermissionDto(k, true)).ToList()
+                : allPerms.Where(p => p.UserId == u.Id)
+                    .Select(p => new PermissionDto(p.PermissionKey, p.CanWrite)).ToList();
+            return AuthController.ToDto(u, full);
+        }).ToList());
     }
 
     [HttpGet("roles")]

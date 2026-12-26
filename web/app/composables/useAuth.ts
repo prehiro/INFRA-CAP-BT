@@ -6,6 +6,21 @@ export function useAuth() {
   const isAdmin = computed(() => user.value?.roles?.some(r => r.name === 'Admin') ?? false)
   const roleNames = computed(() => user.value?.roles?.map(r => r.name) ?? [])
 
+  /**
+   * Iteration 4 (permission rework): page-permission checks. The API expands Admin-role users
+   * to the FULL catalogue at login/me, so there is no role special case here - canRead/canWrite
+   * are the single source of truth for the sidebar and the pages. Old sessions (signed in
+   * before this shipped) carry no permissions array; they see nothing but the Dashboard until
+   * the next sign-in, which is the safe direction (re-login restores everything).
+   */
+  const permissionMap = computed(() => {
+    const m = new Map<string, boolean>()
+    for (const p of user.value?.permissions ?? []) m.set(p.key, p.canWrite)
+    return m
+  })
+  const canRead = (key: string) => permissionMap.value.has(key)
+  const canWrite = (key: string) => permissionMap.value.get(key) === true
+
   async function login(username: string, password: string) {
     const res = await apiLogin(username, password)
     token.value = res.token
@@ -61,5 +76,5 @@ export function useAuth() {
     }
   }
 
-  return { token, user, isAuthenticated, isAdmin, roleNames, login, logout, restore, refreshUser }
+  return { token, user, isAuthenticated, isAdmin, roleNames, canRead, canWrite, login, logout, restore, refreshUser }
 }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Iteration 4: write gates on the action buttons.
+const { canWrite } = useAuth()
 /*
  * Factory PC - the register of STANDALONE machines: PCs that are NOT joined to the corporate network or
  * domain, so they never appear in the domain-joined PC Ledger or in its workbook. HIRO: "factory pc adalah
@@ -1262,6 +1264,7 @@ async function exportExcel() {
               </UButton>
               <UButton
                 color="primary"
+                v-if="canWrite('factory_pc')"
                 label="Add Record" class="record-add-hover stable-hover-hitbox"
                 @click="openCreate"
               >
@@ -1397,10 +1400,10 @@ async function exportExcel() {
                     <!-- Native equivalents of the measured xs ghost UButtons (24x24).
                          Keep theme tokens, accessible labels, icon animation hooks and handlers;
                          avoid mounting two reactive vendor component trees for EVERY record. -->
-                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-default hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent hover:aria-disabled:bg-transparent dark:hover:aria-disabled:bg-transparent p-1 pencil-hover" aria-label="Edit" @click="openEdit(row)">
+                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-default hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent hover:aria-disabled:bg-transparent dark:hover:aria-disabled:bg-transparent p-1 pencil-hover" aria-label="Edit" v-if="canWrite('factory_pc')" @click="openEdit(row)">
                       <PencilIcon class="size-4" data-slot="leadingIcon" />
                     </button>
-                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-error hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:bg-transparent aria-disabled:bg-transparent dark:disabled:bg-transparent dark:aria-disabled:bg-transparent p-1 trash-bin-hover" aria-label="Delete" @click="askDelete(row)">
+                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-error hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:bg-transparent aria-disabled:bg-transparent dark:disabled:bg-transparent dark:aria-disabled:bg-transparent p-1 trash-bin-hover" aria-label="Delete" v-if="canWrite('factory_pc')" @click="askDelete(row)">
                       <TrashBinIcon class="size-4" data-slot="leadingIcon" />
                     </button>
                   </td>

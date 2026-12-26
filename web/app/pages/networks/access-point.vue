@@ -2,7 +2,11 @@
 import type { AccessPoint, AccessPointInput, FloorMapDetail, FloorMapSummary } from '~/types'
 import type { DeletedFloorSummary } from '~/composables/useApi'
 
-const { isAdmin } = useAuth()
+// Iteration 4: the page's manage controls follow the NETWORK WRITE permission instead of the
+// Admin role. The API expands admins to the full catalogue, so admins keep every control; a
+// user with network write gains the manage UI; a read-only network user gets the plain map.
+const { canWrite } = useAuth()
+const isAdmin = computed(() => canWrite('network'))
 const toast = useToast()
 const floors = ref<FloorMapSummary[]>([])
 const activeId = ref<number | null>(null)

@@ -24,7 +24,8 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// "both" rows were split into one row per page on 2026-12-08). A plan created on one page is
     /// never listed on the other.
     /// </summary>
-    [RequirePermission(PermissionKeys.Network)]
+    // The dashboard Access Points tile reads this list; dashboard is visible to all users (HIRO).
+    [Authorize]
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? scope, CancellationToken ct)
     {
@@ -59,7 +60,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         _ => null
     };
 
-    [RequirePermission(PermissionKeys.Network)]
+    [Authorize]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {
@@ -153,7 +154,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         return Ok(ToDto(point));
     }
 
-    [RequirePermission(PermissionKeys.Network)]
+    [Authorize]
     [HttpGet("{id:int}/image")]
     public async Task<IActionResult> Image(int id, CancellationToken ct)
     {

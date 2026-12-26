@@ -8,7 +8,7 @@ import type { UpsInput, UpsUnit } from '~/types'
  * Physical Condition and Lamp Indicator - and HIRO asked for the register WITHOUT it. Condition is
  * therefore not part of the model at all: no column, no field, no hidden input.
  */
-const { isAdmin } = useAuth()
+const { isAdmin , canWrite} = useAuth()
 const toast = useToast()
 
 const units = ref<UpsUnit[]>([])
@@ -289,7 +289,7 @@ onMounted(load)
               </UInput>
 
               <UButton
-                v-if="isAdmin"
+                v-if="canWrite('ups')"
                 color="primary"
                 label="Add UPS" class="record-add-hover stable-hover-hitbox"
                 @click="openAdd"
@@ -370,26 +370,25 @@ onMounted(load)
                           </svg>
                         </span>
                       </button>
-                      <button v-if="isAdmin"
+                      <button
                         type="button"
                         data-slot="base"
                         class="inline-flex items-center rounded-md p-1 text-xs font-medium text-default transition-colors hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 disabled:cursor-not-allowed disabled:opacity-75 pencil-hover"
                         :aria-label="`Edit UPS ${unit.serialNumber}`"
                         title="Edit"
                         :disabled="busy"
-                        @click="openEdit(unit)"
+                        v-if="canWrite('ups')" @click="openEdit(unit)"
                       >
                         <PencilIcon class="size-4" data-slot="leadingIcon" />
                       </button>
                       <button
-                        v-if="isAdmin"
                         type="button"
                         data-slot="base"
                         class="inline-flex items-center rounded-md p-1 text-xs font-medium text-error transition-colors hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:cursor-not-allowed disabled:opacity-75 trash-bin-hover"
                         :aria-label="`Delete UPS ${unit.serialNumber}`"
                         title="Delete"
                         :disabled="busy"
-                        @click="askDelete(unit)"
+                        v-if="canWrite('ups')" @click="askDelete(unit)"
                       >
                         <TrashBinIcon class="size-4" data-slot="leadingIcon" />
                       </button>

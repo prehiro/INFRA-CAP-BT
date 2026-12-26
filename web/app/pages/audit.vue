@@ -14,7 +14,10 @@ import type { AuditDto, AuditRecordDto, AuditFieldDto } from '~/types'
  */
 
 const toast = useToast()
-const { isAdmin } = useAuth()
+// Iteration 4: audit_log is a normal permission key now (checkbox-manageable, HIRO). The
+// middleware redirects users without it, but the panel stays as the in-page belt: it also
+// covers a user who lands here mid-HMR before the middleware runs.
+const { canRead: canReadAudit } = useAuth()
 
 const rows = ref<AuditDto[]>([])
 const stats = ref<{ total: number, logins: number, failed: number, deletes: number, actors: { username: string, count: number }[] } | null>(null)
@@ -639,7 +642,7 @@ function actionsInGroup(g: string) {
 
 /** Server-side filtering: the trail grows without bound, so the client cannot hold it all. */
 async function load() {
-  if (!isAdmin.value) return
+  if (!canReadAudit('audit_log')) return
   loading.value = true
   try {
     const b = rangeBounds.value
@@ -712,7 +715,7 @@ function clearFilters() {
 }
 
 onMounted(() => {
-  if (isAdmin.value) load()
+  if (canReadAudit('audit_log')) load()
 })
 </script>
 
@@ -734,7 +737,7 @@ onMounted(() => {
         <!-- Non-Admins get the shared RestrictedAccess panel: what the page holds, the role that
              blocked them, and two ways forward. Was a bare warning UAlert. -->
         <RestrictedAccess
-          v-if="!isAdmin"
+          v-if="!canReadAudit('audit_log')"
           title="Log Audit"
           description="Only an Admin can view the activity trail. Ask an Admin to grant your account access."
           :features="[

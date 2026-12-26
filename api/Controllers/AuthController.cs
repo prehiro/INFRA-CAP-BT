@@ -65,7 +65,19 @@ public class AuthController : ControllerBase
             userId: user.Id,
             details: new { roles },
             ip: HttpContext.Connection.RemoteIpAddress?.ToString());
-        return Ok(new LoginResponse(t.Token, t.ExpiresAt, ToDto(user)));
+        return Ok(new LoginResponse(t.Token, t.ExpiresAt, ToDto(user, PermissionDtos(user, roles, permissions))));
+    }
+
+    /// <summary>
+    /// Iteration 4: the page-permission set that travels to the SPA alongside the roles. Admin-role
+    /// users do not store permissions (Iteration 1 guarantee), so they are expanded to the full
+    /// catalogue with write everywhere - the frontend then never needs a role special case.
+    /// </summary>
+    private static List<PermissionDto> PermissionDtos(AppUser user, List<string> roles, IEnumerable<Domain.UserPermission>? rows)
+    {
+        if (roles.Contains("Admin", StringComparer.OrdinalIgnoreCase))
+            return PermissionKeys.All.Select(k => new PermissionDto(k, true)).ToList();
+        return (rows ?? []).Select(p => new PermissionDto(p.PermissionKey, p.CanWrite)).ToList();
     }
 
     /// <summary>Authenticated user's own profile — used by the frontend to restore session on reload.</summary>
@@ -77,10 +89,19 @@ public class AuthController : ControllerBase
         var user = await _db.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
             .FirstOrDefaultAsync(u => u.Id == id);
         if (user is null) return NotFound();
-        return Ok(ToDto(user));
+        var roles = user.UserRoles.Select(ur => ur.Role.Name).ToList();
+        var isAdmin = roles.Contains("Admin", StringComparer.OrdinalIgnoreCase);
+        var rows = isAdmin ? null : await _db.UserPermissions.Where(p => p.UserId == user.Id).ToListAsync();
+        return Ok(ToDto(user, PermissionDtos(user, roles, rows)));
     }
 
-    public static UserDto ToDto(AppUser u) => new(
+    /// <summary>
+    /// Iteration 4: optional permissions so every caller can pass what it already loaded. When
+    /// omitted the list is EMPTY, not null - callers that did not load rows (a freshly created
+    /// user has none yet) must not be forced to query. UsersController fills it for the list.
+    /// </summary>
+    public static UserDto ToDto(AppUser u, List<PermissionDto>? permissions = null) => new(
         u.Id, u.Username, u.Email ?? "", u.FullName ?? "", u.IsActive, u.CreatedAt, u.CreatedBy ?? "",
-        u.UserRoles.Select(ur => new RoleDto(ur.Role.Id, ur.Role.Name, ur.Role.Description)).ToList());
+        u.UserRoles.Select(ur => new RoleDto(ur.Role.Id, ur.Role.Name, ur.Role.Description)).ToList(),
+        permissions ?? []);
 }

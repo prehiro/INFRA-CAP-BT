@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Iteration 4: write gates on the action buttons.
+const { canWrite } = useAuth()
 import { loadNextPcHostname } from '~/utils/pcHostnames'
 import { chassisTagClass } from '~/utils/chassisTag'
 
@@ -1637,7 +1639,7 @@ async function exportExcel() {
                 <template #leading><ToolbarStrokeIcon :name="exporting ? 'loading' : 'excel'" /></template>
               </UButton>
               <UButton
-                v-if="props.ledgerView === 'active'"
+                v-if="props.ledgerView === 'active' && canWrite('pc_ledger')"
                 color="primary"
                 label="Add Record" class="record-add-hover stable-hover-hitbox"
                 @click="openCreate"
@@ -1783,10 +1785,10 @@ async function exportExcel() {
                         <circle class="pl-view-eye-iris" cx="12" cy="12" r="2.5" />
                       </svg>
                     </button>
-                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-default hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent hover:aria-disabled:bg-transparent dark:hover:aria-disabled:bg-transparent p-1 pencil-hover" aria-label="Edit" @click="openEdit(row)">
+                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-default hover:bg-elevated active:bg-elevated outline-inverted/25 focus-visible:outline-3 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent hover:aria-disabled:bg-transparent dark:hover:aria-disabled:bg-transparent p-1 pencil-hover" aria-label="Edit" v-if="canWrite('pc_ledger')" @click="openEdit(row)">
                       <PencilIcon class="size-4" data-slot="leadingIcon" />
                     </button>
-                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-error hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:bg-transparent aria-disabled:bg-transparent dark:disabled:bg-transparent dark:aria-disabled:bg-transparent p-1 trash-bin-hover" aria-label="Delete" @click="askDelete(row)">
+                    <button type="button" data-slot="base" class="inline-flex items-center disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75 transition-colors font-medium rounded-md cursor-pointer text-xs gap-1 text-error hover:bg-error/10 active:bg-error/10 outline-error/25 focus-visible:outline-3 disabled:bg-transparent aria-disabled:bg-transparent dark:disabled:bg-transparent dark:aria-disabled:bg-transparent p-1 trash-bin-hover" aria-label="Delete" v-if="canWrite('pc_ledger')" @click="askDelete(row)">
                       <TrashBinIcon class="size-4" data-slot="leadingIcon" />
                     </button>
                   </td>

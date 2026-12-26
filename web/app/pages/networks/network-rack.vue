@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { NetworkRackSummary, NetworkRackDetail, NetworkRackInput, NetworkSwitch, NetworkSwitchInput, FloorMapSummary, FloorMapDetail } from '~/types'
 
-const { isAdmin } = useAuth()
+// Iteration 4: the page's manage controls follow the NETWORK WRITE permission instead of the
+// Admin role. The API expands admins to the full catalogue, so admins keep every control; a
+// user with network write gains the manage UI; a read-only network user gets the plain map.
+const { canWrite } = useAuth()
+const isAdmin = computed(() => canWrite('network'))
 const toast = useToast()
 const floors = ref<FloorMapSummary[]>([])
 const activeFloorId = ref<number | null>(null)

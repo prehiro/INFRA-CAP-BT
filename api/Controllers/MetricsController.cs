@@ -6,10 +6,10 @@ namespace InternalApp.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    // Iteration 3: this endpoint previously had NO [Authorize] at all - system CPU/RAM/disk was
-    // readable by an anonymous network request. The card lives on the Dashboard, so it now
-    // needs the dashboard view permission (every signed-in page user has it; anonymous is out).
-    [RequirePermission(PermissionKeys.Dashboard)]
+    // Dashboard data (HIRO 2026-12-26: every user sees the dashboard): open to any AUTHENTICATED
+    // user - the iteration-3 dashboard-claim gate is relaxed to plain [Authorize] because a
+    // restricted user without the dashboard row must still see the system card. Anonymous stays out.
+    [Authorize]
     public class MetricsController : ControllerBase
     {
         private readonly SystemMetricsService _metrics;
