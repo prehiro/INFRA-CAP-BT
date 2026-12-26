@@ -28,6 +28,7 @@ public class UpsController(AppDbContext db, AuditService audit) : ControllerBase
     private const string FixedAsset = "Fixed Asset";
     private const string NonFixedAsset = "Non Fixed Asset";
 
+    [RequirePermission(PermissionKeys.Ups)]
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
@@ -39,6 +40,7 @@ public class UpsController(AppDbContext db, AuditService audit) : ControllerBase
         return Ok(units);
     }
 
+    [RequirePermission(PermissionKeys.Ups)]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {
@@ -50,7 +52,8 @@ public class UpsController(AppDbContext db, AuditService audit) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3f: ups key - mutations require the write claim.
+    [RequirePermission(PermissionKeys.Ups, RequireWrite = true)]
     public async Task<IActionResult> Create(UpsInput input, CancellationToken ct)
     {
         var error = await Validate(input, null, ct);
@@ -76,7 +79,8 @@ public class UpsController(AppDbContext db, AuditService audit) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3f: ups key - mutations require the write claim.
+    [RequirePermission(PermissionKeys.Ups, RequireWrite = true)]
     public async Task<IActionResult> Update(int id, UpsInput input, CancellationToken ct)
     {
         var unit = await db.UpsUnits.SingleOrDefaultAsync(x => x.Id == id, ct);
@@ -109,7 +113,8 @@ public class UpsController(AppDbContext db, AuditService audit) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3f: ups key - mutations require the write claim.
+    [RequirePermission(PermissionKeys.Ups, RequireWrite = true)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var unit = await db.UpsUnits.SingleOrDefaultAsync(x => x.Id == id, ct);

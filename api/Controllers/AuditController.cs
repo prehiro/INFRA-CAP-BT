@@ -18,7 +18,8 @@ namespace Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/audit")]
-[Authorize(Roles = "Admin")]
+// Iteration 3a: audit_log is a normal view-permission key (checkbox-manageable); read-only page, no write concept.
+    [RequirePermission(PermissionKeys.AuditLog)]
 public class AuditController : ControllerBase
 {
     private readonly AppDbContext _db;

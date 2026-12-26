@@ -45,14 +45,20 @@ public sealed class PermissionRequirement : IAuthorizationRequirement
 }
 
 /// <summary>
-/// [RequirePermission(PermissionKeys.AuditLog)] on a controller action. Add `, RequireWrite = true`
+/// [RequirePermission(PermissionKeys.AuditLog)] on a controller action. Add `RequireWrite = true`
 /// for write endpoints. Resolves to a dynamic policy "PERM:<key>[:w]" built on demand.
+/// NOTE: named attribute arguments bind to PROPERTIES, not constructor parameters, hence the
+/// RequireWrite property below - do not fold it back into the ctor.
 /// </summary>
 public sealed class RequirePermissionAttribute : AuthorizeAttribute
 {
     public const string PolicyPrefix = "PERM:";
-    public RequirePermissionAttribute(string key, bool requireWrite = false)
-        => Policy = requireWrite ? $"{PolicyPrefix}{key}:w" : $"{PolicyPrefix}{key}";
+    public RequirePermissionAttribute(string key) => Policy = $"{PolicyPrefix}{key}";
+    public bool RequireWrite
+    {
+        get => Policy.EndsWith(":w", StringComparison.OrdinalIgnoreCase);
+        set { if (value && !RequireWrite) Policy += ":w"; }
+    }
 }
 
 /// <summary>Builds policies for the "PERM:" namespace so no policy needs pre-registration.</summary>
@@ -97,6 +103,43 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
 
         return Task.CompletedTask;
     }
+}
+
+/// <summary>
+/// Imperative claim check for endpoints whose permission key is only known at REQUEST time
+/// (RecordsController resolves the key from the entity slug). Attribute-based
+/// RequirePermission cannot be used there because the route parameter picks the entity.
+/// Mirrors PermissionAuthorizationHandler exactly: Admin role bypasses; view claim required
+/// even for write.
+/// </summary>
+public static class PermissionChecker
+{
+    public static bool HasPermission(this System.Security.Claims.ClaimsPrincipal user, string key, bool write = false)
+    {
+        if (user.IsInRole("Admin")) return true;
+        if (!user.HasClaim(c => c.Type == "perm" && c.Value == key)) return false;
+        return !write || user.HasClaim(c => c.Type == "perm" && c.Value == $"{key}:w");
+    }
+}
+
+/// <summary>
+/// Maps a dynamic entity's slug to its page permission key. Only the four built-in registers
+/// have keys; any other entity (created at runtime via /api/entities) deliberately maps to
+/// null = open to every authenticated user, which is exactly their pre-rework behaviour -
+/// admin-created entities do not silently become invisible to the staff who use them.
+/// </summary>
+public static class RecordPermissionMap
+{
+    private static readonly Dictionary<string, string> KeyBySlug = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["pc_ledger"] = PermissionKeys.PcLedger,        // includes Standby + Dispose views (HIRO, 2026-12-26)
+        ["factory_pc"] = PermissionKeys.FactoryPc,
+        ["cctv_log_book"] = PermissionKeys.CctvLog,
+        ["handover_log_book"] = PermissionKeys.HandoverLog,
+    };
+
+    public static string? KeyFor(string? slug) =>
+        string.IsNullOrWhiteSpace(slug) ? null : KeyBySlug.GetValueOrDefault(slug);
 }
 
 public static class PermissionClaimExtensions

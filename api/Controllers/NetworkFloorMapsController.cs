@@ -24,6 +24,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// "both" rows were split into one row per page on 2026-12-08). A plan created on one page is
     /// never listed on the other.
     /// </summary>
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? scope, CancellationToken ct)
     {
@@ -58,6 +59,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         _ => null
     };
 
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {
@@ -72,6 +74,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// The plans taken off a page, kept so a delete can be undone. Each row says how many markers
     /// went with it, because that is what a Restore brings back.
     /// </summary>
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet("deleted")]
     public async Task<IActionResult> Deleted([FromQuery] string? scope, CancellationToken ct)
     {
@@ -98,7 +101,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
 
     /// <summary>Puts a deleted plan - and the markers that went with it - back on its page.</summary>
     [HttpPost("{id:int}/restore")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> Restore(int id, [FromQuery] string? scope, CancellationToken ct)
     {
         var floor = await db.NetworkFloorMaps.SingleOrDefaultAsync(x => x.Id == id, ct);
@@ -129,7 +134,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
 
     /// <summary>Puts a single removed marker back on its plan.</summary>
     [HttpPost("{id:int}/access-points/{pointId:int}/restore")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> RestoreAccessPoint(int id, int pointId, CancellationToken ct)
     {
         var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id, ct);
@@ -146,6 +153,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
         return Ok(ToDto(point));
     }
 
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet("{id:int}/image")]
     public async Task<IActionResult> Image(int id, CancellationToken ct)
     {
@@ -179,7 +187,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     [RequestSizeLimit(MaxImageBytes + 65536)]
     public async Task<IActionResult> Create([FromForm] string? name, [FromForm] IFormFile? image, [FromForm] string? scope, CancellationToken ct)
     {
@@ -214,7 +224,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// cropped differently. Sending no file renames the floor only.
     /// </summary>
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     [RequestSizeLimit(MaxImageBytes + 65536)]
     public async Task<IActionResult> Update(int id, [FromForm] string? name, [FromForm] IFormFile? image, CancellationToken ct)
     {
@@ -274,7 +286,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// back. Plans are per-page - a plan is never listed on the other page, so there is nothing
     /// to detach.</summary>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var floor = await db.NetworkFloorMaps.FindAsync([id], ct);
@@ -302,7 +316,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// that still holds racks is refused: those racks are the Network Rack page's, and deleting them
     /// from here would take a live page down with it.</summary>
     [HttpDelete("{id:int}/permanent")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> PermanentDelete(int id, CancellationToken ct)
     {
         var floor = await db.NetworkFloorMaps.FindAsync([id], ct);
@@ -332,6 +348,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     /// A grouped query, not a client-side distinct over the record list: the page only ever holds one
     /// floor's access points, while the useful suggestion pool is the whole register.
     /// </remarks>
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet("access-points/values")]
     public async Task<IActionResult> AccessPointValues(CancellationToken ct)
     {
@@ -346,6 +363,7 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     }
 
     /// <summary>Markers removed from a plan, for restoring one without restoring the whole plan.</summary>
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet("{id:int}/access-points/deleted")]
     public async Task<IActionResult> DeletedAccessPoints(int id, CancellationToken ct)
     {
@@ -358,7 +376,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     }
 
     [HttpPost("{id:int}/access-points")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> AddAccessPoint(int id, AccessPointInput input, CancellationToken ct)
     {
         if (!await db.NetworkFloorMaps.AnyAsync(x => x.Id == id && !x.IsDeleted, ct)) return NotFound();
@@ -377,7 +397,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     }
 
     [HttpPut("{id:int}/access-points/{pointId:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> UpdateAccessPoint(int id, int pointId, AccessPointInput input, CancellationToken ct)
     {
         var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id && !x.IsDeleted, ct);
@@ -395,7 +417,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     }
 
     [HttpPatch("{id:int}/access-points/{pointId:int}/position")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> MoveAccessPoint(int id, int pointId, AccessPointPosition input, CancellationToken ct)
     {
         var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id && !x.IsDeleted, ct);
@@ -409,7 +433,9 @@ public class NetworkFloorMapsController(AppDbContext db, FloorImageCache imageCa
     }
 
     [HttpDelete("{id:int}/access-points/{pointId:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3d: network key - the map pages are viewable with the read claim; every
+    // Admin-only action here is a mutation, so they all carry RequireWrite.
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> DeleteAccessPoint(int id, int pointId, CancellationToken ct)
     {
         var point = await db.NetworkAccessPoints.SingleOrDefaultAsync(x => x.Id == pointId && x.FloorMapId == id && !x.IsDeleted, ct);

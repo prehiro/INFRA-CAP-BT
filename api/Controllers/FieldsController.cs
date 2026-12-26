@@ -7,7 +7,8 @@ namespace Api.Controllers;
 
 [ApiController]
 [Route("api/fields")]
-[Authorize(Roles = "Admin")]
+// Iteration 3c: field administration is a pure write-context admin area (EntityAdmin).
+[RequirePermission(PermissionKeys.EntityAdmin, RequireWrite = true)]
 public class FieldsController : ControllerBase
 {
     private readonly DynamicSchemaService _svc;

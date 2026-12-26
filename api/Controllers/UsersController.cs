@@ -9,7 +9,8 @@ namespace Api.Controllers;
 
 [ApiController]
 [Route("api/users")]
-[Authorize(Roles = "Admin")]
+// Iteration 3b: user_mgmt gates the page; the mutating actions add RequireWrite below.
+    [RequirePermission(PermissionKeys.UserMgmt)]
 public class UsersController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -28,6 +29,7 @@ public class UsersController : ControllerBase
     public async Task<ActionResult<List<RoleDto>>> Roles()
         => Ok(await _db.Roles.OrderBy(r => r.Name).Select(r => new RoleDto(r.Id, r.Name, r.Description)).ToListAsync());
 
+    [RequirePermission(PermissionKeys.UserMgmt, RequireWrite = true)]
     [HttpPost]
     public async Task<ActionResult<UserDto>> Create(CreateUserRequest req)
     {
@@ -63,6 +65,7 @@ public class UsersController : ControllerBase
         return Ok(AuthController.ToDto(created));
     }
 
+    [RequirePermission(PermissionKeys.UserMgmt, RequireWrite = true)]
     [HttpPut("{id:int}")]
     public async Task<ActionResult<UserDto>> Update(int id, UpdateUserRequest req)
     {
@@ -108,6 +111,7 @@ public class UsersController : ControllerBase
         return Ok(AuthController.ToDto(updated));
     }
 
+    [RequirePermission(PermissionKeys.UserMgmt, RequireWrite = true)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

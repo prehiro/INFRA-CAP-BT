@@ -33,6 +33,7 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     private static readonly int[] AllowedSizes = [19, 22, 27, 42];
     private const int DefaultSizeU = 42;
 
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet]
     public async Task<IActionResult> List(int floorId, CancellationToken ct)
     {
@@ -68,6 +69,7 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
         return Ok(racks);
     }
 
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int floorId, int id, CancellationToken ct)
     {
@@ -101,7 +103,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3e: network key - mutations require the write claim; reads stay class-level [Authorize].
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> Create(int floorId, RackInput input, CancellationToken ct)
     {
         if (!await db.NetworkFloorMaps.AnyAsync(x => x.Id == floorId, ct))
@@ -125,7 +128,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3e: network key - mutations require the write claim; reads stay class-level [Authorize].
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> Update(int floorId, int id, RackInput input, CancellationToken ct)
     {
         var rack = await db.NetworkRacks.SingleOrDefaultAsync(x => x.Id == id && x.FloorMapId == floorId, ct);
@@ -144,7 +148,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     }
 
     [HttpPatch("{id:int}/position")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3e: network key - mutations require the write claim; reads stay class-level [Authorize].
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> Move(int floorId, int id, RackInput input, CancellationToken ct)
     {
         var rack = await db.NetworkRacks.SingleOrDefaultAsync(x => x.Id == id && x.FloorMapId == floorId, ct);
@@ -162,7 +167,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     // The 3D panel's own settings, stored per rack. Kept as an opaque JSON string: the panel owns the
     // shape, so adding a toggle there does not need another migration.
     [HttpPut("{id:int}/hud-settings")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3e: network key - mutations require the write claim; reads stay class-level [Authorize].
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> SaveHudSettings(int floorId, int id, RackHudSettingsInput input, CancellationToken ct)
     {
         var rack = await db.NetworkRacks
@@ -196,7 +202,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3e: network key - mutations require the write claim; reads stay class-level [Authorize].
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> Delete(int floorId, int id, CancellationToken ct)
     {
         var rack = await db.NetworkRacks.SingleOrDefaultAsync(x => x.Id == id && x.FloorMapId == floorId, ct);
@@ -209,7 +216,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
 
     // Switches within a rack
     [HttpPost("{rackId:int}/switches")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3e: network key - mutations require the write claim; reads stay class-level [Authorize].
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> AddSwitch(int floorId, int rackId, RackSwitchInput input, CancellationToken ct)
     {
         var rack = await db.NetworkRacks.SingleOrDefaultAsync(x => x.Id == rackId && x.FloorMapId == floorId, ct);
@@ -233,7 +241,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     }
 
     [HttpPut("{rackId:int}/switches/{switchId:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3e: network key - mutations require the write claim; reads stay class-level [Authorize].
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> UpdateSwitch(int floorId, int rackId, int switchId, RackSwitchInput input, CancellationToken ct)
     {
         var sw = await db.NetworkSwitches.SingleOrDefaultAsync(x => x.Id == switchId && x.RackId == rackId && x.Rack.FloorMapId == floorId, ct);
@@ -252,7 +261,8 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("{rackId:int}/switches/{switchId:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3e: network key - mutations require the write claim; reads stay class-level [Authorize].
+    [RequirePermission(PermissionKeys.Network, RequireWrite = true)]
     public async Task<IActionResult> DeleteSwitch(int floorId, int rackId, int switchId, CancellationToken ct)
     {
         var sw = await db.NetworkSwitches.SingleOrDefaultAsync(x => x.Id == switchId && x.RackId == rackId && x.Rack.FloorMapId == floorId, ct);
@@ -318,6 +328,7 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
     /// marker - and walking floor by floor would be one request per floor for a picture of the whole
     /// building. UsedU counts the UPS reservation too, so a rack with a 3000VA unit never reads empty.
     /// </summary>
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet("~/api/network/racks/summary")]
     [Authorize]
     public async Task<IActionResult> Summary(CancellationToken ct)
@@ -403,6 +414,7 @@ public class NetworkRacksController(AppDbContext db) : ControllerBase
         }
     }
 
+    [RequirePermission(PermissionKeys.Network)]
     [HttpGet("~/api/network/floor-maps/switch-values")]
     [Authorize]
     public async Task<IActionResult> SwitchValues(CancellationToken ct)

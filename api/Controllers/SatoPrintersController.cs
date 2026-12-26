@@ -24,6 +24,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
     private const int MaxPicLength = 80;
     private const int MaxRemarksLength = 500;
 
+    [RequirePermission(PermissionKeys.Sato)]
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
@@ -35,6 +36,7 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
         return Ok(printers);
     }
 
+    [RequirePermission(PermissionKeys.Sato)]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {
@@ -46,7 +48,8 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3f: sato key - mutations require the write claim.
+    [RequirePermission(PermissionKeys.Sato, RequireWrite = true)]
     public async Task<IActionResult> Create(SatoPrinterInput input, CancellationToken ct)
     {
         var error = await Validate(input, null, ct);
@@ -75,7 +78,8 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3f: sato key - mutations require the write claim.
+    [RequirePermission(PermissionKeys.Sato, RequireWrite = true)]
     public async Task<IActionResult> Update(int id, SatoPrinterInput input, CancellationToken ct)
     {
         var printer = await db.SatoPrinters.SingleOrDefaultAsync(x => x.Id == id, ct);
@@ -148,7 +152,8 @@ public class SatoPrintersController(AppDbContext db, AuditService audit) : Contr
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    // Iteration 3f: sato key - mutations require the write claim.
+    [RequirePermission(PermissionKeys.Sato, RequireWrite = true)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var printer = await db.SatoPrinters.SingleOrDefaultAsync(x => x.Id == id, ct);
