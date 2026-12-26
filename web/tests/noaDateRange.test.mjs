@@ -56,7 +56,7 @@ test('NOA range calendar keeps six rows and highlights the selected interval', (
 test('NOA form defaults are editable seed values', () => {
   assert.deepEqual(DEFAULT_NOA_INPUT, {
     changes: 'New LAN Point installation at ',
-    waste: 'Excess wire, pipe, plactic, and dust',
+    waste: 'Excess wire, pipe, plastic, and dust',
     poNo: 'PTCAP__',
     what: 'LAN Point installation at ',
     why: 'Additional WiFi device to cover 2nd floor area',

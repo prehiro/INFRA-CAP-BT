@@ -13,6 +13,7 @@ test('requires user, employee number and valid equipment rows',()=>{
  assert.ok(validateIssuedInput({...input,assets:[emptyIssuedAsset()]}))
  assert.ok(validateIssuedInput({...input,assets:Array(7).fill(input.assets[0])}))
  assert.ok(validateIssuedInput({...input,assets:[{...emptyIssuedAsset(),serialNo:'orphan'}]}))
+ assert.ok(validateIssuedInput({...input,assets:[{...input.assets[0],serialNo:''}]}))
  assert.equal(validateIssuedInput(input),null)
 })
 test('fills all 24 asset cells plus B and Received By; preserves every other field and eight signatures',async()=>{

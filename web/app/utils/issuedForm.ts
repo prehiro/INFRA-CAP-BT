@@ -17,6 +17,9 @@ export function validateIssuedInput(input: IssuedFormInput): string | null {
   if (!input.assets.length || input.assets.length > 6) return 'The original PDF supports one to six equipment rows.'
   if (!input.assets.some(row => row.brandModel.trim())) return 'Enter at least one Brand & Model.'
   if (input.assets.some(row => ASSET_KEYS.some(k => row[k].trim()) && !row.brandModel.trim())) return 'Each completed equipment row needs a Brand & Model.'
+  // Serial No. carries the required asterisk in the UI (HIRO: "serial wajib"), so the validator
+  // must enforce it too - a completed row without a serial used to generate silently.
+  if (input.assets.some(row => row.brandModel.trim() && !row.serialNo.trim())) return 'Each completed equipment row needs a Serial No.'
   return null
 }
 

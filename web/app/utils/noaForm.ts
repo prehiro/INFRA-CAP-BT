@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 
-export const DEFAULT_NOA_WASTE = 'Excess wire, pipe, plactic, and dust'
+export const DEFAULT_NOA_WASTE = 'Excess wire, pipe, plastic, and dust'
 export type NoaInput = {
   changes: string
   waste: string
