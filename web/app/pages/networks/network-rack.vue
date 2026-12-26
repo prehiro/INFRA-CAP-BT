@@ -1055,8 +1055,10 @@ watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSug
             <div v-if="floor && imageUrl" ref="mapStageEl" class="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
               <div ref="mapEl" :style="mapFitStyle" class="relative shrink-0 overflow-hidden rounded-lg border border-default bg-elevated" :class="editMode ? 'cursor-crosshair' : 'cursor-default'" @click="placeOnMap">
                 <img :src="imageUrl" :alt="`Floor plan: ${floor.name}`" draggable="false" decoding="async" class="block h-full w-full select-none" @load="onMapImageLoad" />
+                <!-- `rounded-xl` on the button mirrors the .ap-rack-body plate inside, so the
+                     selection/hover ring hugs the rounded plate instead of a square frame. -->
                 <button v-for="rack in racks" :key="rack.id" type="button"
-                  class="ap-rack-marker absolute -translate-x-1/2 -translate-y-1/2 transition-[box-shadow] focus-visible:outline-2"
+                  class="ap-rack-marker absolute -translate-x-1/2 -translate-y-1/2 rounded-xl transition-[box-shadow] focus-visible:outline-2"
                   :class="[selectedRackId === rack.id ? 'ring-4 ring-primary/40' : 'hover:ring-4 hover:ring-primary/30', editMode ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-pointer']"
                   :style="{ left: `${rack.x * 100}%`, top: `${rack.y * 100}%` }"
                   :aria-label="`Rack ${rack.name}, ${rack.switchCount} switches`"
