@@ -57,6 +57,19 @@ export function useDashboardPrefetch() {
     calls.push($fetch('/ups', opts).catch(() => {}))
     calls.push($fetch('/network/racks/summary', opts).catch(() => {}))
     calls.push($fetch('/network/floor-maps', opts).catch(() => {}))
+
+    // User Management's reads (HIRO: "page user management lama load"). The page fires users+roles
+    // the instant it mounts, and on the remote dev SQL link the FIRST request after an idle gap can
+    // stall for seconds (measured: GET /api/users 4836 ms cold-in-session vs 7-27 ms warm, with the
+    // SqlWarmup tick logging every minute either way - the stall is the link, not the table).
+    // Warming the pair here moves that stall off the click. Admin-only: a non-admin prefetch would
+    // just collect 403s. Skipped ON the /users route for the same reason the dashboard calls skip
+    // '/': when the one-shot fires while the user is already on the page, the page's own mount
+    // fetches ARE the burst and the prefetch would only double it.
+    if (user.value?.roles?.some(r => r.name === 'Admin') && !route.path.startsWith('/users')) {
+      calls.push($fetch('/users', opts).catch(() => {}))
+      calls.push($fetch('/users/roles', opts).catch(() => {}))
+    }
     await Promise.all(calls)
   }
 
