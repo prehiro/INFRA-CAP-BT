@@ -70,6 +70,18 @@ public class UsersController : ControllerBase
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
 
+        // Iteration 5: a NEW user starts with the same default grant the Iteration-1 migration
+        // gave every existing non-admin - without this, users created after the rework would see
+        // nothing but the Dashboard until an admin hand-fills the matrix. Admin-role users get
+        // NO rows (implicit full access, exempt from the table - Iteration 1 guarantee).
+        // Seeded AFTER the first SaveChanges because the rows need the generated user.Id.
+        if (!roles.Any(r => r.Name == "Admin"))
+        {
+            _db.UserPermissions.AddRange(DefaultPermissions()
+                .Select(k => new Api.Domain.UserPermission { UserId = user.Id, PermissionKey = k.Key, CanWrite = k.Write }));
+            await _db.SaveChangesAsync();
+        }
+
         var created = await _db.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role).FirstAsync(u => u.Id == user.Id);
         var actor = User.Identity?.Name ?? "unknown";
         await _audit.LogAsync(
@@ -140,4 +152,56 @@ public class UsersController : ControllerBase
             username: User.Identity?.Name ?? "unknown", targetId: id.ToString());
         return NoContent();
     }
+
+    /// <summary>
+    /// Iteration 5: replace a user's page-permission set. Row existence = view, CanWrite = write,
+    /// so a "write" entry with no base row is impossible from this payload - the matrix UI sends
+    /// view-only as { key, canWrite: false }. Admin-role targets are rejected: their access is
+    /// implicit and deliberately lives OUTSIDE the table (Iteration 1 guarantee).
+    /// </summary>
+    [RequirePermission(PermissionKeys.UserMgmt, RequireWrite = true)]
+    [HttpPut("{id:int}/permissions")]
+    public async Task<ActionResult> UpdatePermissions(int id, List<PermissionDto> req)
+    {
+        var user = await _db.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
+            .FirstOrDefaultAsync(u => u.Id == id);
+        if (user is null) return NotFound();
+        if (user.UserRoles.Any(ur => ur.Role.Name == "Admin"))
+            return BadRequest(new { message = "Admin memiliki akses penuh secara implisit dan tidak diatur lewat matriks ini" });
+
+        // Reject unknown keys outright: a typo in the matrix would silently mean "no access".
+        var known = new HashSet<string>(PermissionKeys.All, StringComparer.Ordinal);
+        var bad = req.Where(p => !known.Contains(p.Key)).Select(p => p.Key).ToList();
+        if (bad.Count > 0) return BadRequest(new { message = $"Unknown permission keys: {string.Join(", ", bad)}" });
+
+        var existing = await _db.UserPermissions.Where(p => p.UserId == id).ToListAsync();
+        _db.UserPermissions.RemoveRange(existing);
+        foreach (var p in req.DistinctBy(p => p.Key))
+            _db.UserPermissions.Add(new Api.Domain.UserPermission { UserId = id, PermissionKey = p.Key, CanWrite = p.CanWrite });
+        await _db.SaveChangesAsync();
+
+        await _audit.LogAsync(
+            AuditActions.UserUpdate, "User Management", $"Updated permissions of \"{user.Username}\"",
+            username: User.Identity?.Name ?? "unknown", targetId: id.ToString(),
+            details: new { granted = req.Select(p => p.Key + (p.CanWrite ? ":w" : "")).ToArray() });
+        return Ok(new { ok = true });
+    }
+
+    /// <summary>
+    /// The default grant for a newly created non-admin user - mirrors the Iteration-1 migration
+    /// seed exactly (registers write, support pages read, dashboard read, nothing admin-area).
+    /// Keep the two in sync deliberately: the migration seeds ONCE, this seeds EVERY new user.
+    /// </summary>
+    private static IEnumerable<(string Key, bool Write)> DefaultPermissions() =>
+    [
+        (PermissionKeys.Dashboard, false),
+        (PermissionKeys.PcLedger, true),
+        (PermissionKeys.FactoryPc, true),
+        (PermissionKeys.CctvLog, true),
+        (PermissionKeys.HandoverLog, true),
+        (PermissionKeys.Network, false),
+        (PermissionKeys.Ups, false),
+        (PermissionKeys.Sato, false),
+        (PermissionKeys.DataImport, true),
+    ];
 }

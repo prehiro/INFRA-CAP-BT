@@ -5,6 +5,89 @@ const toast = useToast()
 const { user: me, isAdmin, refreshUser } = useAuth()
 
 const users = ref<User[]>([])
+
+// ---- Iteration 5: page-permission matrix ---------------------------------------------
+// One row per permission key, two checkboxes: View (row existence) and Edit (CanWrite).
+// Checking Edit implies View - the API model stores view as the base row, write as a flag on
+// it, so a write without view cannot exist. Admin-role users show the matrix disabled with a
+// "full access" note: their access is implicit and deliberately lives outside the table.
+const PERMISSION_LABELS: { key: string; label: string }[] = [
+  { key: 'dashboard', label: 'Dashboard' },
+  { key: 'pc_ledger', label: 'PC Ledger (+ Standby PC, Plan Dispose)' },
+  { key: 'factory_pc', label: 'Factory PC' },
+  { key: 'cctv_log', label: 'CCTV Access Log' },
+  { key: 'handover_log', label: 'Handover Log (+ Issued Form, NOA)' },
+  { key: 'network', label: 'Networks (Access Point, Rack)' },
+  { key: 'ups', label: 'UPS' },
+  { key: 'sato', label: 'SATO Printer' },
+  { key: 'data_import', label: 'Data Import' },
+  { key: 'audit_log', label: 'Log Audit' },
+  { key: 'user_mgmt', label: 'User Management' },
+  { key: 'entity_admin', label: 'Entity / Field Designer' }
+]
+const permUser = ref<User | null>(null)
+// UModal's v-model:open wants a boolean; permUser doubles as the open state so the modal
+// closes itself when the save succeeds (permUser = null) exactly like the edit dialog.
+const permOpen = computed({
+  get: () => !!permUser.value,
+  set: (v: boolean) => { if (!v) permUser.value = null }
+})
+const permDraft = ref<Record<string, { view: boolean; write: boolean }>>({})
+const permSaving = ref(false)
+const permError = ref('')
+
+function openPermissions(u: User) {
+  permUser.value = u
+  permError.value = ''
+  const draft: Record<string, { view: boolean; write: boolean }> = {}
+  for (const { key } of PERMISSION_LABELS) {
+    const p = u.permissions?.find(x => x.key === key)
+    draft[key] = { view: !!p, write: !!p?.canWrite }
+  }
+  permDraft.value = draft
+}
+
+/** Checking Edit auto-enables View; unchecking View drops Edit with it. */
+function onViewToggle(key: string) {
+  const d = permDraft.value[key]
+  if (!d.view && d.write) d.write = false
+}
+function onWriteToggle(key: string) {
+  const d = permDraft.value[key]
+  if (d.write) d.view = true
+}
+
+const permTargetIsAdmin = computed(() =>
+  !!permUser.value?.roles.some(r => r.name === 'Admin'))
+
+async function savePermissions() {
+  if (!permUser.value) return
+  permSaving.value = true
+  permError.value = ''
+  try {
+    const body = Object.entries(permDraft.value)
+      .filter(([, d]) => d.view)
+      .map(([key, d]) => ({ key, canWrite: d.write }))
+    await apiUpdateUserPermissions(permUser.value.id, body)
+    // Refresh the row's own permissions so reopening the matrix reflects what was saved.
+    permUser.value.permissions = body.map(p => ({ ...p }))
+    const row = users.value.find(u => u.id === permUser.value!.id)
+    if (row) row.permissions = permUser.value.permissions
+    toast.add({
+      title: 'Permissions saved',
+      description: `${permUser.value.username} · ${body.length} page(s) granted`,
+      color: 'primary'
+    })
+    // Editing YOUR OWN grants changes your sidebar immediately - refresh the session
+    // so the menu follows without a re-login.
+    if (permUser.value.id === me.value?.id) await refreshUser()
+    permUser.value = null
+  } catch (e: any) {
+    permError.value = e?.data?.message || 'Could not save permissions'
+  } finally {
+    permSaving.value = false
+  }
+}
 const roles = ref<Role[]>([])
 const loading = ref(false)
 const search = ref('')
@@ -445,6 +528,20 @@ onMounted(() => {
                   </td>
                   <td class="px-4 py-3">
                     <div class="flex items-center justify-end gap-1">
+                      <!-- Iteration 5: opens the page-permission matrix. Shown for every user;
+                           the matrix itself explains that Admin access is implicit. -->
+                      <UButton
+                        size="xs"
+                        color="neutral"
+                        variant="ghost"
+                        class="shield-hover"
+                        :aria-label="`Permissions ${u.username}`"
+                        @click="openPermissions(u)"
+                      >
+                        <template #leading>
+                          <UIcon name="i-lucide-shield-check" class="size-4" data-slot="leadingIcon" />
+                        </template>
+                      </UButton>
                       <UButton
                         size="xs"
                         color="neutral"
@@ -715,6 +812,91 @@ onMounted(() => {
                 <template #leading>
                   <TrashBinIcon class="size-5" data-slot="leadingIcon" />
                 </template>
+              </UButton>
+            </div>
+          </div>
+        </template>
+      </UModal>
+
+      <!-- PERMISSIONS (Iteration 5) - page-permission matrix. Two checkboxes per page: View
+           (row existence in UserPermissions) and Edit (the CanWrite flag). Checking Edit
+           auto-ticks View, unchecking View unticks Edit, so the two can never disagree - the
+           API model has no way to store a write without its base view row anyway. Admin-role
+           targets are read-only: their access is implicit and lives outside the table. -->
+      <UModal
+        v-model:open="permOpen"
+        :ui="{ content: 'sm:max-w-md', body: 'p-0', footer: 'p-0 border-t border-default/70' }"
+      >
+        <template #content>
+          <div class="overflow-hidden rounded-xl">
+            <div class="relative overflow-hidden px-6 pb-5 pt-6">
+              <div
+                aria-hidden="true"
+                class="pointer-events-none absolute -right-16 -top-24 size-48 rounded-full bg-primary/15 blur-3xl"
+              />
+              <div class="relative flex items-start gap-4">
+                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 ring-1 ring-inset ring-primary/25">
+                  <UIcon name="i-lucide-shield-check" class="size-5 text-primary" />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <h2 class="text-base font-semibold text-default">Page permissions</h2>
+                  <p class="mt-1 text-sm text-muted">
+                    {{ permTargetIsAdmin
+                      ? 'Admin memiliki akses penuh secara implisit - tidak diatur lewat matriks ini.'
+                      : 'View membuka halaman, Edit mengizinkan perubahan. Data dashboard tetap terlihat untuk semua user.' }}
+                  </p>
+                </div>
+              </div>
+
+              <p v-if="permError" class="relative mt-4 rounded-md bg-error/10 px-3 py-2 text-sm text-error">
+                {{ permError }}
+              </p>
+
+              <div v-if="permTargetIsAdmin" class="relative mt-5 rounded-xl bg-elevated/60 px-5 py-4 text-sm text-muted">
+                {{ permUser?.username }} · Full access
+              </div>
+
+              <div v-else class="relative mt-5 flex max-h-80 flex-col gap-0.5 overflow-y-auto rounded-xl bg-elevated/60 px-3 py-3">
+                <div
+                  v-for="{ key, label } in PERMISSION_LABELS"
+                  :key="key"
+                  class="flex items-center justify-between gap-4 rounded-md px-2 py-1.5 hover:bg-elevated"
+                >
+                  <span class="min-w-0 truncate text-sm text-default" :title="label">{{ label }}</span>
+                  <div class="flex shrink-0 items-center gap-4">
+                    <label class="flex cursor-pointer items-center gap-1.5 text-xs text-muted">
+                      <input
+                        type="checkbox"
+                        class="accent-[var(--ui-primary)] size-3.5"
+                        :checked="permDraft[key]?.view"
+                        @change="permDraft[key]!.view = ($event.target as HTMLInputElement).checked; onViewToggle(key)"
+                      />
+                      View
+                    </label>
+                    <label class="flex cursor-pointer items-center gap-1.5 text-xs text-muted">
+                      <input
+                        type="checkbox"
+                        class="accent-[var(--ui-primary)] size-3.5"
+                        :checked="permDraft[key]?.write"
+                        @change="permDraft[key]!.write = ($event.target as HTMLInputElement).checked; onWriteToggle(key)"
+                      />
+                      Edit
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 bg-elevated/40 px-6 py-4">
+              <UButton label="Cancel" color="neutral" variant="ghost" :disabled="permSaving" @click="permOpen = false" />
+              <UButton
+                v-if="!permTargetIsAdmin"
+                label="Save permissions"
+                class="record-save-hover"
+                :loading="permSaving"
+                @click="savePermissions"
+              >
+                <template #leading><SaveIcon /></template>
               </UButton>
             </div>
           </div>

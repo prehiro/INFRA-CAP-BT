@@ -189,6 +189,9 @@ export const apiListRoles = () => request<{ id: number; name: string; descriptio
 export const apiCreateUser = (body: any) => request<User>('/users', { method: 'POST', body })
 export const apiUpdateUser = (id: number, body: any) => request<User>(`/users/${id}`, { method: 'PUT', body })
 export const apiDeleteUser = (id: number) => request<void>(`/users/${id}`, { method: 'DELETE' })
+// Iteration 5: replace a user's page-permission set (row existence = view, canWrite = write).
+export const apiUpdateUserPermissions = (id: number, body: { key: string; canWrite: boolean }[]) =>
+  request<{ ok: boolean }>(`/users/${id}/permissions`, { method: 'PUT', body })
 
 // ---- audit (admin; read-only by design - there is no write endpoint) ----
 export const apiListAudit = (params: Record<string, any> = {}) => {
