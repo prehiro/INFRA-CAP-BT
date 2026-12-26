@@ -53,6 +53,28 @@ function openCreate() {
   modalOpen.value = true
 }
 
+/**
+ * Auto-focus the Username box when the ADD dialog opens (HIRO: "form add user ketika dibuka cursor
+ * ke textbox username"). UModal mounts its content during the open transition and its own focus
+ * management can steal focus back, so the focus is retried on animation frames and re-checked once
+ * at 350 ms - the same pattern the logbook dialogs use. Edit is untouched: its Username is disabled
+ * and the row's own values are on screen.
+ */
+watch(modalOpen, (open) => {
+  if (!open || editing.value) return
+  let tries = 0
+  const step = () => {
+    const el = document.querySelector<HTMLInputElement>('.users-record-modal input[placeholder="jsmith"]')
+    if (el) el.focus()
+    else if (++tries < 30) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+  window.setTimeout(() => {
+    const el = document.querySelector<HTMLInputElement>('.users-record-modal input[placeholder="jsmith"]')
+    if (el && document.activeElement !== el) el.focus()
+  }, 350)
+})
+
 function openEdit(u: User) {
   editing.value = u
   Object.assign(form, {
