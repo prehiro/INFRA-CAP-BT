@@ -47,6 +47,10 @@ public class UsersController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<UserDto>> Create(CreateUserRequest req)
     {
+        // Iteration 7 hardening: account creation always assigns a role, and role assignment
+        // is Admin-role-only (see Update) - so the whole endpoint is.
+        if (!User.IsInRole("Admin"))
+            return BadRequest(new { message = "Hanya Admin yang boleh membuat akun baru" });
         var errors = new Dictionary<string, string>();
         if (string.IsNullOrWhiteSpace(req.Username)) errors["username"] = "Username is required";
         if (string.IsNullOrWhiteSpace(req.Password) || req.Password.Length < 6) errors["password"] = "Password must be at least 6 characters";
@@ -99,6 +103,16 @@ public class UsersController : ControllerBase
             .FirstOrDefaultAsync(u => u.Id == id);
         if (user is null) return NotFound();
 
+        // Iteration 7 hardening: user_mgmt write must delegate PAGE access, not privileges.
+        // Changing roles is a privilege escalation (Admin role = implicit full access), and
+        // deactivating the built-in 'admin' is a lockout vector - both stay Admin-role-only.
+        // A delegated user can still edit profile fields and reset passwords.
+        var actorIsAdmin = User.IsInRole("Admin");
+        if (req.RoleIds is not null && !actorIsAdmin)
+            return BadRequest(new { message = "Hanya Admin yang boleh mengubah role" });
+        if (req.IsActive is false && user.Username == "admin" && !actorIsAdmin)
+            return BadRequest(new { message = "Hanya Admin yang boleh menonaktifkan akun 'admin'" });
+
         if (req.Email is not null) user.Email = req.Email;
         if (req.FullName is not null) user.FullName = req.FullName;
         if (req.IsActive is not null) user.IsActive = req.IsActive.Value;
@@ -141,10 +155,14 @@ public class UsersController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var user = await _db.Users.Include(u => u.UserRoles).FirstOrDefaultAsync(u => u.Id == id);
+        var user = await _db.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role).FirstOrDefaultAsync(u => u.Id == id);
         if (user is null) return NotFound();
         if (user.Username == "admin")
             return BadRequest(new { message = "User 'admin' bawaan tidak bisa dihapus" });
+        // Iteration 7 hardening: deleting the LAST active Admin is a lockout vector, so
+        // removing an Admin-role account stays Admin-role-only for the actor.
+        if (!User.IsInRole("Admin") && user.UserRoles.Any(ur => ur.Role.Name == "Admin"))
+            return BadRequest(new { message = "Hanya Admin yang boleh menghapus akun Admin" });
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
         await _audit.LogAsync(

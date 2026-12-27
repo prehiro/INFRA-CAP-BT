@@ -213,14 +213,17 @@ async function save() {
 
   try {
     if (editing.value) {
-      await apiUpdateUser(editing.value.id, {
+      // Iteration 7: role changes are Admin-role-only server-side; a delegated editor who
+      // cannot touch roles must not send them at all, or an unchanged resubmit would 400.
+      const body: Record<string, any> = {
         email: form.email,
         fullName: form.fullName,
         isActive: form.isActive,
         // Only send a password when the admin actually typed a new one.
-        password: form.password || null,
-        roleIds: normaliseRoleIds(form.roleIds)
-      })
+        password: form.password || null
+      }
+      if (isAdmin.value) body.roleIds = normaliseRoleIds(form.roleIds)
+      await apiUpdateUser(editing.value.id, body)
       toast.add({ title: 'User updated', color: 'primary' })
     } else {
       await apiCreateUser({
@@ -410,7 +413,9 @@ onMounted(() => {
                   placeholder="Search..."
                   class="w-48"
                 />
-                <UButton v-if="canWrite('user_mgmt')" icon="i-lucide-plus" label="Add User" class="record-add-hover" @click="openCreate" />
+                <!-- Iteration 7: creating an account assigns a role and role assignment is Admin-role-only
+             server-side, so the button follows the ACTOR's role, not the user_mgmt write claim. -->
+                <UButton v-if="isAdmin" icon="i-lucide-plus" label="Add User" class="record-add-hover" @click="openCreate" />
               </div>
             </div>
           </div>
@@ -735,6 +740,7 @@ onMounted(() => {
                   v-model="form.roleIds"
                   :roles="roles"
                   :invalid="!!formErrors.roleIds"
+                  :disabled="!isAdmin"
                 />
               </UFormField>
 
