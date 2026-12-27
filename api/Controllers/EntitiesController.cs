@@ -31,17 +31,17 @@ public class EntitiesController : ControllerBase
         return Ok(DynamicRecordService.ToEntityDto(e, count));
     }
 
-    [RequirePermission(PermissionKeys.EntityAdmin, RequireWrite = true)]
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<EntityDto>> Create(CreateEntityRequest req)
         => Ok(await _svc.CreateEntityAsync(req));
 
-    [RequirePermission(PermissionKeys.EntityAdmin, RequireWrite = true)]
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
     public async Task<ActionResult<EntityDto>> Update(int id, UpdateEntityRequest req)
         => Ok(await _svc.UpdateEntityAsync(id, req));
 
-    [RequirePermission(PermissionKeys.EntityAdmin, RequireWrite = true)]
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {

@@ -10,7 +10,7 @@ namespace Api.Domain;
  *
  * Permission keys (fixed catalogue, mirrors the sidebar):
  *   dashboard, pc_ledger, factory_pc, cctv_log, handover_log, network, ups,
- *   sato, data_import, audit_log, user_mgmt, entity_admin
+ *   sato, data_import, audit_log, user_mgmt
  *
  * Seeding for existing users happens in the migration that creates this
  * table: every current Manager/Staff keeps EXACTLY their present abilities

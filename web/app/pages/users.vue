@@ -22,8 +22,7 @@ const PERMISSION_LABELS: { key: string; label: string }[] = [
   { key: 'sato', label: 'SATO Printer' },
   { key: 'data_import', label: 'Data Import' },
   { key: 'audit_log', label: 'Log Audit' },
-  { key: 'user_mgmt', label: 'User Management' },
-  { key: 'entity_admin', label: 'Entity / Field Designer' }
+  { key: 'user_mgmt', label: 'User Management' }
 ]
 const permUser = ref<User | null>(null)
 // UModal's v-model:open wants a boolean; permUser doubles as the open state so the modal

@@ -27,13 +27,12 @@ public static class PermissionKeys
     public const string DataImport = "data_import";
     public const string AuditLog = "audit_log";
     public const string UserMgmt = "user_mgmt";
-    public const string EntityAdmin = "entity_admin";
 
     /// <summary>Full catalogue - drives the checkbox matrix in User Management (Iteration 5).</summary>
     public static readonly string[] All =
     [
         Dashboard, PcLedger, FactoryPc, CctvLog, HandoverLog, Network,
-        Ups, Sato, DataImport, AuditLog, UserMgmt, EntityAdmin
+        Ups, Sato, DataImport, AuditLog, UserMgmt
     ];
 }
 

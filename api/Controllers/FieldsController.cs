@@ -7,8 +7,10 @@ namespace Api.Controllers;
 
 [ApiController]
 [Route("api/fields")]
-// Iteration 3c: field administration is a pure write-context admin area (EntityAdmin).
-[RequirePermission(PermissionKeys.EntityAdmin, RequireWrite = true)]
+// Field administration is a structural admin area. The entity_admin permission key was
+// REMOVED from the catalogue on HIRO's instruction (the Entity Designer UI no longer exists),
+// so the gate is the Admin ROLE - not a claim anyone can be delegated.
+[Authorize(Roles = "Admin")]
 public class FieldsController : ControllerBase
 {
     private readonly DynamicSchemaService _svc;
