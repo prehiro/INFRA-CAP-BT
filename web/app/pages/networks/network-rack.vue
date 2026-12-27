@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NetworkRackSummary, NetworkRackDetail, NetworkRackInput, NetworkSwitch, NetworkSwitchInput, FloorMapSummary, FloorMapDetail } from '~/types'
+import type { NetworkRackSummary, NetworkRackDetail, NetworkRackInput, NetworkSwitch, FloorMapSummary, FloorMapDetail } from '~/types'
 
 // Iteration 4: the page's manage controls follow the NETWORK WRITE permission instead of the
 // Admin role. The API expands admins to the full catalogue, so admins keep every control; a
@@ -14,7 +14,6 @@ const imageUrl = ref('')
 const racks = ref<NetworkRackSummary[]>([])
 const selectedRackId = ref<number | null>(null)
 const showRackEditor = ref(false)
-const showSwitchEditor = ref(false)
 const showRackDetails = ref(false)
 const loading = ref(true)
 const busy = ref(false)
@@ -26,19 +25,13 @@ watch(isAdmin, (admin) => {
 })
 const error = ref('')
 const rackError = ref('')
-const switchError = ref('')
 const editingRackId = ref<number | null>(null)
-const editingSwitchId = ref<number | null>(null)
 // Cabinet heights the add-rack form offers. U_HEIGHT matches the 3D model (1.75 in per U) and
 // the plinth + roof add 0.16 m, so the shown metre value is the height the user will actually see.
 const RACK_SIZES = [19, 22, 27, 42] as const
 const U_HEIGHT_M = 0.04445
 const rackSizeHeight = (u: number) => `${(u * U_HEIGHT_M + 0.16).toFixed(2)} m`
 const rackDraft = reactive<NetworkRackInput>({ name: '', x: 0.5, y: 0.5, sizeU: 42 })
-const switchDraft = reactive<NetworkSwitchInput>({ ipAddress: '', hostname: '', position: '', model: '', serialNumber: '' })
-// True only when the Brand/Model field is the thing that failed - never while a save is running.
-const switchInvalid = ref(false)
-watch(() => switchDraft.model, (v) => { if (v.trim()) switchInvalid.value = false })
 // Every Brand/Model the register already uses, most used first. Small payload, so it is read once
 // the page is up and again after a save, which is what makes a freshly typed model suggest itself
 // next time. A failure here is not fatal: the field still accepts free text.
@@ -46,17 +39,7 @@ const switchModels = ref<{ value: string, count: number }[]>([])
 async function loadSwitchModels() {
   try { switchModels.value = await apiSwitchValues() } catch { /* suggestions are a convenience */ }
 }
-// SuggestInput keeps its <input> inside its own root element, so an id on the component lands on
-// the wrapper - the caret has to be claimed through it.
-function focusSuggest(id: string) {
-  requestAnimationFrame(() => {
-    const el = document.querySelector(`#${id} input`) as HTMLInputElement | null
-    if (!el) return
-    el.focus()
-    const end = el.value.length
-    el.setSelectionRange?.(end, end)
-  })
-}
+
 const mapEl = ref<HTMLElement | null>(null)
 const mapStageEl = ref<HTMLElement | null>(null)
 const mapNatural = ref<{ w: number; h: number } | null>(null)
@@ -141,7 +124,6 @@ watch(mapStageEl, el => {
   fitMap()
 })
 
-const selectedRack = computed(() => racks.value.find(r => r.id === selectedRackId.value) ?? null)
 const selectedRackDetail = ref<NetworkRackDetail | null>(null)
 // The detail request is a separate round trip, and the remote SQL host can take a while. Without
 // these two the dialog kept painting the PREVIOUS rack (header, LED seed and the whole 3D canvas)
@@ -258,7 +240,6 @@ async function loadFloor(id: number) {
   const version = ++loadVersion
   showRackDetails.value = false
   showRackEditor.value = false
-  showSwitchEditor.value = false
   activeFloorId.value = id
   floor.value = null
   racks.value = []
@@ -681,60 +662,6 @@ async function loadRackDetail(rackId: number) {
     if (version === rackDetailVersion) rackDetailLoading.value = false
   }
 }
-function closeRackDetails() {
-  pendingRack.value = null
-  rackDetailVersion++
-  rackDetailLoading.value = false
-  showRackDetails.value = false
-  selectedRackId.value = null
-  selectedRackDetail.value = null
-}
-
-function openAddSwitch() {
-  if (!isAdmin.value || !selectedRackDetail.value || busy.value) return
-  showRackDetails.value = false
-  editingSwitchId.value = null
-  Object.assign(switchDraft, { ipAddress: '', hostname: '', position: '', model: '', serialNumber: '' })
-  switchError.value = ''; switchInvalid.value = false; showSwitchEditor.value = true
-}
-function openEditSwitch(sw: NetworkSwitch) {
-  if (!isAdmin.value || busy.value) return
-  showRackDetails.value = false
-  editingSwitchId.value = sw.id
-  Object.assign(switchDraft, { ipAddress: sw.ipAddress, hostname: sw.hostname, position: sw.position, model: sw.model ?? '', serialNumber: sw.serialNumber ?? '' })
-  switchError.value = ''; switchInvalid.value = false; showSwitchEditor.value = true
-}
-async function saveSwitch() {
-  if (!isAdmin.value || !selectedRackDetail.value || busy.value) return
-  if (!switchDraft.model.trim()) {
-    switchInvalid.value = true
-    switchError.value = 'Brand/Model is required - pick one from the list or type a new one.'
-    focusSuggest('switch-model')
-    return
-  }
-  if (!switchDraft.ipAddress.trim()) { switchError.value = 'IP address is required.'; return }
-  const floorId = floor.value!.id
-  const rackId = selectedRackDetail.value.id
-  busy.value = true; switchError.value = ''
-  try {
-    const payload = { ...switchDraft, ipAddress: switchDraft.ipAddress.trim(), hostname: switchDraft.hostname.trim(), position: switchDraft.position.trim() }
-    const saved = editingSwitchId.value === null
-      ? await apiAddNetworkSwitch(floorId, rackId, payload)
-      : await apiUpdateNetworkSwitch(floorId, rackId, editingSwitchId.value, payload)
-    if (selectedRackDetail.value) {
-      const idx = selectedRackDetail.value.switches.findIndex(s => s.id === (editingSwitchId.value ?? -1))
-      if (idx >= 0) selectedRackDetail.value.switches[idx] = saved
-      else selectedRackDetail.value.switches.push(saved)
-      selectedRackDetail.value.switchCount = selectedRackDetail.value.switches.length
-    }
-    const rackIdx = racks.value.findIndex(r => r.id === rackId)
-    if (rackIdx >= 0) racks.value[rackIdx].switchCount = selectedRackDetail.value?.switchCount ?? 0
-    showSwitchEditor.value = false
-    void loadSwitchModels()
-    toast.add({ title: editingSwitchId.value === null ? 'Switch added' : 'Switch updated', color: 'primary' })
-  } catch (e) { switchError.value = message(e) }
-  finally { busy.value = false }
-}
 function deleteSwitch(sw: NetworkSwitch) {
   if (!isAdmin.value || !selectedRackDetail.value || busy.value) return
   deleteRequest.value = { kind: 'switch', sw }
@@ -896,7 +823,6 @@ function focusField(id: string) {
 }
 watch(showUpload, async (open) => { if (open) { await nextTick(); focusField('floor-name') } })
 watch(showRackEditor, async (open) => { if (open) { await nextTick(); focusField('rack-name') } })
-watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSuggest('switch-model') } })
 </script>
 
 <template>
@@ -1269,48 +1195,7 @@ watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSug
         </template>
       </UModal>
 
-      <!-- Switch editor modal -->
-      <UModal v-if="isAdmin" v-model:open="showSwitchEditor" :title="editingSwitchId === null ? 'Add switch' : 'Edit switch'" :description="editingSwitchId === null ? 'Add a switch to this rack.' : 'Update this switch’s details.'" :dismissible="!busy" :close="!busy" :ui="{ content: 'max-w-lg network-modal-glow', body: 'p-4 sm:p-5' }">
-        <template #body>
-          <form class="space-y-4" @submit.prevent="saveSwitch">
-            <div class="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
-              <span class="ap-modal-icon grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><UIcon name="i-lucide-cpu" class="size-5" /></span>
-              <div class="min-w-0"><p class="text-sm font-medium text-highlighted">{{ selectedRackDetail?.name }}</p><p class="text-xs text-muted">Rack on {{ floor?.name }}</p></div>
-            </div>
-            <!-- Brand/Model first: it is the pair that identifies the unit, and the suggestion list
-                 means an existing spelling is one keystroke away instead of retyped by hand. The id
-                 sits on the wrapper because SuggestInput keeps its <input> inside its own root. -->
-            <div id="switch-model">
-              <label class="mb-1.5 block text-sm font-medium text-highlighted">Brand/Model</label>
-              <SuggestInput
-                v-model="switchDraft.model"
-                :suggestions="switchModels"
-                :invalid="switchInvalid"
-                placeholder="e.g. Catalyst 9300-48P"
-                header="Brand/Model already in the register"
-                header-bottom-gap
-              />
-            </div>
-            <fieldset :disabled="busy">
-              <legend class="mb-1.5 text-sm font-medium text-highlighted">IP address</legend>
-              <UInput id="switch-ip" v-model="switchDraft.ipAddress" class="w-full" maxlength="45" placeholder="e.g. 192.168.1.1" :disabled="busy" />
-            </fieldset>
-            <fieldset :disabled="busy">
-              <legend class="mb-1.5 text-sm font-medium text-highlighted">Hostname (optional)</legend>
-              <UInput v-model="switchDraft.hostname" class="w-full" maxlength="160" placeholder="e.g. SW-CORE-01" :disabled="busy" />
-            </fieldset>
-            <fieldset :disabled="busy">
-              <legend class="mb-1.5 text-sm font-medium text-highlighted">Position in rack (optional)</legend>
-              <UInput v-model="switchDraft.position" class="w-full" maxlength="100" placeholder="e.g. U1-U4" :disabled="busy" />
-            </fieldset>
-            <p role="alert" class="min-h-5 text-sm text-error">{{ switchError }}</p>
-            <div class="flex justify-end gap-2 border-t border-default pt-4">
-              <UButton type="button" color="red" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showSwitchEditor = false">Cancel</UButton>
-              <UButton type="submit" :icon="editingSwitchId === null ? 'i-lucide-plus' : 'i-lucide-pencil'" :class="editingSwitchId === null ? 'record-add-hover stable-hover-hitbox' : 'record-save-hover stable-hover-hitbox'" :loading="busy" :disabled="busy">{{ editingSwitchId === null ? 'Add Switch' : 'Save changes' }}</UButton>
-            </div>
-          </form>
-        </template>
-      </UModal>
+      
 
       <!-- Rack modal -->
       <UModal v-model:open="showRackDetails" :dismissible="!busy" :close="!busy" :ui="{ content: 'max-w-7xl network-modal-glow', body: 'p-4 sm:p-5' }">
