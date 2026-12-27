@@ -897,15 +897,6 @@ onMounted(() => {
                 </div>
               </div>
 
-              <!-- Live access meter: fraction of pages this user can see, animates on every toggle. -->
-              <div v-if="!permTargetIsAdmin" class="relative mt-4">
-                <div class="h-1 w-full overflow-hidden rounded-full bg-elevated">
-                  <div
-                    class="perm-meter h-full rounded-full bg-primary transition-all duration-300 ease-out"
-                    :style="{ width: `${(permViewCount / PERMISSION_LABELS.length) * 100}%` }"
-                  />
-                </div>
-              </div>
 
               <p v-if="permError" class="relative mt-4 rounded-md bg-error/10 px-3 py-2 text-sm text-error">
                 {{ permError }}
@@ -914,7 +905,7 @@ onMounted(() => {
 
             <!-- Admin target: implicit full access, nothing to edit. -->
             <div v-if="permTargetIsAdmin" class="relative px-6 pb-6">
-              <div class="perm-cell flex items-center gap-3 rounded-xl bg-elevated/60 px-5 py-4">
+              <div class="perm-admin-card flex items-center gap-3 rounded-xl ring-1 ring-default/70 px-5 py-4">
                 <span class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
                 </span>
@@ -925,87 +916,45 @@ onMounted(() => {
               </div>
             </div>
 
-            <!-- Matrix: sectioned 2-column grid, staggered entrance, no scroll. -->
-            <div v-else class="relative px-6">
-              <div v-for="sec in PERM_SECTIONS" :key="sec.title" class="perm-section mb-3 last:mb-0">
-                <div class="perm-section-head mb-1 flex items-center gap-2">
-                  <span class="text-[10px] font-semibold uppercase tracking-widest text-muted">{{ sec.title }}</span>
-                  <span class="h-px flex-1 bg-default/10" />
+                        <!-- Matrix: a quiet permission-matrix table. One row per page, View/Edit switch
+                 columns under labelled headers - the pattern admin consoles use because it
+                 reads at a glance without decorative chips. No scroll: 11 compact rows. -->
+            <div v-else class="relative px-6 pb-2">
+              <div class="perm-table overflow-hidden rounded-xl ring-1 ring-default/70">
+                <div class="perm-row grid grid-cols-[1fr_auto_auto] items-center gap-5 bg-elevated/70 px-4 py-2 text-[10px] font-semibold uppercase tracking-widest text-muted">
+                  <span>Page</span>
+                  <span class="w-10 text-center">View</span>
+                  <span class="w-10 text-center">Edit</span>
                 </div>
-                <div class="grid grid-cols-2 gap-1.5">
                 <div
-                  v-for="({ key, label }, idx) in sec.cells"
+                  v-for="{ key, label } in PERMISSION_LABELS"
                   :key="key"
-                  class="perm-cell flex flex-col gap-1 rounded-lg border border-transparent bg-elevated/60 px-3 py-2 transition-colors duration-150"
-                  :class="{
-                    'perm-cell-write': permDraft[key]?.write,
-                    'col-span-2': sec.oddTail && idx === sec.cells.length - 1
-                  }"
-                  :style="{ animationDelay: `${(sec.offset + idx) * 26}ms` }"
+                  class="perm-row grid grid-cols-[1fr_auto_auto] items-center gap-5 px-4 py-1.5"
+                  :class="{ 'perm-row-dim': !permDraft[key]?.view }"
                 >
-                  <span class="w-full text-xs font-medium text-default">{{ label }}</span>
-                  <div class="flex items-center gap-1">
-                    <label
-                      class="perm-chip"
-                      :class="{ 'perm-chip-on': permDraft[key]?.view }"
-                      :title="`View ${label}`"
-                    >
-                      <input
-                        type="checkbox"
-                        class="sr-only"
-                        :checked="permDraft[key]?.view"
-                        @change="permDraft[key]!.view = ($event.target as HTMLInputElement).checked; onViewToggle(key)"
-                      />
-                      <svg
-                        v-if="permDraft[key]?.view"
-                        :key="`v-${key}`"
-                        class="perm-chip-check"
-                        viewBox="0 0 24 24"
-                        width="10"
-                        height="10"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="3"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      ><path d="M20 6 9 17l-5-5" /></svg>
-                      View
-                    </label>
-                    <label
-                      class="perm-chip perm-chip-edit"
-                      :class="{ 'perm-chip-on': permDraft[key]?.write }"
-                      :title="`Edit ${label}`"
-                    >
-                      <input
-                        type="checkbox"
-                        class="sr-only"
-                        :checked="permDraft[key]?.write"
-                        @change="permDraft[key]!.write = ($event.target as HTMLInputElement).checked; onWriteToggle(key)"
-                      />
-                      <svg
-                        v-if="permDraft[key]?.write"
-                        :key="`w-${key}`"
-                        class="perm-chip-check"
-                        viewBox="0 0 24 24"
-                        width="10"
-                        height="10"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="3"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      ><path d="M20 6 9 17l-5-5" /></svg>
-                      Edit
-                    </label>
+                  <span class="min-w-0 truncate text-sm text-default" :title="label">{{ label }}</span>
+                  <div class="flex w-10 justify-center">
+                    <USwitch
+                      size="sm"
+                      :model-value="permDraft[key]?.view"
+                      :aria-label="`View ${label}`"
+                      @update:model-value="(v: boolean) => { permDraft[key]!.view = v; onViewToggle(key) }"
+                    />
                   </div>
-                </div>
+                  <div class="flex w-10 justify-center">
+                    <USwitch
+                      size="sm"
+                      :model-value="permDraft[key]?.write"
+                      :disabled="!permDraft[key]?.view"
+                      :aria-label="`Edit ${label}`"
+                      @update:model-value="(v: boolean) => { permDraft[key]!.write = v; onWriteToggle(key) }"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Footer: live summary left, actions right. -->
+<!-- Footer: live summary left, actions right. -->
             <div class="relative mt-4 flex items-center justify-between gap-3 bg-elevated/40 px-6 py-4">
               <p v-if="!permTargetIsAdmin" class="text-xs tabular-nums text-muted">
                 {{ permViewCount }} of {{ PERMISSION_LABELS.length }} pages · {{ permWriteCount }} editable
@@ -1274,92 +1223,33 @@ onMounted(() => {
    already the dialog's unscoped motion home. Prefix everything with perm- so nothing leaks.
    ============================================================================================ */
 
-/* Staggered entrance for the matrix cells (and the admin full-access card). */
-.perm-cell {
-  opacity: 0;
-  animation: perm-cell-in 300ms ease-out forwards;
+/* ============================================================================================
+   PAGE PERMISSIONS MODAL: quiet matrix table (redesign round 3, HIRO: "ganti style lain
+   yang professional looks"). Plain unscoped block because UModal teleports to <body>.
+   Everything is prefixed perm- so nothing leaks to other pages.
+   ============================================================================================ */
+
+/* Rows fade in on open, no movement - quiet and instant to scan. */
+.perm-row {
+  animation: perm-row-in 220ms ease-out both;
+  border-top: 1px solid color-mix(in oklab, var(--ui-border) 50%, transparent);
 }
-@keyframes perm-cell-in {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: none; }
+.perm-row:first-child { border-top: 0; }
+@keyframes perm-row-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-/* View / Edit chips replace the old native checkboxes: pill off, accent when granted. */
-.perm-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  cursor: pointer;
-  user-select: none;
-  border-radius: 9999px;
-  border: 1px solid var(--ui-border);
-  padding: 0.125rem 0.5rem;
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--ui-text-muted);
-  background: transparent;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
-}
-.perm-chip:hover {
-  border-color: var(--ui-primary);
-  color: var(--ui-text);
-  transform: translateY(-1px);
-}
-.perm-chip-on {
-  border-color: color-mix(in oklab, var(--ui-primary) 45%, transparent);
-  background: color-mix(in oklab, var(--ui-primary) 14%, transparent);
-  color: var(--ui-primary);
-}
-.perm-chip-on:hover { color: var(--ui-primary); }
+/* A page with View off dims its label - the switch position already tells the state,
+   the dim just keeps the eye from hunting. */
+.perm-row-dim span:first-child { color: var(--ui-text-dimmed); }
 
-/* Edit chips go SOLID when granted - a page you can change reads stronger than one
-   you can merely look at. Contrast color keeps the glyph legible on any accent. */
-.perm-chip.perm-chip-edit.perm-chip-on {
-  border-color: transparent;
-  background: var(--ui-primary);
-  color: var(--ui-text-inverted);
-}
-.perm-chip.perm-chip-edit.perm-chip-on:hover { color: var(--ui-text-inverted); }
+/* Edit switches stay quiet when the row can only be viewed. */
+.perm-table { background: var(--ui-bg-elevated); }
 
-/* The check glyph pops in when a chip flips on (re-created via :key, so the animation
-   replays on every toggle and never lingers). */
-.perm-chip-check {
-  animation: perm-chip-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-@keyframes perm-chip-pop {
-  from { opacity: 0; transform: scale(0.4); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-/* Live stat pill in the header counts with a small fade when the value changes. */
-.perm-stat { transition: background-color 160ms ease; }
-
-/* Section headers: quiet dividers that structure the 11 keys like the sidebar does. */
-.perm-section-head span:first-child { letter-spacing: 0.08em; }
-
-/* A cell whose key holds WRITE gets a hairline accent ring + slightly lifted surface,
-   so "this user can edit here" is visible without reading every chip. */
-.perm-cell:hover {
-  border-color: color-mix(in oklab, var(--ui-primary) 30%, transparent);
-  background: color-mix(in oklab, var(--ui-primary) 5%, var(--ui-bg-elevated));
-}
-.perm-cell-write {
-  border-color: color-mix(in oklab, var(--ui-primary) 35%, transparent);
-  background: color-mix(in oklab, var(--ui-primary) 7%, transparent);
-}
-.perm-cell-write:hover {
-  background: color-mix(in oklab, var(--ui-primary) 11%, transparent);
-}
-
-/* Keyboard focus stays visible on the hidden-checkbox chips. */
-.perm-chip:focus-within {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: 2px;
-}
+.perm-admin-card { animation: perm-row-in 220ms ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .perm-cell { animation: none; opacity: 1; }
-  .perm-chip, .perm-chip:hover { transition: none; transform: none; }
-  .perm-chip-check { animation: none; }
+  .perm-row, .perm-admin-card { animation: none; }
 }
 </style>
