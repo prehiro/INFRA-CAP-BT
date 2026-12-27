@@ -1250,9 +1250,10 @@ onMounted(() => {
 
 .perm-admin-card { animation: perm-row-in 220ms ease-out both; }
 
-/* Header shield badge: pops in once with a spring overshoot, emits a single accent
-   ripple, and settles - one quiet gesture, no looping (no blinking). */
-.perm-shield-icon {
+/* Header shield badge: the BADGE pops in once with a spring overshoot and emits a
+   single accent ripple (effects 1 + 2, kept as-is). The ICON then bobs forever in
+   a slow 3s breath - tiny 2px lift, looping (HIRO swapped the hover nudge for this). */
+.perm-shield-badge {
   animation: perm-shield-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms both;
 }
 @keyframes perm-shield-pop {
@@ -1267,12 +1268,12 @@ onMounted(() => {
   from { opacity: 0.8; transform: scale(0.72); }
   to { opacity: 0; transform: scale(1.5); }
 }
-.perm-shield-badge:hover .perm-shield-icon {
-  animation: perm-shield-check-nudge 500ms ease-out;
+.perm-shield-icon {
+  animation: perm-shield-bob 3s ease-in-out 600ms infinite;
 }
-@keyframes perm-shield-check-nudge {
-  0%, 100% { transform: scale(1) rotate(0deg); }
-  45% { transform: scale(1.12) rotate(4deg); }
+@keyframes perm-shield-bob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2px) scale(1.04); }
 }
 
 /* Toggle hover: the switch grows slightly and gains a soft accent halo. Disabled
@@ -1291,7 +1292,7 @@ onMounted(() => {
     transition: none;
     transform: none;
   }
-  .perm-shield-icon, .perm-shield-ripple, .perm-shield-badge:hover .perm-shield-icon {
+  .perm-shield-badge, .perm-shield-icon, .perm-shield-ripple {
     animation: none;
   }
 }
