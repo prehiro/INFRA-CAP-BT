@@ -555,7 +555,8 @@ function openAddRack(x = 0.5, y = 0.5) {
 }
 function openEditRack(rack: NetworkRackSummary) {
   if (!isAdmin.value || busy.value) return
-  showRackDetails.value = false
+  // Keep the details modal open BEHIND the editor (stacked modals): cancelling the edit
+  // returns to the rack the user came from instead of dumping them on the floor map.
   editingRackId.value = rack.id
   Object.assign(rackDraft, { name: rack.name, x: rack.x, y: rack.y, sizeU: rack.sizeU ?? 42 })
   rackError.value = ''; showRackEditor.value = true
