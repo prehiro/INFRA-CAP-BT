@@ -216,13 +216,18 @@ public class UsersController : ControllerBase
             : StaffPermissions();
 
     /// <summary>
-    /// Manager default (HIRO, 2026-12-27): edit Networks (Access Point + Rack), edit UPS,
-    /// edit SATO printers, and read-only Log Audit. No register/logbook write grants -
-    /// the manager's job here is the network and device fleet, not data entry.
+    /// Manager default (HIRO, 2026-12-27, extended same day): full edit on the four
+    /// registers (PC Ledger + Standby/Dispose, Factory PC, CCTV Access Log, Handover Log),
+    /// plus Networks (Access Point + Rack), UPS, SATO printers, and read-only Log Audit.
+    /// Still no data_import or user_mgmt.
     /// </summary>
     private static IEnumerable<(string Key, bool Write)> ManagerPermissions() =>
     [
         (PermissionKeys.Dashboard, false),
+        (PermissionKeys.PcLedger, true),
+        (PermissionKeys.FactoryPc, true),
+        (PermissionKeys.CctvLog, true),
+        (PermissionKeys.HandoverLog, true),
         (PermissionKeys.Network, true),
         (PermissionKeys.Ups, true),
         (PermissionKeys.Sato, true),
