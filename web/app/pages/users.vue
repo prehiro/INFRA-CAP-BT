@@ -841,7 +841,7 @@ onMounted(() => {
            targets are read-only: their access is implicit and lives outside the table. -->
       <UModal
         v-model:open="permOpen"
-        :ui="{ content: 'sm:max-w-md perm-modal-shell', body: 'p-0', footer: 'p-0 border-t border-default/70' }"
+        :ui="{ content: 'sm:max-w-2xl perm-modal-shell', body: 'p-0', footer: 'p-0 border-t border-default/70' }"
       >
         <template #content>
           <div class="perm-modal overflow-hidden rounded-xl">
@@ -897,11 +897,11 @@ onMounted(() => {
                 <div
                   v-for="({ key, label }, idx) in PERMISSION_LABELS"
                   :key="key"
-                  class="perm-cell flex items-center justify-between gap-2 rounded-lg bg-elevated/60 px-3 py-2"
+                  class="perm-cell flex flex-col gap-1 rounded-lg bg-elevated/60 px-3 py-2"
                   :style="{ animationDelay: `${idx * 26}ms` }"
                 >
-                  <span class="min-w-0 truncate text-xs font-medium text-default" :title="label">{{ label }}</span>
-                  <div class="flex shrink-0 items-center gap-1">
+                  <span class="w-full text-xs font-medium text-default">{{ label }}</span>
+                  <div class="flex items-center gap-1">
                     <label
                       class="perm-chip"
                       :class="{ 'perm-chip-on': permDraft[key]?.view }"
