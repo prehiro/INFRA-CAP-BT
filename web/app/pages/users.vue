@@ -24,30 +24,6 @@ const PERMISSION_LABELS: { key: string; label: string }[] = [
   { key: 'audit_log', label: 'Log Audit' },
   { key: 'user_mgmt', label: 'User Management' }
 ]
-// UI grouping for the redesigned modal: sections give the 11 keys a scannable structure
-// that matches the sidebar's mental model. flatIndex keeps the staggered entrance delay
-// continuous across sections. Single-item and odd-tail sections render their last cell
-// full-width so the 2-column grid never shows a hole.
-const PERM_SECTIONS = (() => {
-  const defs: { title: string; keys: string[] }[] = [
-    { title: 'Overview', keys: ['dashboard'] },
-    { title: 'Registers & Log Books', keys: ['pc_ledger', 'factory_pc', 'cctv_log', 'handover_log', 'data_import'] },
-    { title: 'Device Fleet', keys: ['network', 'ups', 'sato'] },
-    { title: 'Administration', keys: ['audit_log', 'user_mgmt'] }
-  ]
-  const sections: { title: string; cells: { key: string; label: string }[]; oddTail: boolean; offset: number }[] = []
-  let flat = 0
-  for (const d of defs) {
-    sections.push({
-      title: d.title,
-      cells: d.keys.map(key => ({ key, label: PERMISSION_LABELS.find(l => l.key === key)!.label })),
-      oddTail: d.keys.length % 2 === 1,
-      offset: flat
-    })
-    flat += d.keys.length
-  }
-  return sections
-})()
 const permUser = ref<User | null>(null)
 // UModal's v-model:open wants a boolean; permUser doubles as the open state so the modal
 // closes itself when the save succeeds (permUser = null) exactly like the edit dialog.
