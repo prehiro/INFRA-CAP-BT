@@ -78,7 +78,7 @@ function isLegacyDefault(c: ThemeChoice): boolean {
 function readRawCookie(): string | null {
   if (import.meta.server) return null
   const match = document.cookie.match(new RegExp(`(?:^|; )${COOKIE}=([^;]*)`))
-  return match ? match[1] : null
+  return match?.[1] ?? null
 }
 
 function writeRawCookie(value: string) {

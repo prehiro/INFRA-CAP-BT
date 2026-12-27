@@ -16,7 +16,20 @@
     - IIS already denies .config through requestFiltering - do NOT re-add it.
 -->
 <configuration>
+  <!--
+    PERFORMANCE (2026-12-27):
+    - urlCompression: gzip for static (JS/CSS) and dynamic responses. IIS static
+      compression is on by default but dynamic is not; being explicit here makes
+      the bundle transfer smaller regardless of server defaults.
+    - The <location path="_nuxt"> block caches the hashed build assets for one
+      year: every deploy ships new hashed filenames, so a long max-age is safe.
+      index.html is NOT in _nuxt and stays uncached, so users always pick up a
+      new deploy's index.html immediately.
+    Keep both minimal - no duplicate mimeMap, no handler mappings (see 500.19
+    warning above).
+  -->
   <system.webServer>
+    <urlCompression doStaticCompression="true" doDynamicCompression="true" />
     <rewrite>
       <rules>
         <rule name="Static files" stopProcessing="true">
@@ -50,4 +63,14 @@
       </requestFiltering>
     </security>
   </system.webServer>
+
+  <!-- Hashed build assets: immutable for a year. location-scoped so the rule
+       cannot leak to index.html or other app-level static files. -->
+  <location path="_nuxt">
+    <system.webServer>
+      <staticContent>
+        <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="365.00:00:00" />
+      </staticContent>
+    </system.webServer>
+  </location>
 </configuration>

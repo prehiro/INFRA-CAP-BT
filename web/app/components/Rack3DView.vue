@@ -2336,8 +2336,8 @@ onMounted(async () => {
 
     document.querySelectorAll('.cam-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-cam')
-        const preset = presets[key]
+        const key = btn.getAttribute('data-cam') as keyof typeof presets | null
+        const preset = key ? presets[key] : undefined
         if (!preset) return
 
         if ((key === 'ports' || key === 'ups') && !isDoorOpen) {

@@ -97,7 +97,8 @@ export default defineNuxtConfig({
   // sits at the same origin (/INFRA-CAP-api) and no proxy is involved.
   vite: {
     server: {
-      port: 3000,
+      // (port removed: the key is not part of Nuxt 4.5's server schema and was ignored -
+      //  3000 is already the default. vue-tsc flagged it.)
       proxy: process.env.NUXT_API_PROXY_TARGET
         ? { '/api': { target: process.env.NUXT_API_PROXY_TARGET, changeOrigin: true } }
         : undefined

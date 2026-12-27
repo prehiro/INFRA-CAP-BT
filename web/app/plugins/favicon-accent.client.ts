@@ -57,7 +57,7 @@ export default defineNuxtPlugin(() => {
     ctx.clearRect(0, 0, 1, 1)
     ctx.fillRect(0, 0, 1, 1)
     const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
-    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')
+    return '#' + [r, g, b].map((v) => (v ?? 0).toString(16).padStart(2, '0')).join('')
   }
 
   /** One fetch of the shipped glyph; the accent is substituted into that markup. */

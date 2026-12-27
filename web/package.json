@@ -7,6 +7,7 @@
     "build": "nuxt build",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
+    "typecheck": "nuxt typecheck",
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
@@ -39,6 +40,9 @@
     "@iconify-json/ri": "1.2.10",
     "@iconify-json/streamline-flex": "^1.2.3",
     "@iconify-json/tabler": "1.2.42",
-    "@types/three": "^0.180.0"
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.180.0",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.4.5"
   }
 }

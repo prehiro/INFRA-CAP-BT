@@ -24,11 +24,6 @@ type UpsSortKey = 'no' | 'brand' | 'model' | 'serialNumber' | 'location' | 'asse
 const sortKey = ref<UpsSortKey>('no')
 const sortDir = ref<'asc' | 'desc'>('asc')
 
-const showEditor = ref(false)
-const editingId = ref<number | null>(null)
-const formError = ref('')
-const draft = reactive<UpsInput>({ brand: '', model: '', serialNumber: '', location: '', assetType: ASSET_FIXED })
-
 /**
  * The two asset classifications, in the order the form offers them. Kept as constants so the radio
  * group, the empty-draft default and the details dialog cannot drift apart on the spelling.
@@ -39,6 +34,12 @@ const ASSET_TYPES = [
   { value: ASSET_FIXED, label: 'Fixed Asset', hint: 'Capitalised and tracked in the asset register', icon: 'i-lucide-landmark' },
   { value: ASSET_NON_FIXED, label: 'Non Fixed Asset', hint: 'Expensed or consumed, not capitalised', icon: 'i-lucide-receipt' }
 ] as const
+
+const showEditor = ref(false)
+const editingId = ref<number | null>(null)
+const formError = ref('')
+const draft = reactive<UpsInput>({ brand: '', model: '', serialNumber: '', location: '', assetType: ASSET_FIXED })
+
 
 /**
  * Brand and Model are typed by hand today, and the register already holds 20 units from the same

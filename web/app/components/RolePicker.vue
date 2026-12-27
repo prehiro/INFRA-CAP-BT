@@ -29,16 +29,14 @@ import type { Role } from '~/types'
 const props = withDefaults(defineProps<{
   modelValue?: number[]
   roles: Role[]
+  /** Iteration 7: a delegated (non-Admin-role) editor cannot change roles - server-enforced. */
   disabled?: boolean
   /** Highlights every card and shows the error text, used for the "pick one" validation. */
   invalid?: boolean
-  /** Iteration 7: a delegated (non-Admin-role) editor cannot change roles - server-enforced. */
-  disabled?: boolean
 }>(), {
   modelValue: () => [],
   disabled: false,
-  invalid: false,
-  disabled: false
+  invalid: false
 })
 
 const emit = defineEmits<{ 'update:modelValue': [number[]] }>()

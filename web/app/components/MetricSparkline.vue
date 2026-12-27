@@ -133,7 +133,7 @@ function smoothPath(pts: Array<[number, number]>): Path2D {
     slope[i] = (pts[i + 1][1] - pts[i][1]) / h[i]
   }
 
-  const tangent: number[] = [slope[0]]
+  const tangent: number[] = [slope[0]!]
   for (let i = 1; i < n - 1; i++) {
     const a = slope[i - 1]
     const b = slope[i]
@@ -145,11 +145,11 @@ function smoothPath(pts: Array<[number, number]>): Path2D {
       tangent[i] = (w1 + w2) / (w1 / a + w2 / b)
     }
   }
-  tangent[n - 1] = slope[n - 2]
+  tangent[n - 1] = slope[n - 2]!
 
   for (let i = 0; i < n - 1; i++) {
-    const [x0, y0] = pts[i]
-    const [x1, y1] = pts[i + 1]
+    const [x0, y0] = pts[i]!
+    const [x1, y1] = pts[i + 1]!
     const third = h[i] / 3
     p.bezierCurveTo(x0 + third, y0 + tangent[i] * third, x1 - third, y1 - tangent[i + 1] * third, x1, y1)
   }

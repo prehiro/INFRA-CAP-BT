@@ -48,11 +48,11 @@ function openPermissions(u: User) {
 
 /** Checking Edit auto-enables View; unchecking View drops Edit with it. */
 function onViewToggle(key: string) {
-  const d = permDraft.value[key]
+  const d = permDraft.value[key]; if (!d) return
   if (!d.view && d.write) d.write = false
 }
 function onWriteToggle(key: string) {
-  const d = permDraft.value[key]
+  const d = permDraft.value[key]; if (!d) return
   if (d.write) d.view = true
 }
 
@@ -350,8 +350,10 @@ function initialsOf(u: User): string {
   const src = (u.fullName || u.username || '').trim()
   const parts = src.split(/\s+/).filter(Boolean)
   if (!parts.length) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  const first = parts[0] ?? '?'
+  const last = parts[parts.length - 1] ?? first
+  if (parts.length === 1) return first.slice(0, 2).toUpperCase()
+  return (first[0] + last[0]).toUpperCase()
 }
 
 function fmtDate(v: string): string {

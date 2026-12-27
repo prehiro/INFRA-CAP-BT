@@ -1487,13 +1487,8 @@ async function exportExcel() {
                         <span :class="modelValue === item.value ? 'text-primary' : 'text-muted'">{{ item.label }}</span>
                       </template>
                     </URadioGroup>
-                    <UInput
-                      v-else-if="key === 'tanggal'"
-                      v-model="form[key]"
-                      type="date"
-                      class="w-full"
-                      :ui="{ base: 'h-9' }"
-                    />
+                    <!-- (removed dead date-input branch: FORM_SECTIONS has no 'tanggal' field,
+                         so the branch was unreachable; vue-tsc flagged the no-overlap comparison) -->
                     <SuggestInput
                       v-else-if="!editingId && (key === 'pic' || key === 'email')"
                       v-model="form[key]"

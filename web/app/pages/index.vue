@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { EntityMeta } from '~/types'
 /**
  * Dashboard landing page.
  *
@@ -39,7 +40,7 @@
  */
 const token = useToken()
 
-const authHeaders = computed(() => (token.value ? { Authorization: `Bearer ${token.value}` } : {}))
+const authHeaders = computed<Record<string, string>>(() => (token.value ? { Authorization: `Bearer ${token.value}` } : {}))
 
 // Deliberately NOT awaited. Four awaits in a row made the dashboard's own requests run one after
 // another, so every card after the first paid for the one before it. useFetch starts the request the
