@@ -24,6 +24,30 @@ const PERMISSION_LABELS: { key: string; label: string }[] = [
   { key: 'audit_log', label: 'Log Audit' },
   { key: 'user_mgmt', label: 'User Management' }
 ]
+// UI grouping for the redesigned modal: sections give the 11 keys a scannable structure
+// that matches the sidebar's mental model. flatIndex keeps the staggered entrance delay
+// continuous across sections. Single-item and odd-tail sections render their last cell
+// full-width so the 2-column grid never shows a hole.
+const PERM_SECTIONS = (() => {
+  const defs: { title: string; keys: string[] }[] = [
+    { title: 'Overview', keys: ['dashboard'] },
+    { title: 'Registers & Log Books', keys: ['pc_ledger', 'factory_pc', 'cctv_log', 'handover_log', 'data_import'] },
+    { title: 'Device Fleet', keys: ['network', 'ups', 'sato'] },
+    { title: 'Administration', keys: ['audit_log', 'user_mgmt'] }
+  ]
+  const sections: { title: string; cells: { key: string; label: string }[]; oddTail: boolean; offset: number }[] = []
+  let flat = 0
+  for (const d of defs) {
+    sections.push({
+      title: d.title,
+      cells: d.keys.map(key => ({ key, label: PERMISSION_LABELS.find(l => l.key === key)!.label })),
+      oddTail: d.keys.length % 2 === 1,
+      offset: flat
+    })
+    flat += d.keys.length
+  }
+  return sections
+})()
 const permUser = ref<User | null>(null)
 // UModal's v-model:open wants a boolean; permUser doubles as the open state so the modal
 // closes itself when the save succeeds (permUser = null) exactly like the edit dialog.
@@ -873,6 +897,16 @@ onMounted(() => {
                 </div>
               </div>
 
+              <!-- Live access meter: fraction of pages this user can see, animates on every toggle. -->
+              <div v-if="!permTargetIsAdmin" class="relative mt-4">
+                <div class="h-1 w-full overflow-hidden rounded-full bg-elevated">
+                  <div
+                    class="perm-meter h-full rounded-full bg-primary transition-all duration-300 ease-out"
+                    :style="{ width: `${(permViewCount / PERMISSION_LABELS.length) * 100}%` }"
+                  />
+                </div>
+              </div>
+
               <p v-if="permError" class="relative mt-4 rounded-md bg-error/10 px-3 py-2 text-sm text-error">
                 {{ permError }}
               </p>
@@ -891,14 +925,23 @@ onMounted(() => {
               </div>
             </div>
 
-            <!-- Matrix: 11 compact cells in a 2-column grid. No scroll, staggered entrance. -->
+            <!-- Matrix: sectioned 2-column grid, staggered entrance, no scroll. -->
             <div v-else class="relative px-6">
-              <div class="perm-grid grid grid-cols-2 gap-1.5">
+              <div v-for="sec in PERM_SECTIONS" :key="sec.title" class="perm-section mb-3 last:mb-0">
+                <div class="perm-section-head mb-1 flex items-center gap-2">
+                  <span class="text-[10px] font-semibold uppercase tracking-widest text-muted">{{ sec.title }}</span>
+                  <span class="h-px flex-1 bg-default/10" />
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
                 <div
-                  v-for="({ key, label }, idx) in PERMISSION_LABELS"
+                  v-for="({ key, label }, idx) in sec.cells"
                   :key="key"
-                  class="perm-cell flex flex-col gap-1 rounded-lg bg-elevated/60 px-3 py-2"
-                  :style="{ animationDelay: `${idx * 26}ms` }"
+                  class="perm-cell flex flex-col gap-1 rounded-lg border border-transparent bg-elevated/60 px-3 py-2 transition-colors duration-150"
+                  :class="{
+                    'perm-cell-write': permDraft[key]?.write,
+                    'col-span-2': sec.oddTail && idx === sec.cells.length - 1
+                  }"
+                  :style="{ animationDelay: `${(sec.offset + idx) * 26}ms` }"
                 >
                   <span class="w-full text-xs font-medium text-default">{{ label }}</span>
                   <div class="flex items-center gap-1">
@@ -930,7 +973,7 @@ onMounted(() => {
                       View
                     </label>
                     <label
-                      class="perm-chip"
+                      class="perm-chip perm-chip-edit"
                       :class="{ 'perm-chip-on': permDraft[key]?.write }"
                       :title="`Edit ${label}`"
                     >
@@ -957,6 +1000,7 @@ onMounted(() => {
                       Edit
                     </label>
                   </div>
+                </div>
                 </div>
               </div>
             </div>
@@ -1268,6 +1312,15 @@ onMounted(() => {
 }
 .perm-chip-on:hover { color: var(--ui-primary); }
 
+/* Edit chips go SOLID when granted - a page you can change reads stronger than one
+   you can merely look at. Contrast color keeps the glyph legible on any accent. */
+.perm-chip.perm-chip-edit.perm-chip-on {
+  border-color: transparent;
+  background: var(--ui-primary);
+  color: var(--ui-text-inverted);
+}
+.perm-chip.perm-chip-edit.perm-chip-on:hover { color: var(--ui-text-inverted); }
+
 /* The check glyph pops in when a chip flips on (re-created via :key, so the animation
    replays on every toggle and never lingers). */
 .perm-chip-check {
@@ -1280,6 +1333,23 @@ onMounted(() => {
 
 /* Live stat pill in the header counts with a small fade when the value changes. */
 .perm-stat { transition: background-color 160ms ease; }
+
+/* Section headers: quiet dividers that structure the 11 keys like the sidebar does. */
+.perm-section-head span:first-child { letter-spacing: 0.08em; }
+
+/* A cell whose key holds WRITE gets a hairline accent ring + slightly lifted surface,
+   so "this user can edit here" is visible without reading every chip. */
+.perm-cell:hover {
+  border-color: color-mix(in oklab, var(--ui-primary) 30%, transparent);
+  background: color-mix(in oklab, var(--ui-primary) 5%, var(--ui-bg-elevated));
+}
+.perm-cell-write {
+  border-color: color-mix(in oklab, var(--ui-primary) 35%, transparent);
+  background: color-mix(in oklab, var(--ui-primary) 7%, transparent);
+}
+.perm-cell-write:hover {
+  background: color-mix(in oklab, var(--ui-primary) 11%, transparent);
+}
 
 /* Keyboard focus stays visible on the hidden-checkbox chips. */
 .perm-chip:focus-within {
