@@ -1249,7 +1249,21 @@ onMounted(() => {
 
 .perm-admin-card { animation: perm-row-in 220ms ease-out both; }
 
+/* Toggle hover: the switch grows slightly and gains a soft accent halo. Disabled
+   switches stay inert (they already show cursor-not-allowed). */
+.perm-table [role=switch] {
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.perm-table [role=switch]:hover:not(:disabled) {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--ui-primary) 18%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .perm-row, .perm-admin-card { animation: none; }
+  .perm-table [role=switch], .perm-table [role=switch]:hover:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
 }
 </style>
