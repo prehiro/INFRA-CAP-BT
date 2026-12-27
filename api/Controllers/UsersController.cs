@@ -81,7 +81,7 @@ public class UsersController : ControllerBase
         // Seeded AFTER the first SaveChanges because the rows need the generated user.Id.
         if (!roles.Any(r => r.Name == "Admin"))
         {
-            _db.UserPermissions.AddRange(DefaultPermissions()
+            _db.UserPermissions.AddRange(DefaultPermissions(roles.Select(r => r.Name))
                 .Select(k => new Api.Domain.UserPermission { UserId = user.Id, PermissionKey = k.Key, CanWrite = k.Write }));
             await _db.SaveChangesAsync();
         }
@@ -210,7 +210,26 @@ public class UsersController : ControllerBase
     /// seed exactly (registers write, support pages read, dashboard read, nothing admin-area).
     /// Keep the two in sync deliberately: the migration seeds ONCE, this seeds EVERY new user.
     /// </summary>
-    private static IEnumerable<(string Key, bool Write)> DefaultPermissions() =>
+    private static IEnumerable<(string Key, bool Write)> DefaultPermissions(IEnumerable<string> roleNames) =>
+        roleNames.Contains("Manager", StringComparer.OrdinalIgnoreCase)
+            ? ManagerPermissions()
+            : StaffPermissions();
+
+    /// <summary>
+    /// Manager default (HIRO, 2026-12-27): edit Networks (Access Point + Rack), edit UPS,
+    /// edit SATO printers, and read-only Log Audit. No register/logbook write grants -
+    /// the manager's job here is the network and device fleet, not data entry.
+    /// </summary>
+    private static IEnumerable<(string Key, bool Write)> ManagerPermissions() =>
+    [
+        (PermissionKeys.Dashboard, false),
+        (PermissionKeys.Network, true),
+        (PermissionKeys.Ups, true),
+        (PermissionKeys.Sato, true),
+        (PermissionKeys.AuditLog, false),
+    ];
+
+    private static IEnumerable<(string Key, bool Write)> StaffPermissions() =>
     [
         (PermissionKeys.Dashboard, false),
         (PermissionKeys.PcLedger, true),
