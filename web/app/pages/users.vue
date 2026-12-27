@@ -876,8 +876,9 @@ onMounted(() => {
                 class="pointer-events-none absolute -right-16 -top-24 size-48 rounded-full bg-primary/15 blur-3xl"
               />
               <div class="relative flex items-start gap-4">
-                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 ring-1 ring-inset ring-primary/25">
-                  <UIcon name="i-lucide-shield-check" class="size-5 text-primary" />
+                <span class="perm-shield-badge relative grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 ring-1 ring-inset ring-primary/25">
+                  <UIcon name="i-lucide-shield-check" class="perm-shield-icon size-5 text-primary" />
+                  <span aria-hidden="true" class="perm-shield-ripple pointer-events-none absolute inset-0 rounded-full" />
                 </span>
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center justify-between gap-3">
@@ -1249,6 +1250,31 @@ onMounted(() => {
 
 .perm-admin-card { animation: perm-row-in 220ms ease-out both; }
 
+/* Header shield badge: pops in once with a spring overshoot, emits a single accent
+   ripple, and settles - one quiet gesture, no looping (no blinking). */
+.perm-shield-icon {
+  animation: perm-shield-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms both;
+}
+@keyframes perm-shield-pop {
+  from { opacity: 0; transform: scale(0.3) rotate(-12deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.perm-shield-ripple {
+  border: 1px solid color-mix(in oklab, var(--ui-primary) 45%, transparent);
+  animation: perm-shield-ripple 700ms ease-out 120ms both;
+}
+@keyframes perm-shield-ripple {
+  from { opacity: 0.8; transform: scale(0.72); }
+  to { opacity: 0; transform: scale(1.5); }
+}
+.perm-shield-badge:hover .perm-shield-icon {
+  animation: perm-shield-check-nudge 500ms ease-out;
+}
+@keyframes perm-shield-check-nudge {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  45% { transform: scale(1.12) rotate(4deg); }
+}
+
 /* Toggle hover: the switch grows slightly and gains a soft accent halo. Disabled
    switches stay inert (they already show cursor-not-allowed). */
 .perm-table [role=switch] {
@@ -1264,6 +1290,9 @@ onMounted(() => {
   .perm-table [role=switch], .perm-table [role=switch]:hover:not(:disabled) {
     transition: none;
     transform: none;
+  }
+  .perm-shield-icon, .perm-shield-ripple, .perm-shield-badge:hover .perm-shield-icon {
+    animation: none;
   }
 }
 </style>
