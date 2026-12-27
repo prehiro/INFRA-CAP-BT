@@ -1,0 +1,11 @@
+<template>
+  <!-- Iconify lucide:user-plus, embedded for the offline build. Class save-icon on purpose:
+       main.css targets [data-slot='leadingIcon'], .save-icon for the approved record-save-confirm
+       hover/focus animation, so the create button inherits the same motion as Save changes. -->
+  <svg class="save-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <line x1="19" x2="19" y1="8" y2="14" />
+    <line x1="22" x2="16" y1="11" y2="11" />
+  </svg>
+</template>

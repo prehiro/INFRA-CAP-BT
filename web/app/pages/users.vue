@@ -414,7 +414,7 @@ onMounted(() => {
                 />
                 <!-- Iteration 7: creating an account assigns a role and role assignment is Admin-role-only
              server-side, so the button follows the ACTOR's role, not the user_mgmt write claim. -->
-                <UButton v-if="isAdmin" icon="i-lucide-plus" label="Add User" class="record-add-hover" @click="openCreate" />
+                <UButton v-if="isAdmin" icon="i-lucide-user-plus" label="Add User" class="record-add-hover" @click="openCreate" />
               </div>
             </div>
           </div>
@@ -763,6 +763,7 @@ onMounted(() => {
               <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" @click="modalOpen = false" />
               <UButton type="submit" class="record-save-hover" :loading="saving" :label="editing ? 'Save changes' : 'Create user'">
                 <template v-if="editing" #leading><SaveIcon /></template>
+                <template v-else #leading><UserPlusIcon /></template>
               </UButton>
             </div>
           </UForm>
