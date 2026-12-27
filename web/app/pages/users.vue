@@ -59,6 +59,10 @@ function onWriteToggle(key: string) {
 const permTargetIsAdmin = computed(() =>
   !!permUser.value?.roles.some(r => r.name === 'Admin'))
 
+// Live matrix stats for the redesigned modal header/footer.
+const permViewCount = computed(() => Object.values(permDraft.value).filter(d => d.view).length)
+const permWriteCount = computed(() => Object.values(permDraft.value).filter(d => d.write).length)
+
 async function savePermissions() {
   if (!permUser.value) return
   permSaving.value = true
@@ -837,11 +841,12 @@ onMounted(() => {
            targets are read-only: their access is implicit and lives outside the table. -->
       <UModal
         v-model:open="permOpen"
-        :ui="{ content: 'sm:max-w-md', body: 'p-0', footer: 'p-0 border-t border-default/70' }"
+        :ui="{ content: 'sm:max-w-md perm-modal-shell', body: 'p-0', footer: 'p-0 border-t border-default/70' }"
       >
         <template #content>
-          <div class="overflow-hidden rounded-xl">
-            <div class="relative overflow-hidden px-6 pb-5 pt-6">
+          <div class="perm-modal overflow-hidden rounded-xl">
+            <!-- Header: badge + title + live stats. English only. -->
+            <div class="relative overflow-hidden px-6 pb-4 pt-6">
               <div
                 aria-hidden="true"
                 class="pointer-events-none absolute -right-16 -top-24 size-48 rounded-full bg-primary/15 blur-3xl"
@@ -851,11 +856,19 @@ onMounted(() => {
                   <UIcon name="i-lucide-shield-check" class="size-5 text-primary" />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <h2 class="text-base font-semibold text-default">Page permissions</h2>
+                  <div class="flex items-center justify-between gap-3">
+                    <h2 class="text-base font-semibold text-default">Page permissions</h2>
+                    <span
+                      v-if="!permTargetIsAdmin"
+                      class="perm-stat shrink-0 rounded-full bg-elevated px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-muted"
+                    >
+                      {{ permViewCount }}/{{ PERMISSION_LABELS.length }} · {{ permWriteCount }} editable
+                    </span>
+                  </div>
                   <p class="mt-1 text-sm text-muted">
                     {{ permTargetIsAdmin
-                      ? 'Admin memiliki akses penuh secara implisit - tidak diatur lewat matriks ini.'
-                      : 'View membuka halaman, Edit mengizinkan perubahan. Data dashboard tetap terlihat untuk semua user.' }}
+                      ? 'Admins have implicit full access and are not managed through this matrix.'
+                      : 'View opens the page, Edit allows changes. Dashboard data stays visible to every signed-in user.' }}
                   </p>
                 </div>
               </div>
@@ -863,35 +876,84 @@ onMounted(() => {
               <p v-if="permError" class="relative mt-4 rounded-md bg-error/10 px-3 py-2 text-sm text-error">
                 {{ permError }}
               </p>
+            </div>
 
-              <div v-if="permTargetIsAdmin" class="relative mt-5 rounded-xl bg-elevated/60 px-5 py-4 text-sm text-muted">
-                {{ permUser?.username }} · Full access
+            <!-- Admin target: implicit full access, nothing to edit. -->
+            <div v-if="permTargetIsAdmin" class="relative px-6 pb-6">
+              <div class="perm-cell flex items-center gap-3 rounded-xl bg-elevated/60 px-5 py-4">
+                <span class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                </span>
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-default">{{ permUser?.username }} · Full access</p>
+                  <p class="mt-0.5 text-xs text-muted">Every page, every write — granted by the Admin role itself.</p>
+                </div>
               </div>
+            </div>
 
-              <div v-else class="relative mt-5 flex max-h-80 flex-col gap-0.5 overflow-y-auto rounded-xl bg-elevated/60 px-3 py-3">
+            <!-- Matrix: 11 compact cells in a 2-column grid. No scroll, staggered entrance. -->
+            <div v-else class="relative px-6">
+              <div class="perm-grid grid grid-cols-2 gap-1.5">
                 <div
-                  v-for="{ key, label } in PERMISSION_LABELS"
+                  v-for="({ key, label }, idx) in PERMISSION_LABELS"
                   :key="key"
-                  class="flex items-center justify-between gap-4 rounded-md px-2 py-1.5 hover:bg-elevated"
+                  class="perm-cell flex items-center justify-between gap-2 rounded-lg bg-elevated/60 px-3 py-2"
+                  :style="{ animationDelay: `${idx * 26}ms` }"
                 >
-                  <span class="min-w-0 truncate text-sm text-default" :title="label">{{ label }}</span>
-                  <div class="flex shrink-0 items-center gap-4">
-                    <label class="flex cursor-pointer items-center gap-1.5 text-xs text-muted">
+                  <span class="min-w-0 truncate text-xs font-medium text-default" :title="label">{{ label }}</span>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <label
+                      class="perm-chip"
+                      :class="{ 'perm-chip-on': permDraft[key]?.view }"
+                      :title="`View ${label}`"
+                    >
                       <input
                         type="checkbox"
-                        class="accent-[var(--ui-primary)] size-3.5"
+                        class="sr-only"
                         :checked="permDraft[key]?.view"
                         @change="permDraft[key]!.view = ($event.target as HTMLInputElement).checked; onViewToggle(key)"
                       />
+                      <svg
+                        v-if="permDraft[key]?.view"
+                        :key="`v-${key}`"
+                        class="perm-chip-check"
+                        viewBox="0 0 24 24"
+                        width="10"
+                        height="10"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      ><path d="M20 6 9 17l-5-5" /></svg>
                       View
                     </label>
-                    <label class="flex cursor-pointer items-center gap-1.5 text-xs text-muted">
+                    <label
+                      class="perm-chip"
+                      :class="{ 'perm-chip-on': permDraft[key]?.write }"
+                      :title="`Edit ${label}`"
+                    >
                       <input
                         type="checkbox"
-                        class="accent-[var(--ui-primary)] size-3.5"
+                        class="sr-only"
                         :checked="permDraft[key]?.write"
                         @change="permDraft[key]!.write = ($event.target as HTMLInputElement).checked; onWriteToggle(key)"
                       />
+                      <svg
+                        v-if="permDraft[key]?.write"
+                        :key="`w-${key}`"
+                        class="perm-chip-check"
+                        viewBox="0 0 24 24"
+                        width="10"
+                        height="10"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      ><path d="M20 6 9 17l-5-5" /></svg>
                       Edit
                     </label>
                   </div>
@@ -899,17 +961,24 @@ onMounted(() => {
               </div>
             </div>
 
-            <div class="flex items-center justify-end gap-2 bg-elevated/40 px-6 py-4">
-              <UButton label="Cancel" color="neutral" variant="ghost" :disabled="permSaving" @click="permOpen = false" />
-              <UButton
-                v-if="!permTargetIsAdmin"
-                label="Save permissions"
-                class="record-save-hover"
-                :loading="permSaving"
-                @click="savePermissions"
-              >
-                <template #leading><SaveIcon /></template>
-              </UButton>
+            <!-- Footer: live summary left, actions right. -->
+            <div class="relative mt-4 flex items-center justify-between gap-3 bg-elevated/40 px-6 py-4">
+              <p v-if="!permTargetIsAdmin" class="text-xs tabular-nums text-muted">
+                {{ permViewCount }} of {{ PERMISSION_LABELS.length }} pages · {{ permWriteCount }} editable
+              </p>
+              <span v-else />
+              <div class="flex items-center gap-2">
+                <UButton label="Cancel" color="neutral" variant="ghost" :disabled="permSaving" @click="permOpen = false" />
+                <UButton
+                  v-if="!permTargetIsAdmin"
+                  label="Save permissions"
+                  class="record-save-hover"
+                  :loading="permSaving"
+                  @click="savePermissions"
+                >
+                  <template #leading><SaveIcon /></template>
+                </UButton>
+              </div>
             </div>
           </div>
         </template>
@@ -1153,5 +1222,74 @@ onMounted(() => {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ============================================================================================
+   PAGE PERMISSIONS MODAL (redesign 2026-12-27, HIRO): 2-column chip matrix, no scrollbar.
+   Plain <style> on purpose - UModal teleports its content to <body>, and this block is
+   already the dialog's unscoped motion home. Prefix everything with perm- so nothing leaks.
+   ============================================================================================ */
+
+/* Staggered entrance for the matrix cells (and the admin full-access card). */
+.perm-cell {
+  opacity: 0;
+  animation: perm-cell-in 300ms ease-out forwards;
+}
+@keyframes perm-cell-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* View / Edit chips replace the old native checkboxes: pill off, accent when granted. */
+.perm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 9999px;
+  border: 1px solid var(--ui-border);
+  padding: 0.125rem 0.5rem;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ui-text-muted);
+  background: transparent;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.perm-chip:hover {
+  border-color: var(--ui-primary);
+  color: var(--ui-text);
+  transform: translateY(-1px);
+}
+.perm-chip-on {
+  border-color: color-mix(in oklab, var(--ui-primary) 45%, transparent);
+  background: color-mix(in oklab, var(--ui-primary) 14%, transparent);
+  color: var(--ui-primary);
+}
+.perm-chip-on:hover { color: var(--ui-primary); }
+
+/* The check glyph pops in when a chip flips on (re-created via :key, so the animation
+   replays on every toggle and never lingers). */
+.perm-chip-check {
+  animation: perm-chip-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes perm-chip-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Live stat pill in the header counts with a small fade when the value changes. */
+.perm-stat { transition: background-color 160ms ease; }
+
+/* Keyboard focus stays visible on the hidden-checkbox chips. */
+.perm-chip:focus-within {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perm-cell { animation: none; opacity: 1; }
+  .perm-chip, .perm-chip:hover { transition: none; transform: none; }
+  .perm-chip-check { animation: none; }
 }
 </style>
