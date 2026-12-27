@@ -298,7 +298,7 @@ function warmAdminRegisters() {
     apiListRoles().catch(() => {})
   }
   const idle = () => {
-    if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 4000 })
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 4000 })
     else window.setTimeout(warm, 1200)
   }
   // The layout can mount before the session is restored from the stored token, so watch instead of

@@ -720,7 +720,7 @@ watch(visibleRows, (v) => {
   const pin = () => {
     // Read ALL layout offsets before writing transforms. Interleaving reads/writes forces
     // a full table layout per surviving row once the register grows to hundreds of rows.
-    const offsets = movers.map(el => before[el.dataset.id as string] - el.offsetTop)
+    const offsets = movers.map(el => before[el.dataset.id as string]! - el.offsetTop)
     movers.forEach((el, index) => {
       const dy = offsets[index] ?? 0
       lastDy.set(el, dy)
@@ -1037,7 +1037,7 @@ async function save() {
       }
       if (duplicate || ledgerDuplicate) {
         if (duplicate) formError.value = `S/N "${String(form.sn).trim()}" is already used by ${factoryPcConflictLabel(duplicate)}.`
-        else formError.value = `S/N "${String(form.sn).trim()}" is already used by ${pcLedgerConflictLabel(ledgerDuplicate, 'computer_sn')}.`
+        else formError.value = `S/N "${String(form.sn).trim()}" is already used by ${ledgerDuplicate ? pcLedgerConflictLabel(ledgerDuplicate, 'computer_sn') : 'a PC Ledger row'}.`
         if (moving) toast.add({ title: 'PC already registered', description: formError.value, color: 'error' })
         return
       }
@@ -1194,7 +1194,7 @@ async function exportExcel() {
               <USelect
                 v-model="filterChassis"
                 v-model:open="chassisOpen"
-                :content="{ onCloseAutoFocus: onSelectCloseAutoFocus, onPointerdown: onFilterOptionPointerDown }"
+                :content="({ onCloseAutoFocus: onSelectCloseAutoFocus, onPointerdown: onFilterOptionPointerDown } as any)"
                 :items="[{ label: 'All chassis', value: ALL }, ...chassisTypes.map(d => ({ label: d, value: d }))]"
                 class="fpc-filter-trigger w-40"
                 :ui="{ base: 'h-9 pointer-events-auto', item: 'fpc-filter-option-row' }"
@@ -1203,7 +1203,7 @@ async function exportExcel() {
               <USelect
                 v-model="filterStatus"
                 v-model:open="statusOpen"
-                :content="{ onCloseAutoFocus: onSelectCloseAutoFocus, onPointerdown: onFilterOptionPointerDown }"
+                :content="({ onCloseAutoFocus: onSelectCloseAutoFocus, onPointerdown: onFilterOptionPointerDown } as any)"
                 :items="[{ label: 'All statuses', value: ALL }, ...statuses.map(d => ({ label: d, value: d }))]"
                 class="fpc-filter-trigger w-64"
                 :ui="{ base: 'h-9 pointer-events-auto', item: 'fpc-filter-option-row' }"
@@ -1213,7 +1213,7 @@ async function exportExcel() {
                    persistent list with a live count, not a list of one-shot actions. -->
               <UPopover v-model:open="columnsOpen">
                 <UButton
-                  color="soft"
+                  :color="'soft' as any"
                   :label="`Columns (${visibleColumns.length}/${COLUMNS.length})`"
                   class="fpc-filter-trigger toolbar-line-hover pointer-events-auto"
                 >
@@ -1254,7 +1254,7 @@ async function exportExcel() {
                 </template>
               </UPopover>
               <UButton
-                color="soft"
+                :color="'soft' as any"
                 label="Excel"
                 :loading="exporting"
                 class="toolbar-line-hover toolbar-line-hover--excel"
@@ -1546,7 +1546,7 @@ async function exportExcel() {
                 <button type="button" class="shrink-0 text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary" :class="{ invisible: !editTransferStatus }" :disabled="!editTransferStatus" @click="editTransferStatus = ''">Clear</button>
               </fieldset>
               <div class="flex items-center gap-2">
-                <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" :disabled="saving" @click="showForm = false" />
+                <UButton :color="'red' as any" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" :disabled="saving" @click="showForm = false" />
                 <UButton color="primary" :class="[{ 'record-save-hover': editingId }, !editingId ? 'channel-add-hover' : '']" :label="editingId ? 'Save changes' : 'Add record'" :loading="saving" @click="save">
                   <template #leading><SaveIcon v-if="editingId" /><ChannelAddIcon v-else /></template>
                 </UButton>

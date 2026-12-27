@@ -288,7 +288,7 @@ function openUpload() {
   uploadError.value = ''
   showUpload.value = true
 }
-function openReplace(item: FloorMapSummary) {
+function openReplace(item: FloorMapSummary | FloorMapDetail) {
   if (!isAdmin.value || busy.value) return
   replacingId.value = item.id
   uploadName.value = item.name
@@ -493,7 +493,7 @@ const floorMenuItems = computed(() => {
   ]
 
   if (activeSummary.value) {
-    items[0].push({
+    items[0]!.push({
       label: 'Replace map image',
       icon: 'i-lucide-image-up',
       onSelect: () => openReplace(activeSummary.value!)
@@ -715,7 +715,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <h2 class="truncate text-base font-bold tracking-wide text-highlighted">BTCAP AP Map</h2>
-                <UBadge v-if="editMode" color="amber" variant="soft" size="xs" class="font-semibold">Editing</UBadge>
+                <UBadge v-if="editMode" :color="'amber' as any" variant="soft" size="xs" class="font-semibold">Editing</UBadge>
               </div>
               <p class="truncate text-xs text-muted">
                 {{ editMode ? 'Click plan to place AP · Drag markers to reposition' : 'Select a marker to inspect network details' }}
@@ -950,11 +950,11 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
                       {{ item.accessPointCount }} AP · {{ deletedLabel(item.deletedAt ?? '') }}
                     </p>
                   </div>
-                  <UButton type="button" size="2xs" color="error" variant="ghost" icon="i-lucide-trash-2" class="ap-trash-purge"
+                  <UButton type="button" :size="'2xs' as any" color="error" variant="ghost" icon="i-lucide-trash-2" class="ap-trash-purge"
                     aria-label="Delete permanently" title="Delete permanently"
                     :disabled="restoringId !== null || purgingId !== null"
                     @click="askPurge(item)" />
-                  <UButton type="button" size="2xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw" class="ap-trash-restore"
+                  <UButton type="button" :size="'2xs' as any" color="primary" variant="soft" icon="i-lucide-rotate-ccw" class="ap-trash-restore"
                     :loading="restoringId === item.id" :disabled="restoringId !== null"
                     @click="restoreFloor(item.id, item.name)">Restore</UButton>
                 </div>
@@ -1024,7 +1024,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             </div>
             <p role="alert" class="min-h-5 text-sm text-error">{{ uploadError }}</p>
             <div class="flex justify-end gap-2 border-t border-default pt-4">
-              <UButton type="button" color="red" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showUpload = false">Cancel</UButton>
+              <UButton type="button" :color="'red' as any" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showUpload = false">Cancel</UButton>
               <UButton type="submit" :icon="replacingId === null ? 'i-lucide-upload' : 'i-lucide-save'" class="record-save-hover stable-hover-hitbox" :loading="busy" :disabled="busy">{{ replacingId === null ? 'Upload plan' : 'Save changes' }}</UButton>
             </div>
           </form>
@@ -1074,7 +1074,7 @@ async function pointerUp(event: PointerEvent, point: AccessPoint, cancelled = fa
             <p class="text-xs text-muted">You can drag the marker on the plan while in Edit Layout mode to adjust its position.</p>
             <p role="alert" class="min-h-5 text-sm text-error">{{ editorError }}</p>
             <div class="flex justify-end gap-2 border-t border-default pt-4">
-              <UButton type="button" color="red" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showEditor = false">Cancel</UButton>
+              <UButton type="button" :color="'red' as any" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showEditor = false">Cancel</UButton>
               <UButton type="submit" :icon="editingId === null ? 'i-lucide-plus' : 'i-lucide-pencil'" :class="editingId === null ? 'record-add-hover stable-hover-hitbox' : 'record-save-hover stable-hover-hitbox'" :loading="busy" :disabled="busy">{{ editingId === null ? 'Add AP' : 'Save changes' }}</UButton>
             </div>
           </form>

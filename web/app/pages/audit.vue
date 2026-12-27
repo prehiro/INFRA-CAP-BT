@@ -311,7 +311,7 @@ const satoUnit = computed(() => {
     const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '')
     const changed = Array.isArray(d.changed) ? d.changed.map((c: unknown) => String(c)) : []
     const maintKeys = ['lastMaintenanceDate', 'nextMaintenanceDate', 'maintenanceChecklistJson']
-    const maintenanceChanged = changed.some(k => maintKeys.includes(k))
+    const maintenanceChanged = changed.some((k: string) => maintKeys.includes(k))
     let tasksDone: number | null = null
     if (typeof d.maintenanceTasksDone === 'number') tasksDone = d.maintenanceTasksDone
     else if (typeof d.maintenanceChecklistJson === 'string' && d.maintenanceChecklistJson.trim()) {
@@ -571,8 +571,10 @@ function dayLabel(iso: string): string {
 function initialsOf(username: string): string {
   const parts = (username || '').trim().split(/[\s._-]+/).filter(Boolean)
   if (!parts.length) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  const first = parts[0] ?? '?'
+  const last = parts[parts.length - 1] ?? first
+  if (parts.length === 1) return first.slice(0, 2).toUpperCase()
+  return (first[0]! + last[0]!).toUpperCase()
 }
 
 /**

@@ -84,7 +84,7 @@ let shown: number[] = []
 let from: number[] = []
 let animT0 = 0
 
-const lastValue = computed(() => props.values.length ? props.values[props.values.length - 1].toFixed(1) : '0')
+const lastValue = computed(() => props.values.length ? props.values[props.values.length - 1]!.toFixed(1) : '0')
 
 const reduceMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -119,29 +119,29 @@ function smoothPath(pts: Array<[number, number]>): Path2D {
   const p = new Path2D()
   const n = pts.length
   if (!n) return p
-  p.moveTo(pts[0][0], pts[0][1])
+  p.moveTo(pts[0]![0], pts[0]![1])
   if (n === 1) return p
   if (n === 2) {
-    p.lineTo(pts[1][0], pts[1][1])
+    p.lineTo(pts[1]![0], pts[1]![1])
     return p
   }
 
   const h: number[] = []
   const slope: number[] = []
   for (let i = 0; i < n - 1; i++) {
-    h[i] = Math.max(pts[i + 1][0] - pts[i][0], 0.0001)
-    slope[i] = (pts[i + 1][1] - pts[i][1]) / h[i]
+    h[i] = Math.max(pts[i + 1]![0] - pts[i]![0], 0.0001)
+    slope[i] = (pts[i + 1]![1] - pts[i]![1]) / h[i]!
   }
 
   const tangent: number[] = [slope[0]!]
   for (let i = 1; i < n - 1; i++) {
-    const a = slope[i - 1]
-    const b = slope[i]
+    const a = slope[i - 1]!
+    const b = slope[i]!
     if (a * b <= 0) {
       tangent[i] = 0 // local extreme: flatten so the curve cannot bulge past it
     } else {
-      const w1 = 2 * h[i] + h[i - 1]
-      const w2 = h[i] + 2 * h[i - 1]
+      const w1 = 2 * h[i]! + h[i - 1]!
+      const w2 = h[i]! + 2 * h[i - 1]!
       tangent[i] = (w1 + w2) / (w1 / a + w2 / b)
     }
   }
@@ -150,8 +150,8 @@ function smoothPath(pts: Array<[number, number]>): Path2D {
   for (let i = 0; i < n - 1; i++) {
     const [x0, y0] = pts[i]!
     const [x1, y1] = pts[i + 1]!
-    const third = h[i] / 3
-    p.bezierCurveTo(x0 + third, y0 + tangent[i] * third, x1 - third, y1 - tangent[i + 1] * third, x1, y1)
+    const third = h[i]! / 3
+    p.bezierCurveTo(x0 + third, y0 + tangent[i]! * third, x1 - third, y1 - tangent[i + 1]! * third, x1, y1)
   }
   return p
 }
@@ -159,20 +159,20 @@ function smoothPath(pts: Array<[number, number]>): Path2D {
 function alpha(hex: string, a: number): string {
   const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.trim())
   if (!m) return hex
-  const [r, g, b] = [m[1], m[2], m[3]].map(v => parseInt(v, 16))
+  const [r, g, b] = [m[1]!, m[2]!, m[3]!].map(v => parseInt(v, 16))
   return `rgba(${r}, ${g}, ${b}, ${a})`
 }
 
 function draw() {
   if (!ctx) return
   const max = scaleMax()
-  ctx.clearRect(0, 0, cssW, cssH)
+  ctx!.clearRect(0, 0, cssW, cssH)
 
   // ---- grid + axis labels ----
-  ctx.lineWidth = 1
-  ctx.font = '10px "Public Sans", ui-sans-serif, system-ui, sans-serif'
-  ctx.textAlign = 'right'
-  ctx.textBaseline = 'middle'
+  ctx!.lineWidth = 1
+  ctx!.font = '10px "Public Sans", ui-sans-serif, system-ui, sans-serif'
+  ctx!.textAlign = 'right'
+  ctx!.textBaseline = 'middle'
   // Grid at 0 / half / max, but only the two ENDS are labelled. The scale is fitted to the
   // window peak, so the midpoint is frequently a fraction (a 25 ceiling gives 12.5) and an
   // axis reading "13" next to a percentage looks like a bug. The hover readout carries the
@@ -184,15 +184,15 @@ function draw() {
   ]
   levels.forEach(({ at, label }) => {
     const y = yAt(at, max)
-    ctx.strokeStyle = at === 0 ? 'rgba(148, 163, 184, 0.35)' : 'rgba(148, 163, 184, 0.18)'
-    ctx.beginPath()
-    ctx.moveTo(PAD_LEFT, y)
-    ctx.lineTo(cssW - PAD_RIGHT, y)
-    ctx.stroke()
+    ctx!.strokeStyle = at === 0 ? 'rgba(148, 163, 184, 0.35)' : 'rgba(148, 163, 184, 0.18)'
+    ctx!.beginPath()
+    ctx!.moveTo(PAD_LEFT, y)
+    ctx!.lineTo(cssW - PAD_RIGHT, y)
+    ctx!.stroke()
 
     if (label) {
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.75)'
-      ctx.fillText(`${Math.round(at)}`, PAD_LEFT - 7, y)
+      ctx!.fillStyle = 'rgba(148, 163, 184, 0.75)'
+      ctx!.fillText(`${Math.round(at)}`, PAD_LEFT - 7, y)
     }
   })
 
@@ -206,75 +206,75 @@ function draw() {
   if (n > 1) {
     const area = new Path2D(line)
     const baseline = cssH - PAD_BOTTOM
-    area.lineTo(pts[n - 1][0], baseline)
-    area.lineTo(pts[0][0], baseline)
+    area.lineTo(pts[n - 1]![0], baseline)
+    area.lineTo(pts[0]![0], baseline)
     area.closePath()
-    const grad = ctx.createLinearGradient(0, PAD_TOP, 0, baseline)
+    const grad = ctx!.createLinearGradient(0, PAD_TOP, 0, baseline)
     grad.addColorStop(0, alpha(props.color, 0.30))
     grad.addColorStop(1, alpha(props.color, 0))
-    ctx.fillStyle = grad
-    ctx.fill(area)
+    ctx!.fillStyle = grad
+    ctx!.fill(area)
   }
 
   // ---- the line ----
-  ctx.strokeStyle = props.color
-  ctx.lineWidth = 2
-  ctx.lineJoin = 'round'
-  ctx.lineCap = 'round'
-  ctx.stroke(line)
+  ctx!.strokeStyle = props.color
+  ctx!.lineWidth = 2
+  ctx!.lineJoin = 'round'
+  ctx!.lineCap = 'round'
+  ctx!.stroke(line)
 
   // ---- newest point, marked so "now" is unambiguous ----
-  const [lx, ly] = pts[n - 1]
-  ctx.beginPath()
-  ctx.arc(lx, ly, 5, 0, Math.PI * 2)
-  ctx.fillStyle = alpha(props.color, 0.20)
-  ctx.fill()
-  ctx.beginPath()
-  ctx.arc(lx, ly, 2.6, 0, Math.PI * 2)
-  ctx.fillStyle = props.color
-  ctx.fill()
+  const [lx, ly] = pts[n - 1]!
+  ctx!.beginPath()
+  ctx!.arc(lx, ly, 5, 0, Math.PI * 2)
+  ctx!.fillStyle = alpha(props.color, 0.20)
+  ctx!.fill()
+  ctx!.beginPath()
+  ctx!.arc(lx, ly, 2.6, 0, Math.PI * 2)
+  ctx!.fillStyle = props.color
+  ctx!.fill()
 
   // ---- hover readout ----
   const hi = hoverIndex.value
   if (hi !== null && hi < n) {
-    const [hx, hy] = pts[hi]
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)'
-    ctx.lineWidth = 1
-    ctx.setLineDash([3, 3])
-    ctx.beginPath()
-    ctx.moveTo(hx, PAD_TOP)
-    ctx.lineTo(hx, cssH - PAD_BOTTOM)
-    ctx.stroke()
-    ctx.setLineDash([])
+    const [hx, hy] = pts[hi]!
+    ctx!.strokeStyle = 'rgba(148, 163, 184, 0.5)'
+    ctx!.lineWidth = 1
+    ctx!.setLineDash([3, 3])
+    ctx!.beginPath()
+    ctx!.moveTo(hx, PAD_TOP)
+    ctx!.lineTo(hx, cssH - PAD_BOTTOM)
+    ctx!.stroke()
+    ctx!.setLineDash([])
 
-    ctx.beginPath()
-    ctx.arc(hx, hy, 3.4, 0, Math.PI * 2)
-    ctx.fillStyle = props.color
-    ctx.fill()
-    ctx.lineWidth = 2
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)'
-    ctx.stroke()
+    ctx!.beginPath()
+    ctx!.arc(hx, hy, 3.4, 0, Math.PI * 2)
+    ctx!.fillStyle = props.color
+    ctx!.fill()
+    ctx!.lineWidth = 2
+    ctx!.strokeStyle = 'rgba(15, 23, 42, 0.75)'
+    ctx!.stroke()
 
     const time = props.times[hi] ? new Date(props.times[hi]).toLocaleTimeString('id-ID', { hour12: false }) : ''
-    const text = time ? `${time}  ${shown[hi].toFixed(1)}%` : `${shown[hi].toFixed(1)}%`
-    ctx.font = '10px "Public Sans", ui-sans-serif, system-ui, sans-serif'
-    const tw = ctx.measureText(text).width
+    const text = time ? `${time}  ${shown[hi]!.toFixed(1)}%` : `${shown[hi]!.toFixed(1)}%`
+    ctx!.font = '10px "Public Sans", ui-sans-serif, system-ui, sans-serif'
+    const tw = ctx!.measureText(text).width
     const bw = tw + 12
     const bh = 18
     const bx = Math.min(Math.max(hx - bw / 2, 2), cssW - bw - 2)
     const by = Math.max(hy - bh - 10, 0)
 
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.88)'
-    ctx.beginPath()
-    if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, bw, bh, 5)
-    else ctx.rect(bx, by, bw, bh)
-    ctx.fill()
+    ctx!.fillStyle = 'rgba(2, 6, 23, 0.88)'
+    ctx!.beginPath()
+    if (typeof ctx!.roundRect === 'function') ctx!.roundRect(bx, by, bw, bh, 5)
+    else ctx!.rect(bx, by, bw, bh)
+    ctx!.fill()
 
-    ctx.fillStyle = '#E2E8F0'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5)
-    ctx.textAlign = 'right'
+    ctx!.fillStyle = '#E2E8F0'
+    ctx!.textAlign = 'center'
+    ctx!.textBaseline = 'middle'
+    ctx!.fillText(text, bx + bw / 2, by + bh / 2 + 0.5)
+    ctx!.textAlign = 'right'
   }
 }
 

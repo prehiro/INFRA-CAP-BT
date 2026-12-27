@@ -353,7 +353,7 @@ function initialsOf(u: User): string {
   const first = parts[0] ?? '?'
   const last = parts[parts.length - 1] ?? first
   if (parts.length === 1) return first.slice(0, 2).toUpperCase()
-  return (first[0] + last[0]).toUpperCase()
+  return (first[0]! + last[0]!).toUpperCase()
 }
 
 function fmtDate(v: string): string {
@@ -766,7 +766,7 @@ onMounted(() => {
             </div>
 
             <div class="mt-5 flex items-center justify-end gap-2 border-t border-default pt-4">
-              <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" @click="modalOpen = false" />
+              <UButton :color="'red' as any" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" @click="modalOpen = false" />
               <UButton type="submit" class="record-save-hover" :loading="saving" :label="editing ? 'Save changes' : 'Create user'">
                 <template v-if="editing" #leading><SaveIcon /></template>
                 <template v-else #leading><UserPlusIcon /></template>

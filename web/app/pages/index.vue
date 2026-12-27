@@ -40,7 +40,11 @@ import type { EntityMeta } from '~/types'
  */
 const token = useToken()
 
-const authHeaders = computed<Record<string, string>>(() => (token.value ? { Authorization: `Bearer ${token.value}` } : {}))
+const authHeaders = computed(() => {
+  const h: Record<string, string> = {}
+  if (token.value) h.Authorization = `Bearer ${token.value}`
+  return h
+})
 
 // Deliberately NOT awaited. Four awaits in a row made the dashboard's own requests run one after
 // another, so every card after the first paid for the one before it. useFetch starts the request the
@@ -48,7 +52,7 @@ const authHeaders = computed<Record<string, string>>(() => (token.value ? { Auth
 // time, only in the template and in the watchers further down.
 const { data: entities } = useFetch<EntityMeta[]>('/entities', {
   baseURL: useRuntimeConfig().public.apiBase,
-  headers: authHeaders,
+  headers: authHeaders as unknown as HeadersInit,
   default: () => []
 })
 
@@ -65,7 +69,7 @@ type RackRow = {
 
 const { data: rackRows, error: rackError } = useFetch<RackRow[]>('/network/racks/summary', {
   baseURL: useRuntimeConfig().public.apiBase,
-  headers: authHeaders,
+  headers: authHeaders as unknown as HeadersInit,
   default: () => []
 })
 
@@ -76,7 +80,7 @@ type UpsUnit = { id: number, brand: string, model: string, serialNumber: string,
 // distribution endpoint needed and nothing to aggregate server-side.
 const { data: upsUnits, error: upsError } = useFetch<UpsUnit[]>('/ups', {
   baseURL: useRuntimeConfig().public.apiBase,
-  headers: authHeaders,
+  headers: authHeaders as unknown as HeadersInit,
   default: () => []
 })
 
@@ -269,7 +273,7 @@ type ApFloor = {
 
 const { data: apFloors, error: apError, pending: apPending } = useFetch<ApFloor[]>('/network/floor-maps', {
   baseURL: useRuntimeConfig().public.apiBase,
-  headers: authHeaders,
+  headers: authHeaders as unknown as HeadersInit,
   default: () => []
 })
 

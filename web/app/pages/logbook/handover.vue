@@ -633,7 +633,7 @@ onMounted(init)
                 :total-count="rows.length"
                 @clear="clearFilters"
               />
-              <UButton label="Excel" color="soft" class="toolbar-line-hover toolbar-line-hover--excel"
+              <UButton label="Excel" :color="'soft' as any" class="toolbar-line-hover toolbar-line-hover--excel"
                        :loading="exporting" @click="exportExcel">
                 <template #leading><ToolbarStrokeIcon :name="exporting ? 'loading' : 'excel'" /></template>
               </UButton>
@@ -1042,7 +1042,7 @@ onMounted(init)
                   <span class="font-semibold text-error">*</span> Mandatory — all fields must be completed.
                 </p>
                 <div class="flex items-center gap-2">
-                  <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" @click="showForm = false" />
+                  <UButton :color="'red' as any" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" @click="showForm = false" />
                   <!-- `record-save-hover` on BOTH modes: the sheen/icon motion is the approved save idiom
                  (fact: the Edit button has had it since 2026-10-15); the New form's Save Row gets the
                  same motion, with the check glyph bobbing through the shared leadingIcon slot. -->

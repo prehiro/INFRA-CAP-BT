@@ -550,7 +550,7 @@ onMounted(load)
               </UInput>
 
               <UButton
-                color="soft"
+                :color="'soft' as any"
                 label="Excel"
                 :loading="exporting"
                 :disabled="loading || !printers.length"
@@ -823,7 +823,7 @@ onMounted(load)
               </div>
 
               <div class="flex items-center justify-end gap-2 border-t border-default px-5 py-3">
-                <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" :disabled="busy" @click="showEditor = false" />
+                <UButton :color="'red' as any" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" :disabled="busy" @click="showEditor = false" />
                 <UButton
                   color="primary"
                   :class="editingId !== null ? 'record-save-hover' : 'channel-add-hover'"

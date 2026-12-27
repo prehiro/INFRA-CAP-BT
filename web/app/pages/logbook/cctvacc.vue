@@ -118,7 +118,7 @@ function applyRequestorSuggestion(s: { fill?: Record<string, any> }) {
 }
 
 /** Column order and width of the printed sheet. */
-const COLUMNS = [
+const COLUMNS: Array<{ key: string; label: string; w: string; sign?: boolean }> = [
   { key: 'tanggal', label: 'Date', w: 'w-[8%]' },
   { key: 'departemen', label: 'Section', w: 'w-[9%]' },
   { key: 'no_pegawai', label: 'Employee No', w: 'w-[9%]' },
@@ -724,7 +724,7 @@ onMounted(init)
                NOTE the @media print rules further down were KEPT: they are not dead code,
                they style the sheet for a browser-initiated Ctrl+P, and deleting them would
                make Ctrl+P emit an unboxed, clipped table. -->
-          <UButton label="Excel" color="soft" class="toolbar-line-hover toolbar-line-hover--excel"
+          <UButton label="Excel" :color="'soft' as any" class="toolbar-line-hover toolbar-line-hover--excel"
                    :loading="exporting" @click="exportExcel">
             <template #leading><ToolbarStrokeIcon :name="exporting ? 'loading' : 'excel'" /></template>
           </UButton>
@@ -1176,7 +1176,7 @@ onMounted(init)
             <span class="font-semibold text-error">*</span> Mandatory — all fields must be completed.
           </p>
           <div class="flex items-center gap-2">
-          <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" @click="showForm = false" />
+          <UButton :color="'red' as any" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" @click="showForm = false" />
           <!-- `record-save-hover` on BOTH modes: the sheen/icon motion is the approved save idiom
                  (fact: the Edit button has had it since 2026-10-15); the New form's Save Row gets the
                  same motion, with the check glyph bobbing through the shared leadingIcon slot. -->

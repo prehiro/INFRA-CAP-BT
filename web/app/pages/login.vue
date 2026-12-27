@@ -127,8 +127,8 @@ onMounted(() => {
 
     for (let i = 0; i < particles.length; i++) {
       for (let j = i + 1; j < particles.length; j++) {
-        const a = particles[i]
-        const b = particles[j]
+        const a = particles[i]!
+        const b = particles[j]!
         const d = Math.hypot(a.x - b.x, a.y - b.y)
         if (d < LINK) {
           ctx.strokeStyle = withAlpha((1 - d / LINK) * 0.22)
@@ -139,11 +139,11 @@ onMounted(() => {
           ctx.stroke()
         }
       }
-      const m = Math.hypot(particles[i].x - mouse.x, particles[i].y - mouse.y)
+      const m = Math.hypot(particles[i]!.x - mouse.x, particles[i]!.y - mouse.y)
       if (m < 170) {
         ctx.strokeStyle = `rgba(110, 160, 255, ${(1 - m / 170) * 0.4})`
         ctx.beginPath()
-        ctx.moveTo(particles[i].x, particles[i].y)
+        ctx.moveTo(particles[i]!.x, particles[i]!.y)
         ctx.lineTo(mouse.x, mouse.y)
         ctx.stroke()
       }

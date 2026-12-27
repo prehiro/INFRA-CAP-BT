@@ -138,7 +138,7 @@ onMounted(() => {
   if (!(el instanceof Element)) return
   observer = new ResizeObserver((entries) => {
     // Idempotent - assigning the same boolean is a no-op, so this cannot feed back into layout.
-    narrow.value = entries[0].contentRect.width < COMPACT_BELOW
+    narrow.value = entries[0]!.contentRect.width < COMPACT_BELOW
   })
   observer.observe(el)
 })

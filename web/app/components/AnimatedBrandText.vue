@@ -111,7 +111,7 @@ function beginCycle() {
       return
     }
     const text = letters.map((letter, position) => {
-      if (index >= resolveAt[position]) return letter
+      if (index >= resolveAt[position]!) return letter
       const symbol = scramblePool[Math.floor(Math.random() * scramblePool.length)]!
       return fitCharacter(symbol, position)
     }).join('')

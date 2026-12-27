@@ -34,6 +34,10 @@ const props = withDefaults(defineProps<{
 // rack detail simply re-reads the row and the device reappears. The parent page owns that API
 // call, the confirmation and its error toast, so the panel asks it instead of dropping the row.
 const emit = defineEmits<{
+  // The panel's HUD snapshot (UPS, door, traffic, intensity) - the page persists it via
+  // PUT /network/floor-maps/{floorId}/racks/{rackId}/hud-settings. Was emitted UNDECLARED before
+  // vue-tsc caught it: Vue emits undeclared events fine at runtime, but the type contract was a lie.
+  (e: 'save-settings', settings: string): void
   (e: 'delete-switch', id: number): void
   // Anything invented or edited inside this panel is a REGISTER row: the page owns the API call,
   // otherwise the change only lives in this component and vanishes when the modal is reopened.
@@ -41,7 +45,7 @@ const emit = defineEmits<{
 }>()
 
 const root = ref<HTMLElement | null>(null)
-const $ = (id: string) => root.value?.querySelector(`#${id}`)
+const $ = (id: string): HTMLElement | null => root.value?.querySelector<HTMLElement>(`#${id}`) ?? null
 
 // Brand/Model of the switch open in the editor card. Two-way bound to the SuggestInput, mirrored
 // into switchesData so the 3D label and the hover card follow while typing.
@@ -204,9 +208,9 @@ onMounted(async () => {
 
     const initialAccentBytes = resolveAccentBytes(accentCss) || { r: 0, g: 193, b: 106 }
     const accentColor = new THREE.Color().setRGB(
-      initialAccentBytes.r / 255,
-      initialAccentBytes.g / 255,
-      initialAccentBytes.b / 255,
+      initialAccentBytes.r! / 255,
+      initialAccentBytes.g! / 255,
+      initialAccentBytes.b! / 255,
       THREE.SRGBColorSpace
     )
 
@@ -234,7 +238,7 @@ onMounted(async () => {
       const bytes = resolveAccentBytes(css)
       if (!bytes) return
       lastAccentCss = css
-      accentColor.setRGB(bytes.r / 255, bytes.g / 255, bytes.b / 255, THREE.SRGBColorSpace)
+      accentColor.setRGB(bytes.r! / 255, bytes.g! / 255, bytes.b! / 255, THREE.SRGBColorSpace)
       accentFollowers.forEach((fn) => fn(accentColor))
     }
 
@@ -470,14 +474,14 @@ onMounted(async () => {
       const canvas = document.createElement('canvas')
       canvas.width = 256
       canvas.height = 256
-      const ctx = canvas.getContext('2d')
-      ctx.fillStyle = '#2d3540'
-      ctx.fillRect(0, 0, 256, 256)
+      const ctx = canvas.getContext('2d')!
+      ctx!.fillStyle = '#2d3540'
+      ctx!.fillRect(0, 0, 256, 256)
 
       for (let y = 0; y < 256; y++) {
         const shade = 40 + Math.floor(Math.random() * 18)
-        ctx.fillStyle = `rgb(${shade}, ${shade + 6}, ${shade + 14})`
-        ctx.fillRect(0, y, 256, 1)
+        ctx!.fillStyle = `rgb(${shade}, ${shade + 6}, ${shade + 14})`
+        ctx!.fillRect(0, y, 256, 1)
       }
       const tex = new THREE.CanvasTexture(canvas)
       tex.wrapS = THREE.RepeatWrapping
@@ -489,9 +493,9 @@ onMounted(async () => {
       const canvas = document.createElement('canvas')
       canvas.width = 64
       canvas.height = 64 * TOTAL_U
-      const ctx = canvas.getContext('2d')
-      ctx.fillStyle = '#1e293b'
-      ctx.fillRect(0, 0, 64, canvas.height)
+      const ctx = canvas.getContext('2d')!
+      ctx!.fillStyle = '#1e293b'
+      ctx!.fillRect(0, 0, 64, canvas.height)
 
       // One band per U, numbered from the top of the cabinet down, as on a real rack rail.
       const step = canvas.height / TOTAL_U
@@ -499,23 +503,23 @@ onMounted(async () => {
         const uNum = TOTAL_U - i
         const yTop = i * step
 
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.moveTo(0, yTop)
-        ctx.lineTo(64, yTop)
-        ctx.stroke()
+        ctx!.strokeStyle = 'rgba(148, 163, 184, 0.35)'
+        ctx!.lineWidth = 1
+        ctx!.beginPath()
+        ctx!.moveTo(0, yTop)
+        ctx!.lineTo(64, yTop)
+        ctx!.stroke()
 
         // Three EIA-310 square cage-nut holes per U
-        ctx.fillStyle = '#090d16'
+        ctx!.fillStyle = '#090d16'
         const cageHoleOffsets = [0.22, 0.5, 0.78]
         cageHoleOffsets.forEach(rel => {
-          ctx.fillRect(8, yTop + step * rel - 4, 8, 8)
+          ctx!.fillRect(8, yTop + step * rel - 4, 8, 8)
         })
 
-        ctx.fillStyle = '#94a3b8'
-        ctx.font = 'bold 18px "JetBrains Mono", monospace'
-        ctx.fillText(String(uNum).padStart(2, '0'), 24, yTop + step * 0.58)
+        ctx!.fillStyle = '#94a3b8'
+        ctx!.font = 'bold 18px "JetBrains Mono", monospace'
+        ctx!.fillText(String(uNum).padStart(2, '0'), 24, yTop + step * 0.58)
       }
 
       const tex = new THREE.CanvasTexture(canvas)
@@ -527,54 +531,54 @@ onMounted(async () => {
       const canvas = document.createElement('canvas')
       canvas.width = 1024
       canvas.height = 96
-      const ctx = canvas.getContext('2d')
+      const ctx = canvas.getContext('2d')!
 
       // Plate - deliberately a shade lighter than the cabinet interior so each 1U panel reads as
       // its own object instead of merging into one striped column.
-      const plate = ctx.createLinearGradient(0, 0, 0, canvas.height)
+      const plate = ctx!.createLinearGradient(0, 0, 0, canvas.height)
       plate.addColorStop(0, '#1b2129')
       plate.addColorStop(0.42, '#11161c')
       plate.addColorStop(1, '#0a0d11')
-      ctx.fillStyle = plate
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx!.fillStyle = plate
+      ctx!.fillRect(0, 0, canvas.width, canvas.height)
 
       // Top edge highlight: gives the eye a boundary between neighbouring panels
-      ctx.fillStyle = 'rgba(255,255,255,0.07)'
-      ctx.fillRect(0, 0, canvas.width, 2)
+      ctx!.fillStyle = 'rgba(255,255,255,0.07)'
+      ctx!.fillRect(0, 0, canvas.width, 2)
 
       // Fine brushed texture
       for (let i = 0; i < 220; i++) {
-        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.012})`
-        ctx.fillRect(Math.random() * canvas.width, 0, 1, canvas.height)
+        ctx!.fillStyle = `rgba(255,255,255,${Math.random() * 0.012})`
+        ctx!.fillRect(Math.random() * canvas.width, 0, 1, canvas.height)
       }
 
       // Orange wave, traced from the NETVEL plate: low on the left, kink, then a long run right
       // Printed orange, not glowing: with one panel per U a bloom reads as a light bar repeating
       // down the whole rack, which is far louder than the reference plate.
-      ctx.strokeStyle = '#e2600c'
-      ctx.lineWidth = 8
-      ctx.lineJoin = 'round'
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.moveTo(canvas.width * 0.055, canvas.height * 0.70)
-      ctx.lineTo(canvas.width * 0.40, canvas.height * 0.62)
-      ctx.lineTo(canvas.width * 0.47, canvas.height * 0.42)
-      ctx.lineTo(canvas.width * 0.78, canvas.height * 0.40)
-      ctx.stroke()
+      ctx!.strokeStyle = '#e2600c'
+      ctx!.lineWidth = 8
+      ctx!.lineJoin = 'round'
+      ctx!.lineCap = 'round'
+      ctx!.beginPath()
+      ctx!.moveTo(canvas.width * 0.055, canvas.height * 0.70)
+      ctx!.lineTo(canvas.width * 0.40, canvas.height * 0.62)
+      ctx!.lineTo(canvas.width * 0.47, canvas.height * 0.42)
+      ctx!.lineTo(canvas.width * 0.78, canvas.height * 0.40)
+      ctx!.stroke()
 
       // Wordmark
-      ctx.fillStyle = '#ee6a12'
-      ctx.font = 'italic 700 28px "Segoe UI", Arial, sans-serif'
-      ctx.textAlign = 'right'
-      ctx.textBaseline = 'middle'
-      ctx.fillText('NETVIEL', canvas.width - 26, canvas.height * 0.50)
+      ctx!.fillStyle = '#ee6a12'
+      ctx!.font = 'italic 700 28px "Segoe UI", Arial, sans-serif'
+      ctx!.textAlign = 'right'
+      ctx!.textBaseline = 'middle'
+      ctx!.fillText('NETVIEL', canvas.width - 26, canvas.height * 0.50)
 
       // Mounting screws at both ends
       ;[0.022, 0.978].forEach(fx => {
-        ctx.beginPath()
-        ctx.fillStyle = '#242a33'
-        ctx.arc(canvas.width * fx, canvas.height * 0.5, 6, 0, Math.PI * 2)
-        ctx.fill()
+        ctx!.beginPath()
+        ctx!.fillStyle = '#242a33'
+        ctx!.arc(canvas.width * fx, canvas.height * 0.5, 6, 0, Math.PI * 2)
+        ctx!.fill()
       })
 
       const texture = new THREE.CanvasTexture(canvas)
@@ -583,38 +587,38 @@ onMounted(async () => {
       return texture
     }
 
-    function createUpsLcdTexture(vaRating, loadPct, runtimeMins) {
+    function createUpsLcdTexture(vaRating: string, loadPct: number, runtimeMins: number) {
       const canvas = document.createElement('canvas')
       canvas.width = 512
       canvas.height = 192
-      const ctx = canvas.getContext('2d')
+      const ctx = canvas.getContext('2d')!
 
       // Solid orange backlit LCD with black lettering (HIRO): one flat fill, no gradient.
-      ctx.fillStyle = '#f97316'
-      ctx.fillRect(0, 0, 512, 192)
+      ctx!.fillStyle = '#f97316'
+      ctx!.fillRect(0, 0, 512, 192)
 
       // Bezel: a darker orange so the screen keeps an edge against the chassis face.
-      ctx.strokeStyle = '#c2410c'
-      ctx.lineWidth = 6
-      ctx.strokeRect(4, 4, 504, 184)
+      ctx!.strokeStyle = '#c2410c'
+      ctx!.lineWidth = 6
+      ctx!.strokeRect(4, 4, 504, 184)
 
       // Top status header
-      ctx.fillStyle = '#000000'
-      ctx.font = 'bold 24px "JetBrains Mono", monospace'
-      ctx.fillText(`APC Smart-UPS ${vaRating}VA`, 22, 40)
+      ctx!.fillStyle = '#000000'
+      ctx!.font = 'bold 24px "JetBrains Mono", monospace'
+      ctx!.fillText(`APC Smart-UPS ${vaRating}VA`, 22, 40)
 
-      ctx.fillStyle = '#000000'
-      ctx.font = 'bold 22px "JetBrains Mono", monospace'
-      ctx.fillText('ONLINE // NORMAL', 22, 74)
+      ctx!.fillStyle = '#000000'
+      ctx!.font = 'bold 22px "JetBrains Mono", monospace'
+      ctx!.fillText('ONLINE // NORMAL', 22, 74)
 
       // Metrics bar
-      ctx.fillStyle = '#000000'
-      ctx.font = '600 23px "JetBrains Mono", monospace'
-      ctx.fillText(`LOAD:${loadPct}%   BATT:100%`, 22, 118)
+      ctx!.fillStyle = '#000000'
+      ctx!.font = '600 23px "JetBrains Mono", monospace'
+      ctx!.fillText(`LOAD:${loadPct}%   BATT:100%`, 22, 118)
 
-      ctx.fillStyle = '#000000'
-      ctx.font = '20px "JetBrains Mono", monospace'
-      ctx.fillText(`IN:230.4V  OUT:230.0V  ~${runtimeMins}m`, 22, 158)
+      ctx!.fillStyle = '#000000'
+      ctx!.font = '20px "JetBrains Mono", monospace'
+      ctx!.fillText(`IN:230.4V  OUT:230.0V  ~${runtimeMins}m`, 22, 158)
 
       const tex = new THREE.CanvasTexture(canvas)
       tex.anisotropy = 4
@@ -627,16 +631,16 @@ onMounted(async () => {
       const canvas = document.createElement('canvas')
       canvas.width = 320
       canvas.height = 132
-      const ctx = canvas.getContext('2d')
+      const ctx = canvas.getContext('2d')!
 
-      ctx.fillStyle = '#d81f26'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
+      ctx!.fillStyle = '#d81f26'
+      ctx!.textAlign = 'center'
+      ctx!.textBaseline = 'middle'
       // A wide, heavy grotesque: the real mark is noticeably broader than a default bold.
-      ctx.font = '900 92px "Segoe UI", "Arial Black", Arial, sans-serif'
-      ctx.setTransform(1.08, 0, 0, 1, -12.8, 4)
-      ctx.fillText('APC', 160, 64)
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx!.font = '900 92px "Segoe UI", "Arial Black", Arial, sans-serif'
+      ctx!.setTransform(1.08, 0, 0, 1, -12.8, 4)
+      ctx!.fillText('APC', 160, 64)
+      ctx!.setTransform(1, 0, 0, 1, 0, 0)
 
       const tex = new THREE.CanvasTexture(canvas)
       tex.anisotropy = 4
@@ -739,7 +743,7 @@ onMounted(async () => {
 
     // 4 Heavy-Duty Leveling Feet / Casters
     const footGeo = new THREE.CylinderGeometry(0.024, 0.028, 0.035, 16)
-    const footOffsets = [
+    const footOffsets: [number, number, number][] = [
       [-RACK_W / 2 + 0.05, 0.0175, -RACK_D / 2 + 0.06],
       [ RACK_W / 2 - 0.05, 0.0175, -RACK_D / 2 + 0.06],
       [-RACK_W / 2 + 0.05, 0.0175,  RACK_D / 2 - 0.06],
@@ -779,7 +783,7 @@ onMounted(async () => {
     const postW = 0.042
     const postH = RACK_INNER_H
     const postCenterY = BASE_H + RACK_INNER_H / 2
-    const cornerPositions = [
+    const cornerPositions: [number, number, number][] = [
       [-RACK_W / 2 + postW / 2, postCenterY, -RACK_D / 2 + postW / 2],
       [ RACK_W / 2 - postW / 2, postCenterY, -RACK_D / 2 + postW / 2],
       [-RACK_W / 2 + postW / 2, postCenterY,  RACK_D / 2 - postW / 2],
@@ -955,7 +959,7 @@ onMounted(async () => {
     // =====================================================================
     // 7. DYNAMIC HARDWARE STATE: CISCO 1U SWITCHES & BOTTOM APC UPS
     // =====================================================================
-    function getUSlotY(uNumber) {
+    function getUSlotY(uNumber: number) {
       return BASE_H + (uNumber - 0.5) * U_HEIGHT
     }
 
@@ -1039,8 +1043,9 @@ onMounted(async () => {
     // Unlit and therefore unaffected by exposure: pure white made these the brightest pixels on screen
     // once the door was open. A soft blue-white keeps them reading as LEDs without the glare.
     const ledMat = new THREE.MeshBasicMaterial({ color: 0xc9d6e8 })
-    let ledInstancedMesh = null
-    let ledStates = []
+    let ledInstancedMesh: THREE.InstancedMesh | null = null
+    type LedState = { type: string; active: boolean; isAmber: boolean; phase: number; speed: number; burstFreq?: number; burstOffset?: number; isOn?: boolean }
+let ledStates: LedState[] = []
 
     const dummyObj = new THREE.Object3D()
     // Palette follows a real Catalyst faceplate: port activity blinks YELLOW, the status block and
@@ -1054,7 +1059,7 @@ onMounted(async () => {
     const COLOR_CYAN_DIM  = new THREE.Color(0x0a1c3d)
     const COLOR_OFF       = new THREE.Color(0x0a0e14)
 
-    let interactiveHitboxes = [] // Switch & UPS hitboxes for Raycaster
+    let interactiveHitboxes: THREE.Mesh[] = [] // Switch & UPS hitboxes for Raycaster
 
     // Fiber & Power Cord Materials
     const matFiberAqua = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.35, metalness: 0.1 })
@@ -1063,7 +1068,7 @@ onMounted(async () => {
     const matUpsBlack = new THREE.MeshStandardMaterial({ color: 0x12151c, roughness: 0.42, metalness: 0.78 })
     // UPS front badge/screen accent: blue, not the red APC brand colour (HIRO asked for blue).
 
-    function showToast(msg) {
+    function showToast(msg: string) {
       toastMsg.value = msg
       clearTimeout(toastTimer)
       toastTimer = setTimeout(() => { toastMsg.value = '' }, 5000)
@@ -1152,7 +1157,7 @@ onMounted(async () => {
       const canvas = document.createElement('canvas')
       canvas.width = 2048
       canvas.height = 96
-      const ctx = canvas.getContext('2d')
+      const ctx = canvas.getContext('2d')!
       if (!ctx) return null as unknown as THREE.Texture
 
       ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -1174,9 +1179,9 @@ onMounted(async () => {
       ctx.fillStyle = 'rgba(226, 235, 244, 0.72)'
       for (let g = 0; g < groupT.length; g++) {
         ctx.textAlign = 'left'
-        ctx.fillText(`${g * 12 + 1}x`, groupT[g] * canvas.width + 4, 44)
+        ctx.fillText(`${g * 12 + 1}x`, groupT[g]! * canvas.width + 4, 44)
         ctx.textAlign = 'right'
-        ctx.fillText(`${g * 12 + 12}x`, groupB[g] * canvas.width - 4, 44)
+        ctx.fillText(`${g * 12 + 12}x`, groupB[g]! * canvas.width - 4, 44)
       }
 
       // Series name, right end
@@ -1357,7 +1362,7 @@ onMounted(async () => {
     // cage, swings out past the faceplates, climbs the right-hand side of the cabinet and curves back
     // into the OTB face. Every z stays in front of the rails but behind the glass door (door body
     // starts at z = RACK_D/2 - 0.021), otherwise the cord pokes through the door.
-    function buildOtbFiberCord(portWorld) {
+    function buildOtbFiberCord(portWorld: THREE.Vector3) {
       const otbY = getUSlotY(otbSlotU)
       // HIRO: "jangan colok ke depan OTB, arah kabel nya kebelakang otb". The OTB body is 150 mm deep
       // starting 1 mm behind the group origin, so its REAR face is frontRailZ - 0.141. The cord leaves
@@ -1406,7 +1411,7 @@ onMounted(async () => {
 
       // Clear previous dynamic meshes
       while (dynamicEquipmentGroup.children.length > 0) {
-        dynamicEquipmentGroup.remove(dynamicEquipmentGroup.children[0])
+        dynamicEquipmentGroup.remove(dynamicEquipmentGroup.children[0]!)
       }
       if (ledInstancedMesh) {
         scene.remove(ledInstancedMesh)
@@ -1558,15 +1563,15 @@ onMounted(async () => {
         const conX = -halfW + 0.040
         for (let row = 0; row < 2; row++) {
           const svcHousing = new THREE.Mesh(new THREE.BoxGeometry(portW, portH, 0.003), matPortMetal)
-          svcHousing.position.set(svcX, rowY[row], 0.0042)
+          svcHousing.position.set(svcX, rowY[row]!, 0.0042)
           switchGroup.add(svcHousing)
 
           const svcCavity = new THREE.Mesh(new THREE.BoxGeometry(portW * 0.76, portH * 0.72, 0.0034), matPortCavity)
-          svcCavity.position.set(svcX, rowY[row] - 0.0004, 0.0044)
+          svcCavity.position.set(svcX, rowY[row]! - 0.0004, 0.0044)
           switchGroup.add(svcCavity)
 
           const con = new THREE.Mesh(new THREE.BoxGeometry(0.0072, 0.0056, 0.003), matPortMetal)
-          con.position.set(conX, rowY[row], 0.0042)
+          con.position.set(conX, rowY[row]!, 0.0042)
           switchGroup.add(con)
         }
 
@@ -1583,8 +1588,8 @@ onMounted(async () => {
           dummyObj.rotation.z = 0
           dummyObj.position.set(lx, yPos + ly, zFront + 0.0048)
           dummyObj.updateMatrix()
-          ledInstancedMesh.setMatrixAt(ledIndex, dummyObj.matrix)
-          ledInstancedMesh.setColorAt(ledIndex, sys === 4 ? COLOR_AMBER_ON : COLOR_CYAN_ON)
+          ledInstancedMesh!.setMatrixAt(ledIndex, dummyObj.matrix)
+          ledInstancedMesh!.setColorAt(ledIndex, sys === 4 ? COLOR_AMBER_ON : COLOR_CYAN_ON)
 
           ledStates.push({
             type: 'system',
@@ -1601,10 +1606,10 @@ onMounted(async () => {
           const gx = portAreaX + g * (groupW + groupGap)
 
           const frame = new THREE.Mesh(
-            new THREE.BoxGeometry(groupW + 0.0012, (rowY[0] - rowY[1]) + portSide + 0.005, 0.0012),
+            new THREE.BoxGeometry(groupW + 0.0012, (rowY[0]! - rowY[1]!) + portSide + 0.005, 0.0012),
             matSwitchGroupFrame
           )
-          frame.position.set(gx + groupW / 2, (rowY[0] + rowY[1]) / 2, 0.0035)
+          frame.position.set(gx + groupW / 2, (rowY[0]! + rowY[1]!) / 2, 0.0035)
           switchGroup.add(frame)
 
           for (let col = 0; col < 6; col++) {
@@ -1612,14 +1617,14 @@ onMounted(async () => {
 
             for (let row = 0; row < 2; row++) {
               const housing = new THREE.Mesh(new THREE.BoxGeometry(portW, portH, 0.003), matPortMetal)
-              housing.position.set(px, rowY[row], 0.0044)
+              housing.position.set(px, rowY[row]!, 0.0044)
               switchGroup.add(housing)
 
               const cavity = new THREE.Mesh(
                 new THREE.BoxGeometry(portW * 0.76, portH * 0.72, 0.0034),
                 matPortCavity
               )
-              cavity.position.set(px, rowY[row] - 0.0004, 0.0046)
+              cavity.position.set(px, rowY[row]! - 0.0004, 0.0046)
               switchGroup.add(cavity)
             }
           }
@@ -1639,13 +1644,13 @@ onMounted(async () => {
             dummyObj.rotation.z = portOrder % 2 === 0 ? 0 : Math.PI
             dummyObj.position.set(lx, yPos + bandY, zFront + 0.0048)
             dummyObj.updateMatrix()
-            ledInstancedMesh.setMatrixAt(ledIndex, dummyObj.matrix)
+            ledInstancedMesh!.setMatrixAt(ledIndex, dummyObj.matrix)
 
             const portNum = g * 12 + Math.floor(i / 6) * 6 + (i % 6)
             const isPortActive = portNum < cfg.activePorts
             const isPoEPort = isPortActive && Math.random() < 0.45
 
-            ledInstancedMesh.setColorAt(
+            ledInstancedMesh!.setColorAt(
               ledIndex,
               !isPortActive ? COLOR_OFF : (isPoEPort ? COLOR_AMBER_ON : COLOR_GREEN_ON)
             )
@@ -1670,8 +1675,8 @@ onMounted(async () => {
         let sfpSeq = 0
         for (let row = 0; row < 2; row++) {
           for (let c = 0; c < 2; c++) {
-            const sx = sfpCols[c]
-            const sy = sfpY[row]
+            const sx = sfpCols[c]!
+            const sy = sfpY[row]!
 
             const cage = new THREE.Mesh(new THREE.BoxGeometry(0.0105, 0.0110, 0.005), matPortMetal)
             cage.position.set(sx, sy, 0.0048)
@@ -1693,7 +1698,7 @@ onMounted(async () => {
                 new THREE.BoxGeometry(0.0082, 0.0024, 0.004),
                 sfpSeq === 0 ? matFiberAqua : matFiberOrange
               )
-              latch.position.set(sx, sy - 0.0035, 0.017)
+              latch.position.set(sx, sy! - 0.0035, 0.017)
               switchGroup.add(latch)
 
               if (sfpSeq === 0 && cfg.u === topSwitchU) {
@@ -1702,8 +1707,8 @@ onMounted(async () => {
               } else {
                 const curve = new THREE.CatmullRomCurve3([
                   new THREE.Vector3(sx, sy, 0.017),
-                  new THREE.Vector3(sx + 0.010, sy - 0.004, 0.040),
-                  new THREE.Vector3(0.246, sy - 0.012, 0.030),
+                  new THREE.Vector3(sx! + 0.010, sy! - 0.004, 0.040),
+                  new THREE.Vector3(0.246, sy! - 0.012, 0.030),
                   new THREE.Vector3(0.252, -0.22, -0.04)
                 ])
                 const tubeMesh = new THREE.Mesh(
@@ -1718,10 +1723,10 @@ onMounted(async () => {
             const portNo = sfpSeq + 1
             const blinks = portNo === 1 || portNo === 2
             dummyObj.rotation.z = 0
-            dummyObj.position.set(sx, yPos + sy - 0.0068, zFront + 0.0052)
+            dummyObj.position.set(sx, yPos + sy! - 0.0068, zFront + 0.0052)
             dummyObj.updateMatrix()
-            ledInstancedMesh.setMatrixAt(ledIndex, dummyObj.matrix)
-            ledInstancedMesh.setColorAt(ledIndex, blinks ? COLOR_CYAN_ON : COLOR_OFF)
+            ledInstancedMesh!.setMatrixAt(ledIndex, dummyObj.matrix)
+            ledInstancedMesh!.setColorAt(ledIndex, blinks ? COLOR_CYAN_ON : COLOR_OFF)
             ledStates.push({
               type: 'sfp',
               active: blinks,
@@ -1771,7 +1776,7 @@ onMounted(async () => {
     }
 
     // Fast live update of a single switch's 3D faceplate label without rebuilding geometry
-    function updateSingleSwitch3DLabel(sw) {
+    function updateSingleSwitch3DLabel(sw: { id: number; hostname: string; ip: string; sn?: string | null; u?: number | null; model?: string | null }) {
       const hb = interactiveHitboxes.find(h => h.userData.switchId === sw.id)
       if (hb) {
         hb.userData.ip = sw.ip
@@ -1781,7 +1786,7 @@ onMounted(async () => {
     }
 
     // Clipboard helper (safe inside sandboxed iframes)
-    function copyToClipboard(text, label) {
+    function copyToClipboard(text: string, label: string) {
       if (!text) return
       const temp = document.createElement('textarea')
       temp.value = text
@@ -1816,16 +1821,16 @@ onMounted(async () => {
       const upsU = getUpsHeightU()
       const freeU = TOTAL_U - swCount - upsU
 
-      $('free-u-count').textContent = `${freeU}U Free`
+      $('free-u-count')!.textContent = `${freeU}U Free`
 
       // Update UPS Buttons, Slot Badge & Serial Input
       const upsBadge = $('ups-slot-badge')
-      upsBadge.textContent = upsU > 0 ? `U01–U0${upsU} (${upsU}U)` : 'Not Installed'
+      upsBadge!.textContent = upsU > 0 ? `U01–U0${upsU} (${upsU}U)` : 'Not Installed'
       if (upsU > 0) {
-        upsSnWrapper.classList.remove('hidden')
-        if (document.activeElement !== inputUpsSn) inputUpsSn.value = upsSerial
+        upsSnWrapper!.classList.remove('hidden')
+        if (document.activeElement !== inputUpsSn) (inputUpsSn as HTMLInputElement).value = upsSerial
       } else {
-        upsSnWrapper.classList.add('hidden')
+        upsSnWrapper!.classList.add('hidden')
       }
 
       document.querySelectorAll('.ups-btn').forEach(btn => {
@@ -1843,8 +1848,8 @@ onMounted(async () => {
       }
 
       if (selected) {
-        editorCard.classList.remove('hidden')
-        editorTitle.textContent = `Switch Asset (U${String(selected.u).padStart(2, '0')})`
+        editorCard!.classList.remove('hidden')
+        editorTitle!.textContent = `Switch Asset (U${String(selected.u).padStart(2, '0')})`
         // The ring describes the switch ON THE CARD, not the last one that was on it. Add raises it
         // (nothing reaches the register without a model) and it used to stay raised after that switch
         // was deleted, so the next switch wore a red Brand/Model box it had nothing to do with.
@@ -1852,18 +1857,18 @@ onMounted(async () => {
         modelInvalid.value = !String(selected.model ?? '').trim()
         if (document.activeElement !== modelInputEl()) switchModel.value = selected.model || ''
         if (hintSwitchId !== selectedSwitchId) { hintSwitchId = selectedSwitchId; modelHint.value = '' }
-        if (document.activeElement !== inputHostname) inputHostname.value = selected.hostname
-        if (document.activeElement !== inputIp) inputIp.value = selected.ip
-        if (document.activeElement !== inputSwitchSn) inputSwitchSn.value = selected.sn || ''
+        if (document.activeElement !== inputHostname) (inputHostname as HTMLInputElement).value = selected.hostname
+        if (document.activeElement !== inputIp) (inputIp as HTMLInputElement).value = selected.ip
+        if (document.activeElement !== inputSwitchSn) (inputSwitchSn as HTMLInputElement).value = selected.sn || ''
 
         // Populate slot dropdown (current U + all free U's above UPS)
         const freeSlots = getFreeSlots()
         const availableOptions = [...new Set([selected.u, ...freeSlots])].sort((a, b) => b - a)
-        selectSlot.innerHTML = availableOptions
+        selectSlot!.innerHTML = availableOptions
           .map(u => `<option value="${u}" ${u === selected.u ? 'selected' : ''}>U${String(u).padStart(2, '0')}</option>`)
           .join('')
       } else {
-        editorCard.classList.add('hidden')
+        editorCard!.classList.add('hidden')
       }
 
       // Build Sorted Inventory List (U24 down to U01)
@@ -1922,14 +1927,14 @@ onMounted(async () => {
                 `
       }
 
-      inventoryList.innerHTML = html
+      inventoryList!.innerHTML = html
 
       // Attach row click, drag-and-drop sorting & remove listeners
-      let draggedSwitchId = null
+      let draggedSwitchId: number | null = null
 
-      inventoryList.querySelectorAll('.inv-row').forEach(row => {
+      inventoryList!.querySelectorAll('.inv-row').forEach(row => {
         row.addEventListener('click', (e) => {
-          if (e.target.closest('[data-remove-id]')) return
+          if ((e.target as HTMLElement).closest('[data-remove-id]')) return
           selectedSwitchId = Number(row.getAttribute('data-select-id'))
           rebuildRackEquipment()
         })
@@ -1937,26 +1942,26 @@ onMounted(async () => {
         row.addEventListener('dragstart', (e) => {
           draggedSwitchId = Number(row.getAttribute('data-select-id'))
           row.classList.add('opacity-45', 'border-primary')
-          if (e.dataTransfer) {
-            e.dataTransfer.effectAllowed = 'move'
-            e.dataTransfer.setData('text/plain', String(draggedSwitchId))
+          if ((e as DragEvent).dataTransfer) {
+            (e as DragEvent).dataTransfer!.effectAllowed = 'move' ;
+            (e as DragEvent).dataTransfer!.setData('text/plain', String(draggedSwitchId))
           }
         })
 
         row.addEventListener('dragend', () => {
           draggedSwitchId = null
-          inventoryList.querySelectorAll('.inv-row').forEach(el => {
+          inventoryList!.querySelectorAll('.inv-row').forEach(el => {
             el.classList.remove('opacity-45', 'border-primary', 'border-t-2', 'border-t-primary', 'border-b-2', 'border-b-primary')
           })
         })
 
-        row.addEventListener('dragover', (e) => {
+        row.addEventListener('dragover', (e: Event) => {
           e.preventDefault()
           const targetId = Number(row.getAttribute('data-select-id'))
           if (draggedSwitchId === null || draggedSwitchId === targetId) return
 
           const rect = row.getBoundingClientRect()
-          const isTopHalf = (e.clientY - rect.top) < rect.height / 2
+          const isTopHalf = ((e as DragEvent).clientY - rect.top) < rect.height / 2
           row.classList.toggle('border-t-2', isTopHalf)
           row.classList.toggle('border-t-primary', isTopHalf)
           row.classList.toggle('border-b-2', !isTopHalf)
@@ -1982,7 +1987,7 @@ onMounted(async () => {
           if (fromIndex === -1 || toIndex === -1) return
 
           const rect = row.getBoundingClientRect()
-          const isTopHalf = (e.clientY - rect.top) < rect.height / 2
+          const isTopHalf = ((e as DragEvent).clientY - rect.top) < rect.height / 2
           if (!isTopHalf && fromIndex > toIndex) toIndex += 1
           if (isTopHalf && fromIndex < toIndex) toIndex -= 1
 
@@ -2000,7 +2005,7 @@ onMounted(async () => {
         })
       })
 
-      inventoryList.querySelectorAll('[data-remove-id]').forEach(btn => {
+      inventoryList!.querySelectorAll('[data-remove-id]').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation()
           removeSwitchById(Number(btn.getAttribute('data-remove-id')))
@@ -2038,7 +2043,7 @@ onMounted(async () => {
       persistTimer = setTimeout(send, 700)
     }
 
-    function removeSwitchById(id) {
+    function removeSwitchById(id: number) {
       const target = switchesData.find(s => s.id === id)
       if (!target) return
 
@@ -2091,63 +2096,63 @@ onMounted(async () => {
     })
 
     // Live Hostname, IP & Serial Number Input Listeners
-    inputHostname.addEventListener('input', (e) => {
+    inputHostname!.addEventListener('input', (e: Event) => {
       const sw = switchesData.find(s => s.id === selectedSwitchId)
       if (!sw) return
-      sw.hostname = e.target.value.trim() || 'SW-UNNAMED'
+      sw.hostname = (e.target as HTMLInputElement).value.trim() || 'SW-UNNAMED'
       updateSingleSwitch3DLabel(sw)
       syncHudUI()
       persistSwitch(sw)
-    })
+    }) ;
 
-    inputIp.addEventListener('input', (e) => {
+    (inputIp as HTMLInputElement).addEventListener('input', (e: Event) => {
       const sw = switchesData.find(s => s.id === selectedSwitchId)
       if (!sw) return
-      sw.ip = e.target.value.trim() || '0.0.0.0'
+      sw.ip = (e.target as HTMLInputElement).value.trim() || '0.0.0.0'
       updateSingleSwitch3DLabel(sw)
       syncHudUI()
       persistSwitch(sw)
-    })
+    }) ;
 
-    inputSwitchSn.addEventListener('input', (e) => {
+    (inputSwitchSn as HTMLInputElement).addEventListener('input', (e: Event) => {
       const sw = switchesData.find(s => s.id === selectedSwitchId)
       if (!sw) return
-      sw.sn = e.target.value.toUpperCase().trim()
+      sw.sn = (e.target as HTMLInputElement).value.toUpperCase().trim()
       updateSingleSwitch3DLabel(sw)
       syncHudUI()
-    })
+    }) ;
 
-    inputUpsSn.addEventListener('input', (e) => {
-      upsSerial = e.target.value.toUpperCase().trim()
+    (inputUpsSn as HTMLInputElement).addEventListener('input', (e: Event) => {
+      upsSerial = (e.target as HTMLInputElement).value.toUpperCase().trim()
       const upsHb = interactiveHitboxes.find(h => h.userData.kind === 'ups')
       if (upsHb) upsHb.userData.sn = upsSerial || 'UNASSIGNED'
       syncHudUI()
       queueHudSettings()
     })
 
-    $('btn-copy-sw-sn').addEventListener('click', () => {
+    $('btn-copy-sw-sn')!.addEventListener('click', () => {
       const sw = switchesData.find(s => s.id === selectedSwitchId)
       if (sw) copyToClipboard(sw.sn, `${sw.hostname} S/N`)
     })
 
-    $('btn-copy-ups-sn').addEventListener('click', () => {
+    $('btn-copy-ups-sn')!.addEventListener('click', () => {
       copyToClipboard(upsSerial, 'APC UPS S/N')
     })
 
-    selectSlot.addEventListener('change', (e) => {
+    selectSlot!.addEventListener('change', (e) => {
       const sw = switchesData.find(s => s.id === selectedSwitchId)
       if (!sw) return
-      sw.u = Number(e.target.value)
+      sw.u = Number((e.target as HTMLInputElement).value)
       rebuildRackEquipment()
       persistSwitch(sw, true)
     })
 
-    $('btn-delete-selected').addEventListener('click', () => {
+    $('btn-delete-selected')!.addEventListener('click', () => {
       if (selectedSwitchId !== null) removeSwitchById(selectedSwitchId)
     })
 
     // Add Cisco 1U Switch Button
-    $('btn-add-switch').addEventListener('click', () => {
+    $('btn-add-switch')!.addEventListener('click', () => {
       const freeSlots = getFreeSlots()
       if (freeSlots.length === 0) {
         showToast('Rack is 100% full! Remove a switch or UPS to free a U slot.')
@@ -2190,7 +2195,7 @@ onMounted(async () => {
       btn.addEventListener('click', () => {
         const chosen = btn.getAttribute('data-ups')
         if (chosen === upsModel) return
-        upsModel = chosen
+        upsModel = chosen ?? ''
         rebuildRackEquipment()
         queueHudSettings()
       })
@@ -2202,18 +2207,18 @@ onMounted(async () => {
     const viewHardware = $('view-hardware')
     const viewRack = $('view-rack')
 
-    tabHardware.addEventListener('click', () => {
-      viewHardware.classList.remove('hidden')
-      viewRack.classList.add('hidden')
-      tabHardware.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg bg-primary/20 text-primary border border-primary/30 transition'
-      tabRack.className = 'flex-1 py-1.5 text-xs font-medium rounded-lg text-slate-400 hover:text-slate-200 transition'
+    tabHardware!.addEventListener('click', () => {
+      viewHardware!.classList.remove('hidden')
+      viewRack!.classList.add('hidden')
+      tabHardware!.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg bg-primary/20 text-primary border border-primary/30 transition'
+      tabRack!.className = 'flex-1 py-1.5 text-xs font-medium rounded-lg text-slate-400 hover:text-slate-200 transition'
     })
 
-    tabRack.addEventListener('click', () => {
-      viewRack.classList.remove('hidden')
-      viewHardware.classList.add('hidden')
-      tabRack.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg bg-primary/20 text-primary border border-primary/30 transition'
-      tabHardware.className = 'flex-1 py-1.5 text-xs font-medium rounded-lg text-slate-400 hover:text-slate-200 transition'
+    tabRack!.addEventListener('click', () => {
+      viewRack!.classList.remove('hidden')
+      viewHardware!.classList.add('hidden')
+      tabRack!.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg bg-primary/20 text-primary border border-primary/30 transition'
+      tabHardware!.className = 'flex-1 py-1.5 text-xs font-medium rounded-lg text-slate-400 hover:text-slate-200 transition'
     })
 
     // =====================================================================
@@ -2235,47 +2240,47 @@ onMounted(async () => {
     function toggleDoor() {
       isDoorOpen = !isDoorOpen
       targetDoorAngle = isDoorOpen ? -Math.PI * 0.62 : 0
-      btnDoor.textContent = isDoorOpen ? 'Open (Click to Close)' : 'Closed (Click to Open)'
-      btnDoor.className = isDoorOpen
+      btnDoor!.textContent = isDoorOpen ? 'Open (Click to Close)' : 'Closed (Click to Open)'
+      btnDoor!.className = isDoorOpen
         ? 'px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition'
         : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-primary/20 text-primary border border-primary/40 hover:bg-primary/30 transition'
       queueHudSettings()
     }
 
-    btnDoor.addEventListener('click', toggleDoor)
+    btnDoor!.addEventListener('click', toggleDoor)
 
-    btnSides.addEventListener('click', () => {
+    btnSides!.addEventListener('click', () => {
       areSidesVisible = !areSidesVisible
       sidePanelsGroup.visible = areSidesVisible
-      btnSides.textContent = areSidesVisible ? 'Installed' : 'Removed (Open)'
-      btnSides.className = areSidesVisible
+      btnSides!.textContent = areSidesVisible ? 'Installed' : 'Removed (Open)'
+      btnSides!.className = areSidesVisible
         ? 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition'
         : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-primary/20 text-primary border border-primary/40 hover:bg-primary/30 transition'
       queueHudSettings()
     })
 
-    btnTraffic.addEventListener('click', () => {
+    btnTraffic!.addEventListener('click', () => {
       isTrafficRunning = !isTrafficRunning
-      btnTraffic.textContent = isTrafficRunning ? 'Active' : 'Paused'
-      btnTraffic.className = isTrafficRunning
+      btnTraffic!.textContent = isTrafficRunning ? 'Active' : 'Paused'
+      btnTraffic!.className = isTrafficRunning
         ? 'px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition'
         : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition'
       queueHudSettings()
     })
 
-    btnAutoRotate.addEventListener('click', () => {
+    btnAutoRotate!.addEventListener('click', () => {
       controls.autoRotate = !controls.autoRotate
       controls.autoRotateSpeed = 1.4
-      btnAutoRotate.textContent = controls.autoRotate ? 'On' : 'Off'
-      btnAutoRotate.className = controls.autoRotate
+      btnAutoRotate!.textContent = controls.autoRotate ? 'On' : 'Off'
+      btnAutoRotate!.className = controls.autoRotate
         ? 'px-3 py-1.5 rounded-xl text-xs font-medium bg-primary/20 text-primary border border-primary/40 hover:bg-primary/30 transition'
         : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition'
       queueHudSettings()
-    })
+    }) ;
 
-    sliderIntensity.addEventListener('input', (e) => {
-      trafficIntensity = Number(e.target.value) / 100
-      intensityVal.textContent = `${e.target.value}%`
+    (sliderIntensity as HTMLInputElement).addEventListener('input', (e: Event) => {
+      trafficIntensity = Number((e.target as HTMLInputElement).value) / 100 ;
+      (intensityVal as HTMLElement).textContent = `${(e.target as HTMLInputElement).value}%`
       queueHudSettings()
     })
 
@@ -2302,15 +2307,15 @@ onMounted(async () => {
     // button labels and colours stay in sync with the state.
     function applyStoredHudSettings() {
       if (initialHud.doorOpen === true && !isDoorOpen) toggleDoor()
-      if (initialHud.sidesVisible === false && areSidesVisible) btnSides.click()
-      if (initialHud.traffic === false && isTrafficRunning) btnTraffic.click()
-      if (initialHud.autoRotate === true && !controls.autoRotate) btnAutoRotate.click()
+      if (initialHud.sidesVisible === false && areSidesVisible) (btnSides as HTMLElement).click()
+      if (initialHud.traffic === false && isTrafficRunning) (btnTraffic as HTMLElement).click()
+      if (initialHud.autoRotate === true && !controls.autoRotate) (btnAutoRotate as HTMLElement).click()
       if (typeof initialHud.intensity === 'number' && initialHud.intensity >= 5 && initialHud.intensity <= 100) {
-        sliderIntensity.value = String(initialHud.intensity)
-        trafficIntensity = initialHud.intensity / 100
-        intensityVal.textContent = `${initialHud.intensity}%`
-      }
-      inputUpsSn.value = upsSerial
+        (sliderIntensity as HTMLInputElement).value = String(initialHud.intensity)
+        trafficIntensity = initialHud.intensity / 100 ;
+        (intensityVal as HTMLElement).textContent = `${initialHud.intensity}%`
+      } ;
+      (inputUpsSn as HTMLInputElement).value = upsSerial
     }
 
     applyStoredHudSettings()
@@ -2318,13 +2323,13 @@ onMounted(async () => {
     // Mobile HUD toggle
     const toggleHudBtn = $('toggle-hud-btn')
     const controlPanel = $('control-panel')
-    toggleHudBtn.addEventListener('click', () => {
-      controlPanel.classList.toggle('hidden')
-      controlPanel.classList.toggle('flex')
+    toggleHudBtn!.addEventListener('click', () => {
+      controlPanel!.classList.toggle('hidden')
+      controlPanel!.classList.toggle('flex')
     })
 
     // Smooth Camera Transition Presets
-    let camTween = null
+    let camTween: { startPos: THREE.Vector3; endPos: THREE.Vector3; startTarget: THREE.Vector3; endTarget: THREE.Vector3; progress: number } | null = null
     // Wide shots scale with the cabinet; the two close-ups stay absolute because the UPS and
     // the switches are still mounted at the bottom of the rack (UPS at U01, switches above it).
     const presets = {
@@ -2367,7 +2372,7 @@ onMounted(async () => {
     const fallbackZoomPlane = new THREE.Plane()
     const planeNormal = new THREE.Vector3()
 
-    function onWheel(e) {
+    function onWheel(e: WheelEvent) {
       e.preventDefault()
       camTween = null // Cancel preset tween if user manually zooms
 
@@ -2382,7 +2387,7 @@ onMounted(async () => {
       const focusPoint = new THREE.Vector3()
 
       if (hits.length > 0) {
-        focusPoint.copy(hits[0].point)
+        focusPoint.copy(hits[0]!.point)
       } else {
         camera.getWorldDirection(planeNormal)
         fallbackZoomPlane.setFromNormalAndCoplanarPoint(planeNormal, controls.target)
@@ -2432,13 +2437,13 @@ onMounted(async () => {
 
     let pointerDownPos = { x: 0, y: 0 }
 
-    function toLocal(e) {
-      const rect = container.getBoundingClientRect()
+    function toLocal(e: PointerEvent) {
+      const rect = container!.getBoundingClientRect()
       return { x: e.clientX - rect.left, y: e.clientY - rect.top }
     }
 
-    function onPointerMove(e) {
-      const rect = container.getBoundingClientRect()
+    function onPointerMove(e: PointerEvent) {
+      const rect = container!.getBoundingClientRect()
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
 
@@ -2447,45 +2452,45 @@ onMounted(async () => {
       // Check switch & UPS hover
       const deviceHits = raycaster.intersectObjects(interactiveHitboxes, false)
       if (deviceHits.length > 0) {
-        const data = deviceHits[0].object.userData
+        const data = deviceHits[0]!.object.userData
         const isUps = data.kind === 'ups'
-        ttSlot.textContent = data.slot
-        ttIp.textContent = data.ip || ''
-        ttSn.textContent = data.sn || 'UNASSIGNED'
-        ttName.textContent = data.name
-        ttMeta.textContent = data.meta || ''
+        ttSlot!.textContent = data.slot
+        ttIp!.textContent = data.ip || ''
+        ttSn!.textContent = data.sn || 'UNASSIGNED'
+        ttName!.textContent = data.name
+        ttMeta!.textContent = data.meta || ''
         // A switch card keeps its address, port count and status line; a UPS card is an identity
         // plate: no load figure, no battery/runtime line, name and serial centred.
-        ttIp.classList.toggle('hidden', isUps)
-        ttMeta.classList.toggle('hidden', isUps)
-        tooltip.classList.toggle('tt-ups', isUps)
-        const local = toLocal(e)
-        tooltip.style.left = `${local.x}px`
-        tooltip.style.top = `${local.y}px`
-        tooltip.style.opacity = '1'
+        ttIp!.classList.toggle('hidden', isUps)
+        ttMeta!.classList.toggle('hidden', isUps)
+        tooltip!.classList.toggle('tt-ups', isUps)
+        const local = toLocal(e) ;
+        (tooltip as HTMLElement).style.left = `${local.x}px` ;
+        (tooltip as HTMLElement).style.top = `${local.y}px` ;
+        (tooltip as HTMLElement).style.opacity = '1'
         renderer.domElement.style.cursor = 'pointer'
       } else {
-        tooltip.style.opacity = '0'
+        (tooltip as HTMLElement).style.opacity = '0'
         const doorHits = raycaster.intersectObjects([glassPane, lockHousing], false)
         renderer.domElement.style.cursor = doorHits.length > 0 ? 'pointer' : 'default'
       }
     }
     container.addEventListener('pointermove', onPointerMove)
     container.addEventListener('pointerleave', () => {
-      tooltip.style.opacity = '0'
+      (tooltip as HTMLElement).style.opacity = '0'
     })
 
-    function onPointerDown(e) {
+    function onPointerDown(e: PointerEvent) {
       pointerDownPos = { x: e.clientX, y: e.clientY }
     }
     container.addEventListener('pointerdown', onPointerDown)
 
-    function onPointerUp(e) {
+    function onPointerUp(e: PointerEvent) {
       if (e.target !== renderer.domElement) return
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y)
       if (dist > 6) return
 
-      const rect = container.getBoundingClientRect()
+      const rect = container!.getBoundingClientRect()
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
@@ -2495,14 +2500,14 @@ onMounted(async () => {
       const doorHits = raycaster.intersectObjects([glassPane, lockHousing], false)
 
       if (isDoorOpen && deviceHits.length > 0) {
-        const data = deviceHits[0].object.userData
+        const data = deviceHits[0]!.object.userData
         if (data.kind === 'switch') {
           selectedSwitchId = data.switchId
-          rebuildRackEquipment()
+          rebuildRackEquipment() ;
           // Switch right drawer to Hardware tab & focus hostname input
-          tabHardware.click()
-          controlPanel.classList.remove('hidden')
-          controlPanel.classList.add('flex')
+          (tabHardware as HTMLElement).click()
+          controlPanel!.classList.remove('hidden')
+          controlPanel!.classList.add('flex')
           return
         }
       }
@@ -2512,10 +2517,10 @@ onMounted(async () => {
         return
       }
 
-      if (deviceHits.length > 0 && deviceHits[0].object.userData.kind === 'switch') {
-        selectedSwitchId = deviceHits[0].object.userData.switchId
-        rebuildRackEquipment()
-        tabHardware.click()
+      if (deviceHits.length > 0 && deviceHits[0]!.object.userData.kind === 'switch') {
+        selectedSwitchId = deviceHits[0]!.object.userData.switchId
+        rebuildRackEquipment() ;
+        (tabHardware as HTMLElement).click()
       }
     }
     container.addEventListener('pointerup', onPointerUp)
@@ -2540,8 +2545,8 @@ onMounted(async () => {
       const panelShown = !!panel && getComputedStyle(panel).display !== 'none'
       const invPanel = $('inventory-panel')
       const invShown = !!invPanel && getComputedStyle(invPanel).display !== 'none'
-      const leftInset = panelShown ? panel.offsetWidth + 12 : 0
-      const rightInset = invShown ? invPanel.offsetWidth + 12 : 0
+      const leftInset = panelShown ? (panel as HTMLElement).offsetWidth + 12 : 0
+      const rightInset = invShown ? (invPanel as HTMLElement).offsetWidth + 12 : 0
       const shiftX = Math.round((rightInset - leftInset) / 2)
       // The camera preset dock sits over the bottom edge, so the rack base was hidden behind the
       // buttons. Reserve the dock's height, then centre the rack's own projected bounding box in
@@ -2549,7 +2554,7 @@ onMounted(async () => {
       // middle of the enclosure and the rack still read as low.
       const dock = $('cam-dock')
       const dockShown = !!dock && getComputedStyle(dock).display !== 'none'
-      const reserveY = dockShown ? dock.offsetHeight + 12 : 0
+      const reserveY = dockShown ? (dock as HTMLElement).offsetHeight + 12 : 0
       const freeCentreY = (h - reserveY) / 2
 
       // Centre the enclosure itself (front face 0..TOTAL_RACK_H), not the camera target: the target
@@ -2631,20 +2636,20 @@ let accentPoll = 0
         simTime += delta * (0.4 + trafficIntensity * 1.4)
 
         for (let i = 0; i < ledStates.length; i++) {
-          const state = ledStates[i]
+          const state = ledStates[i]!
           if (!state.active) continue
 
           if (state.type === 'system') {
             if (state.speed > 2.0) {
               const pulse = Math.sin(simTime * state.speed + state.phase) > 0
-              ledInstancedMesh.setColorAt(i, pulse ? COLOR_CYAN_ON : COLOR_CYAN_DIM)
+              ledInstancedMesh!.setColorAt(i, pulse ? COLOR_CYAN_ON : COLOR_CYAN_DIM)
             }
           } else if (state.type === 'sfp') {
-            const burst = Math.sin(simTime * state.burstFreq + state.burstOffset) > -0.3
+            const burst = Math.sin(simTime * state.burstFreq! + state.burstOffset!) > -0.3
             const flicker = Math.sin(simTime * state.speed + state.phase) > 0
-            ledInstancedMesh.setColorAt(i, (burst && flicker) ? COLOR_CYAN_ON : COLOR_CYAN_DIM)
+            ledInstancedMesh!.setColorAt(i, (burst && flicker) ? COLOR_CYAN_ON : COLOR_CYAN_DIM)
           } else {
-            const burstWindow = Math.sin(simTime * state.burstFreq + state.burstOffset)
+            const burstWindow = Math.sin(simTime * state.burstFreq! + state.burstOffset!)
             const threshold = 0.75 - trafficIntensity * 1.35
             const isOn = burstWindow > threshold && Math.sin(simTime * state.speed + state.phase) > -0.15
             // Each time the LED lights up it picks green or amber again, so the blink pattern is random
@@ -2652,9 +2657,9 @@ let accentPoll = 0
             if (isOn && !state.isOn) state.isAmber = Math.random() < 0.45
             state.isOn = isOn
             if (isOn) {
-              ledInstancedMesh.setColorAt(i, state.isAmber ? COLOR_AMBER_ON : COLOR_GREEN_ON)
+              ledInstancedMesh!.setColorAt(i, state.isAmber ? COLOR_AMBER_ON : COLOR_GREEN_ON)
             } else {
-              ledInstancedMesh.setColorAt(i, state.isAmber ? COLOR_AMBER_DIM : COLOR_GREEN_DIM)
+              ledInstancedMesh!.setColorAt(i, state.isAmber ? COLOR_AMBER_DIM : COLOR_GREEN_DIM)
             }
           }
         }
@@ -2717,7 +2722,7 @@ let accentPoll = 0
     // Fade out the loading overlay once the first frames are on screen
     const loader = $('loading-screen')
     if (loader) {
-      loader.style.opacity = '0'
+      (loader as HTMLElement).style.opacity = '0'
       setTimeout(() => loader.remove(), 700)
     }
 
@@ -2732,10 +2737,10 @@ let accentPoll = 0
       controls.dispose()
       scene.traverse(obj => {
         const mesh = obj
-        if (mesh.geometry) mesh.geometry.dispose()
-        const mat = mesh.material
-        if (Array.isArray(mat)) mat.forEach(m => { m.map?.dispose(); m.dispose() })
-        else if (mat) { mat.map?.dispose(); mat.dispose() }
+        if ((mesh as THREE.Mesh).geometry) (mesh as THREE.Mesh).geometry.dispose()
+        const mat = (mesh as THREE.Mesh).material
+        if (Array.isArray(mat)) mat.forEach(m => { (m as THREE.MeshStandardMaterial).map?.dispose(); m.dispose() })
+        else if (mat) { (mat as THREE.MeshStandardMaterial).map?.dispose(); mat.dispose() }
       })
       renderer.dispose()
       renderer.domElement.remove()
@@ -3137,7 +3142,7 @@ input[type=range]::-webkit-slider-runnable-track {
   cursor: pointer;
   background: #1e293b;
   border-radius: 999px;
-}
+} ;
 
 /* Brand/Model is the only field in this card that is not a hand-rolled <input>: it is a SuggestInput
    (UInput) because it has to carry the smart-fill list. Left to itself it paints with the app theme's

@@ -531,7 +531,7 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
                   @click="runPcImport"
                 />
                 <UButton
-                  color="red"
+                  :color="'red' as any"
                   variant="ghost"
                   icon="basil:cancel-outline"
                   label="Cancel Import"
@@ -639,7 +639,7 @@ watch(activeTab, (t) => { if (t === 'gid' && !gidList.value.length) loadGids() }
                   @click="runGidImport"
                 />
                 <UButton
-                  color="red"
+                  :color="'red' as any"
                   variant="ghost"
                   icon="basil:cancel-outline"
                   label="Cancel Import"

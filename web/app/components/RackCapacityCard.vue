@@ -99,7 +99,7 @@ const rows = computed<Row[]>(() => {
       barPct: Math.max(r.switchCount > 0 ? 6 : 0, (r.switchCount / max) * 100),
       // By RANK, so the colour follows the row wherever paging puts it: a rack keeps its colour when a
       // newer rack pushes it to page two.
-      color: COLORS[i % COLORS.length]
+      color: COLORS[i % COLORS.length]!
     }))
 })
 

@@ -107,7 +107,7 @@ function shiftDay(delta: number) {
 function display(): string {
   const d = selected.value
   if (!d) return ''
-  return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`
+  return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]!.slice(0, 3)} ${d.getFullYear()}`
 }
 </script>
 

@@ -367,7 +367,7 @@ const floorMenuItems = computed(() => {
   ]
 
   if (activeSummary.value) {
-    items[0].push({
+    items[0]!.push({
       label: 'Replace map image',
       icon: 'i-lucide-image-up',
       onSelect: () => openReplace(activeSummary.value!)
@@ -589,7 +589,7 @@ async function saveRack() {
       // The editor never touches switches, but the PUT response reports switchCount: 0 (the
       // endpoint does not recount), so keep the live summary's count instead of resetting the
       // marker badge to zero after a plain rename/resize.
-      if (idx >= 0) racks.value[idx] = { ...saved, switchCount: racks.value[idx].switchCount }
+      if (idx >= 0) racks.value[idx] = { ...saved, switchCount: racks.value[idx]!.switchCount }
       // The per-rack detail cache (and selectedRackDetail, which IS the cached object when one
       // exists) still carries the old name/sizeU - patch it so re-opening the modal paints the
       // rename instead of a stale header and a 3D cabinet built to the old height.
@@ -632,7 +632,7 @@ async function moveRack(rackId: number, x: number, y: number) {
   try {
     const saved = await apiMoveNetworkRack(floor.value.id, rackId, x, y)
     const idx = racks.value.findIndex(r => r.id === rackId)
-    if (idx >= 0) { racks.value[idx].x = saved.x; racks.value[idx].y = saved.y }
+    if (idx >= 0) { racks.value[idx]!.x = saved.x; racks.value[idx]!.y = saved.y }
   } catch (e) { error.value = message(e) }
 }
 
@@ -677,7 +677,7 @@ async function performDeleteSwitch(sw: NetworkSwitch) {
       selectedRackDetail.value.switchCount = selectedRackDetail.value.switches.length
     }
     const rackIdx = racks.value.findIndex(r => r.id === selectedRackDetail.value?.id)
-    if (rackIdx >= 0) racks.value[rackIdx].switchCount = selectedRackDetail.value?.switchCount ?? 0
+    if (rackIdx >= 0) racks.value[rackIdx]!.switchCount = selectedRackDetail.value?.switchCount ?? 0
     toast.add({ title: 'Switch deleted', color: 'primary' })
   } catch (e) { toast.add({ title: 'Could not load rack details', description: message(e), color: 'error' }) }
   finally { busy.value = false }
@@ -718,7 +718,7 @@ async function saveSwitchFromRack3D(payload: { id: number | null; ipAddress: str
     selectedRackDetail.value = detail
     void loadSwitchModels()   // a newly typed model joins the suggestion pool
     const idx = racks.value.findIndex(r => r.id === rackId)
-    if (idx >= 0) racks.value[idx].switchCount = detail.switches.length
+    if (idx >= 0) racks.value[idx]!.switchCount = detail.switches.length
   } catch (e) {
     toast.add({ title: message(e), color: 'error' })
     // Roll the canvas back to what the register actually holds
@@ -769,7 +769,7 @@ function pointerMove(event: PointerEvent, rack: NetworkRackSummary) {
   const nx = Math.max(0, Math.min(1, Math.round((dragRack.startX + dx / rect.width) * 10000) / 10000))
   const ny = Math.max(0, Math.min(1, Math.round((dragRack.startY + dy / rect.height) * 10000) / 10000))
   const idx = racks.value.findIndex(r => r.id === rack.id)
-  if (idx >= 0) { racks.value[idx].x = nx; racks.value[idx].y = ny }
+  if (idx >= 0) { racks.value[idx]!.x = nx; racks.value[idx]!.y = ny }
 }
 async function pointerUp(event: PointerEvent, rack: NetworkRackSummary, cancelled = false) {
   if (!dragRack || dragRack.pointer !== event.pointerId || dragRack.id !== rack.id) return
@@ -777,7 +777,7 @@ async function pointerUp(event: PointerEvent, rack: NetworkRackSummary, cancelle
   if (current.moved) { suppressRackClickId = rack.id; suppressRackClickUntil = performance.now() + 250 }
   if (cancelled) {
     const idx = racks.value.findIndex(r => r.id === rack.id)
-    if (idx >= 0) { racks.value[idx].x = current.startX; racks.value[idx].y = current.startY }
+    if (idx >= 0) { racks.value[idx]!.x = current.startX; racks.value[idx]!.y = current.startY }
     return
   }
   if (!current.moved || current.floorId !== floor.value?.id) return
@@ -854,7 +854,7 @@ watch(showRackEditor, async (open) => { if (open) { await nextTick(); focusField
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <h2 class="truncate text-base font-bold tracking-wide text-highlighted">Network Rack Map</h2>
-                <UBadge v-if="editMode" color="amber" variant="soft" size="xs" class="font-semibold">Editing</UBadge>
+                <UBadge v-if="editMode" :color="'amber' as any" variant="soft" size="xs" class="font-semibold">Editing</UBadge>
               </div>
               <p class="truncate text-xs text-muted">
                 {{ editMode ? 'Click plan to place rack \u00b7 Drag racks to reposition' : 'Select a rack to inspect its switches' }}
@@ -1055,11 +1055,11 @@ watch(showRackEditor, async (open) => { if (open) { await nextTick(); focusField
                     {{ item.rackCount ?? 0 }} rack{{ item.rackCount === 1 ? '' : 's' }} · {{ deletedLabel(item.deletedAt ?? '') }}
                   </p>
                 </div>
-                <UButton type="button" size="2xs" color="error" variant="ghost" icon="i-lucide-trash-2" class="ap-trash-purge"
+                <UButton type="button" :size="'2xs' as any" color="error" variant="ghost" icon="i-lucide-trash-2" class="ap-trash-purge"
                   aria-label="Delete permanently" title="Delete permanently"
                   :disabled="restoringId !== null || purgingId !== null"
                   @click="askPurge(item)" />
-                <UButton type="button" size="2xs" color="primary" variant="soft" icon="i-lucide-rotate-ccw" class="ap-trash-restore"
+                <UButton type="button" :size="'2xs' as any" color="primary" variant="soft" icon="i-lucide-rotate-ccw" class="ap-trash-restore"
                   :loading="restoringId === item.id" :disabled="restoringId !== null"
                   @click="restoreFloor(item.id, item.name)">Restore</UButton>
               </div>
@@ -1128,7 +1128,7 @@ watch(showRackEditor, async (open) => { if (open) { await nextTick(); focusField
             </div>
             <p role="alert" class="min-h-5 text-sm text-error">{{ uploadError }}</p>
             <div class="flex justify-end gap-2 border-t border-default pt-4">
-              <UButton type="button" color="red" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showUpload = false">Cancel</UButton>
+              <UButton type="button" :color="'red' as any" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showUpload = false">Cancel</UButton>
               <UButton type="submit" :icon="replacingId === null ? 'i-lucide-upload' : 'i-lucide-save'" class="record-save-hover stable-hover-hitbox" :loading="busy" :disabled="busy">{{ replacingId === null ? 'Upload plan' : 'Save changes' }}</UButton>
             </div>
           </form>
@@ -1188,7 +1188,7 @@ watch(showRackEditor, async (open) => { if (open) { await nextTick(); focusField
             <p class="text-xs text-muted">You can drag the rack on the plan to adjust its position later.</p>
             <p role="alert" class="min-h-5 text-sm text-error">{{ rackError }}</p>
             <div class="flex justify-end gap-2 border-t border-default pt-4">
-              <UButton type="button" color="red" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showRackEditor = false">Cancel</UButton>
+              <UButton type="button" :color="'red' as any" variant="ghost" icon="basil:cancel-outline" class="cancel-hover" :disabled="busy" @click="showRackEditor = false">Cancel</UButton>
               <UButton type="submit" :icon="editingRackId === null ? 'i-lucide-plus' : 'i-lucide-pencil'" :class="editingRackId === null ? 'record-add-hover stable-hover-hitbox' : 'record-save-hover stable-hover-hitbox'" :loading="busy" :disabled="busy">{{ editingRackId === null ? 'Add Rack' : 'Save changes' }}</UButton>
             </div>
           </form>

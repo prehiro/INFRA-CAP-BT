@@ -790,7 +790,7 @@ watch(visibleRows, (v) => {
   const pin = () => {
     // Read ALL layout offsets before writing transforms. Interleaving reads/writes forces
     // a full table layout per surviving row once the register grows to hundreds of rows.
-    const offsets = movers.map(el => before[el.dataset.id as string] - el.offsetTop)
+    const offsets = movers.map(el => before[el.dataset.id as string]! - el.offsetTop)
     movers.forEach((el, index) => {
       const dy = offsets[index] ?? 0
       lastDy.set(el, dy)
@@ -1121,7 +1121,7 @@ watch(() => UNIQUE_FIELDS.map((k) => String(form[k] ?? '')).join('\u0000'), () =
 const UPPER_FIELDS = ['japan_hostname', 'computer_sn']
 watch(() => UPPER_FIELDS.map((k) => String(form[k] ?? '')), (vals) => {
   UPPER_FIELDS.forEach((k, i) => {
-    const up = vals[i].toUpperCase()
+    const up = vals[i]!.toUpperCase()
     if (vals[i] !== up) form[k] = up
   })
 }, { flush: 'sync' })
@@ -1569,7 +1569,7 @@ async function exportExcel() {
               <USelect
                 v-model="filterChassis"
                 v-model:open="chassisOpen"
-                :content="{ onCloseAutoFocus: onSelectCloseAutoFocus, onPointerdown: onFilterOptionPointerDown }"
+                :content="({ onCloseAutoFocus: onSelectCloseAutoFocus, onPointerdown: onFilterOptionPointerDown } as any)"
                 :items="[{ label: 'All chassis', value: ALL }, ...chassisTypes.map(d => ({ label: d, value: d }))]"
                 class="pl-filter-trigger w-40"
                 :ui="{ base: 'h-9 pointer-events-auto', item: 'pl-filter-option-row' }"
@@ -1578,7 +1578,7 @@ async function exportExcel() {
               <USelect
                 v-model="filterLocation"
                 v-model:open="locationOpen"
-                :content="{ onCloseAutoFocus: onSelectCloseAutoFocus, onPointerdown: onFilterOptionPointerDown }"
+                :content="({ onCloseAutoFocus: onSelectCloseAutoFocus, onPointerdown: onFilterOptionPointerDown } as any)"
                 :items="[{ label: 'All locations', value: ALL }, ...locations.map(d => ({ label: d, value: d }))]"
                 class="pl-filter-trigger w-64"
                 :ui="{ base: 'h-9 pointer-events-auto', item: 'pl-filter-option-row' }"
@@ -1588,7 +1588,7 @@ async function exportExcel() {
                    persistent list with a live count, not a list of one-shot actions. -->
               <UPopover v-model:open="columnsOpen">
                 <UButton
-                  color="soft"
+                  :color="'soft' as any"
                   :label="`Columns (${visibleColumns.length}/${COLUMNS.length})`"
                   class="pl-filter-trigger toolbar-line-hover pointer-events-auto"
                 >
@@ -1630,7 +1630,7 @@ async function exportExcel() {
               </UPopover>
 
               <UButton
-                color="soft"
+                :color="'soft' as any"
                 label="Excel"
                 :loading="exporting"
                 @click="exportExcel"
@@ -1998,7 +1998,7 @@ async function exportExcel() {
                 <button type="button" class="shrink-0 text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary" :class="{ invisible: !editAssetStatus }" :disabled="!editAssetStatus" @click="editAssetStatus = ''; statusBurst = null">Clear</button>
               </fieldset>
               <div class="flex items-center gap-2">
-                <UButton color="red" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" :disabled="saving" @click="showForm = false" />
+                <UButton :color="'red' as any" variant="ghost" icon="basil:cancel-outline" label="Cancel" class="cancel-hover" :disabled="saving" @click="showForm = false" />
                 <UButton color="primary" :class="[{ 'record-save-hover': editingId }, !editingId ? 'channel-add-hover' : '']" :label="editingId ? 'Save changes' : 'Add record'" :loading="saving" :disabled="!editingId && hostnamePending" @click="save">
                   <template #leading><SaveIcon v-if="editingId" /><ChannelAddIcon v-else /></template>
                 </UButton>

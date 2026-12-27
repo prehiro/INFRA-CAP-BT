@@ -149,7 +149,7 @@ function inkBounds() {
   for (let y = 0; y < height; y++) {
     const row = y * width * 4
     for (let x = 0; x < width; x++) {
-      if (data[row + x * 4 + 3] > 10) {
+      if (data[row + x * 4 + 3]! > 10) {
         if (x < minX) minX = x
         if (x > maxX) maxX = x
         if (y < minY) minY = y
