@@ -1210,7 +1210,7 @@ watch(showSwitchEditor, async (open) => { if (open) { await nextTick(); focusSug
       </UModal>
 
       <!-- Rack editor modal -->
-      <UModal v-if="isAdmin" v-model:open="showRackEditor" :title="editingRackId === null ? 'Add rack' : 'Edit rack'" :description="editingRackId === null ? 'Place a network rack on this floor plan.' : 'Update this rack’s details.'" :dismissible="!busy" :close="!busy" :ui="{ content: 'max-w-lg network-modal-glow', body: 'p-4 sm:p-5' }">
+      <UModal v-if="isAdmin" v-model:open="showRackEditor" :title="editingRackId === null ? 'Add rack' : 'Edit rack'" :description="editingRackId === null ? 'Place a network rack on this floor plan.' : 'Update this rack’s details.'" :dismissible="!busy" :close="!busy" :ui="{ overlay: 'z-[70]', content: 'max-w-lg network-modal-glow z-[71]', body: 'p-4 sm:p-5' }">
         <template #body>
           <form class="space-y-4" @submit.prevent="saveRack">
             <div class="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
