@@ -333,7 +333,14 @@ const apState = computed<'loading' | 'ready' | 'error'>(() => {
                columns fit. 860px, not 1060: at 1060 a 1440-wide window only got three columns, which
                made three rows of cards and pushed the page past the viewport height. -->
           <div class="@container min-w-0 xl:h-full">
-            <div class="dash-grid grid grid-cols-1 gap-4 sm:gap-4 @min-[520px]:grid-cols-2 @min-[700px]:grid-cols-3 @min-[860px]:grid-cols-4 xl:h-full xl:auto-rows-fr">
+            <!-- xl:grid-rows-[minmax(0,1fr)_auto] instead of xl:auto-rows-fr: with equal rows the grid
+             forced BOTH rows to half the remaining height (~307px), but the row-2 cards (UPS Fleet,
+             Switches per Rack, Access Points) have a taller min-content (~332px: 5 ranked rows each)
+             and cannot shrink - they spilled ~36px past the panel and gave the whole dashboard page a
+             scrollbar at normal resolutions. Row 1 is the elastic half (doughnut/treemap cards
+             compress gracefully), row 2 takes exactly its content height, and the grid fits the
+             panel again. -->
+            <div class="dash-grid grid grid-cols-1 gap-4 sm:gap-4 @min-[520px]:grid-cols-2 @min-[700px]:grid-cols-3 @min-[860px]:grid-cols-4 xl:h-full xl:grid-rows-[minmax(0,1fr)_auto]">
               <ChassisMixCard
                 class="col-span-1"
                 title="Registered PC"

@@ -133,7 +133,7 @@ const clearTip = () => { hover.value = null; tip.value = null }
       </div>
 
       <!-- The chart block takes the slack and centres itself, so the footer stays on the baseline. -->
-      <div v-else class="flex flex-1 flex-col justify-center gap-3">
+      <div v-else class="flex min-h-0 flex-1 flex-col justify-center gap-2.5">
         <!-- The whole register as one 100% bar. Same colours, same order as the bars below. -->
         <!-- The dim sits on the outer span and the entrance on the inner one: an animation with
              fill-mode:both holds opacity:1 at its end, which would beat an inline opacity on the SAME
@@ -161,7 +161,7 @@ const clearTip = () => { hover.value = null; tip.value = null }
 
         <!-- gap-1.5, not gap-2: at a 240px card (1600px window) the extra 6px pushed the dashboard 15px
              past the viewport. -->
-        <ul class="flex flex-col gap-1.5">
+        <ul class="flex flex-col gap-0.5">
           <li
             v-for="row in rows"
             :key="row.label"
@@ -186,7 +186,7 @@ const clearTip = () => { hover.value = null; tip.value = null }
                 <span class="mx-0.5 @max-[230px]:hidden">·</span><span class="@max-[230px]:hidden">{{ row.pct.toFixed(0) }}%</span>
               </span>
             </div>
-            <div class="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
+            <div class="mt-0 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
               <div
                 class="bar-fill h-full rounded-full"
                 :style="{ width: `${row.pct}%`, backgroundColor: row.color, animationDelay: `${160 + row.index * 110}ms` }"
